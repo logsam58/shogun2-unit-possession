@@ -1,0 +1,38 @@
+{
+  "revision": 157,
+  "base_revision": 156,
+  "channel": "regular",
+  "pack": "shogun2_unit_possession_workshop165.pack",
+  "pack_sha256": "37c14e5a4b52977d280347daca08ff174ed6b3843e42528afb2c1d468f924288",
+  "pack_bytes": 4753797,
+  "bridge_sha256": "4196c9ee6db391552baf390cb6b9a04c45e0e17768981f24d2c58d9b4aae7007",
+  "component_sha256": {
+    "possession-v46.dll": "021ef530a0b598df57b83a3bb8c07c01b01870dad4ae9ad7f6d1304ef0dc949d",
+    "possession-hud.exe": "c88dda544631a8a0769e7f16fc305d9d71946d6007baa9b6131454541cc91f6e",
+    "qte-playable-v79.dll": "d170f32b314d070e019ed106346540a4ca3bd1d11afe58ff896bd5291fbd0572",
+    "prepare-local-assets159.exe": "2f564af602617fe97041bc7463ab45aa2c432a70776c1702f903ae51cb250d16"
+  },
+  "offline_checks": {
+    "workshop_checks": 20,
+    "frontend_and_campaign_pack_readback": true,
+    "python_tests": {
+      "total": 52,
+      "passed": 45,
+      "skipped": 7
+    },
+    "local_deck_init_and_manifest_recovery_cycles": 20,
+    "remote_play_owner_handoff_cycles": 20,
+    "binding_recovery_cases_per_profile": 9,
+    "wall_guard_regression_reproduced_on_revision156": true,
+    "wall_guard_stock_engine_pc_release_and_deck_y_dispatch_passed": true,
+    "wall_guard_coverage": "Native member/slot handling with fixture window, controller and original-camera providers. Complete sieges and hardware input were outside the fixtures."
+  },
+  "pc_staging": {
+    "verified": true,
+    "rollback_revision": 156,
+    "rollback_sha256": "3c87ca76d2e042bcaece8d282792b2a5438d90f9b2bb51657c95bfee732e1992"
+  },
+  "live_gameplay_verified": false,
+  "deck_staged": false,
+  "workshop_uploaded_as_part_of_this_update": false
+}

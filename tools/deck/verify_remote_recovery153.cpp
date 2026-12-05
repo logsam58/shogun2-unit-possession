@@ -34,13 +34,38 @@ struct StreamInput : ContextSteam181 {
 };
 
 int wmain(int argc,wchar_t** argv) {
-    assert(argc==2);
+    assert(argc==2||argc==3);
+    const bool local=argc==3;
     HMODULE steam=LoadLibraryW(argv[1]);
     assert(steam);
     auto publish=reinterpret_cast<void(__cdecl*)(uint32_t,uint32_t,bool,int)>(GetProcAddress(steam,"FixtureRemote130"));
-    assert(publish);
-    publish(17,17,false,14);
-    assert(device192::select()&&device192::streaming());
+    auto mode=reinterpret_cast<void(__cdecl*)(int)>(GetProcAddress(steam,"FixtureMode192"));
+    assert(publish&&mode);
+    mode(local?1:0);
+    publish(local?0:17,local?0:17,false,14);
+    assert(device192::select()&&device192::streaming()!=local);
+    if(local){
+        StreamInput api;
+        SteamBackend backend;
+        assert(backend.select_context(Context::RTS));
+        uint64_t now=1000000;
+        for(unsigned i=0;i<20;++i){
+            api.permit_init=false;
+            assert(!backend.initialize({&api},"fixture.vdf",true)&&!backend.initialized());
+            assert(backend.state()==BackendState::InitializationFailed&&retry_open(backend.state())&&!api.owned);
+            api.permit_init=true;
+            api.manifest_ok=false;
+            assert(!backend.initialize({&api},"fixture.vdf",true)&&!backend.initialized());
+            assert(backend.state()==BackendState::ManifestRejected&&retry_open(backend.state())&&!api.owned);
+            api.manifest_ok=true;
+            assert(backend.initialize({&api},"fixture.vdf",true));
+            Frame frame;
+            assert(backend.sample(now+=2000000,true,frame)&&api.current_set==13);
+            assert(backend.close()&&!api.owned);
+        }
+        std::cout<<"PASS local Deck: 20 startup recoveries after Init and manifest failure.\n";
+        return 0;
+    }
 
     using deck177::battle_request;
     StreamInput front_api,battle_api;
@@ -70,8 +95,9 @@ int wmain(int argc,wchar_t** argv) {
         assert(battle.select_context(Context::RTS));
         battle_api.permit_init=false;
         assert(!battle.initialize({&battle_api},"fixture.vdf",true));
-        assert(retry_open(battle.state(),true)&&!retry_open(battle.state(),false));
-        assert(!retry_open(BackendState::NoInterface,true));
+        assert(retry_open(battle.state()));
+        assert(retry_open(BackendState::ManifestRejected));
+        assert(!retry_open(BackendState::NoInterface));
         battle_api.permit_init=true;
         publish(0,0,false,14);
         battle_api.remote=session;

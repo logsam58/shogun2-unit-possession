@@ -3,6 +3,7 @@
 #include "verify_native_commands100.cpp"
 #undef main
 #include "native_group_fixture148.h"
+static void __fastcall wall_release_matrix157(void*,void*,const void*) {}
 static uintptr_t general_role_definition;
 static unsigned ring_draw_calls, ring_flags;
 static void* ring_renderer;
@@ -508,7 +509,10 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
  field<unsigned short>(pose,0x28)=0x7f90;
  const auto saved_pose=width;
  uintptr_t wall_surface{};
- for(unsigned scenario=0;scenario<10;++scenario){
+ HWND release_window157=CreateWindowExW(0,L"STATIC",L"",0,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+ require(release_window157!=nullptr,"Private wall release fixture window could not be created");
+ for(unsigned scenario=0;scenario<11;++scenario){
+     const bool fallback=scenario==10;
      const bool wall=scenario>=4&&scenario!=8;
      const bool busy=scenario==3||scenario==5;
      width=saved_pose;
@@ -519,7 +523,11 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
      state->mode=POSSESSED;state->release=0;
      require(followed(possessed,true),"Acquire fresh reform test identity");
      state->lease_generation=possession_lease.generation;
+     const auto native_environment=environment;
+     if(fallback)field<uintptr_t>(unit,0xb98)=0;
      set_distance(scenario==1||scenario==9?20.f:2.f);
+     if(wall)require(field<uintptr_t>(possessed,0x3b4)==formation&&!detached_count130&&
+         !field<unsigned>(unit,0xb70),"Possession removed a wall guard from the native formation");
      if(scenario==2)field<float>(possessed,0x48)=field<float>(P::ptr(f.peer),0x48)+20.f;
      if(scenario==6){
          // A player order took the unit off the wall before release.
@@ -547,7 +555,26 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
          require(proximity_find147(possessed)&&!field<unsigned>(unit,0x9ec),
                  "Reform ran before possession relinquished its lease");
      }
-     state->release=0;state->mode=IDLE;possession_lease.release();sync_members130(unit);
+     if(wall){
+         const auto actor=possessed,guard=unit;
+         const auto saved_matrix=original_matrix;
+         original_matrix=reinterpret_cast<Matrix>(&wall_release_matrix157);
+         input_window=release_window157;native_window_proc=&DefWindowProcW;
+         weapon_window_proc(release_window157,WM_KEYDOWN,VK_F10,0);
+         require(state->release&&possession_lease.active,"Release key did not request a wall handoff");
+         sync_members130(guard);
+         camera_matrix(f.camera.data(),nullptr,nullptr);
+         require(state->mode==IDLE&&!state->release&&!possession_lease.active&&!possessed,
+             "Camera callback did not relinquish the wall guard");
+         sync_members130(guard);
+         sync_members130(guard);
+         original_matrix=saved_matrix;
+         input_window=nullptr;native_window_proc=nullptr;
+         unit=guard;possessed=actor;environment=native_environment;
+     }else{
+         state->release=0;state->mode=IDLE;possession_lease.release();sync_members130(unit);
+     }
+     field<uintptr_t>(unit,0xb98)=native_environment;
      require(!proximity_count147&&squad_matches130(formation,possessed)==1&&width==current_pose,
              "Release changed the native pose or failed to restore formation membership");
      if(wall||scenario==8){
@@ -556,7 +583,7 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
              field<unsigned>(unit,0xfb4)==unsigned(active_wall)&&field<uintptr_t>(unit,0x454)==order_before&&
              field<uintptr_t>(P::ptr(f.peer),0x3b4)==peer_group&&field<unsigned>(P::ptr(f.peer),0x674)==peer_task,
              "Release changed a wall assignment, the player's order, or another soldier's task");
-         const unsigned char consumed=scenario==4?0:1;
+         const unsigned char consumed=(scenario==4||scenario==9)?0:1;
          require(field<unsigned char>(possessed,0x664)==consumed&&field<unsigned char>(possessed,0x665)==consumed,
              "Release rearmed the wrong personal wall slot or missed the matching slot");
          if(scenario==4){
@@ -591,6 +618,7 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
                  "Reform issued for a protected wall, distant soldier, stale proximity or occupied queue");
      }
  }
+ DestroyWindow(release_window157);
  width=saved_pose;
  field<unsigned char>(unit,0xfac)=0;
  field<unsigned>(unit,0xfb4)=0;

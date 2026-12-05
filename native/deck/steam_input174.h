@@ -124,9 +124,9 @@ struct Api {
 enum class BackendState : unsigned {Idle,WaitingSteam,NoInterface,UnsupportedEnvironment,
     InitializationFailed,ManifestRejected,WaitingDevice,AmbiguousDevice,RemoteDevice,
     WaitingBindings,Ready,WrongThread,Failed};
-inline bool retry_open(BackendState state, bool remote) {
+inline bool retry_open(BackendState state) {
     return state == BackendState::WaitingSteam || state == BackendState::WaitingDevice ||
-           (remote && state == BackendState::InitializationFailed);
+           state == BackendState::InitializationFailed || state == BackendState::ManifestRejected;
 }
 struct BackendInfo {
     bool initialized{},manifest_accepted{},handles_present{};
@@ -142,20 +142,20 @@ class SteamBackend {
     bool manifest_pending_{};
     uint64_t inactive_since_{};
     bool manifest_refreshed_{};
-    static constexpr uint64_t remote_inactive_delay_us=6000000;
+    static constexpr uint64_t inactive_delay_us=6000000;
 
     void reset_inactive() {
         inactive_since_=0;
         manifest_refreshed_=false;
     }
-    bool refresh_inactive_remote(uint64_t now,bool focused,bool any_active) {
-        if(!remote_)return false;
+    bool refresh_inactive_bindings(uint64_t now,bool focused,bool any_active) {
+        if(!remote_&&selected_context_==Context::Inactive)return false;
         if(!focused||any_active){
             inactive_since_=0;
             return false;
         }
         if(!inactive_since_)inactive_since_=now;
-        if(manifest_refreshed_||now-inactive_since_<remote_inactive_delay_us)return false;
+        if(manifest_refreshed_||now-inactive_since_<inactive_delay_us)return false;
         // Recovery of the admitted layout only. Keep the existing SDK owner,
         // session proof and focus guard. Suppress the failed sample regardless
         // of whether Steam accepts the refresh.
@@ -389,7 +389,7 @@ public:
         f.native_bindings=bound;
         if(!bound||!valid(f,now)){
             state_=BackendState::WaitingBindings;
-            if(refresh_inactive_remote(now,focused,any_active))return false;
+            if(refresh_inactive_bindings(now,focused,any_active))return false;
             // A bounded retry repairs an inactive stream after client focus
             // handoff without continually modifying a valid live action set.
             if(focused&&now>=reassert_after214_){api_.activate(handle_,action_set_);api_.run();action_set_=0;digital_={};analog_={};reassert_after214_=now+500000;}

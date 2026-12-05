@@ -332,10 +332,18 @@ static void poll(HMODULE module){
         if(streaming)InterlockedExchange(&running,1);
         else{
             int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,manifest_path.data(),int(manifest_path.size()),nullptr,0,nullptr,nullptr);
-            if(n<=0){input_lease177.release();InterlockedIncrement(&errors);return;}std::string utf(size_t(n),'\0');WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,manifest_path.data(),int(manifest_path.size()),utf.data(),n,nullptr,nullptr);
+            if(n<=0){
+                if(keyboard_owner196.release())input_lease177.release();
+                InterlockedExchange(&errors,2);return;
+            }
+            std::string utf(size_t(n),'\0');
+            WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,manifest_path.data(),int(manifest_path.size()),utf.data(),n,nullptr,nullptr);
             if(backend.open_existing(utf.c_str(),true))InterlockedExchange(&running,1);
-            else {input_lease177.release();next_attempt=GetTickCount64()+2000;
-                if(!deck174::retry_open(backend.state(),false))InterlockedExchange(&errors,4);}
+            else {
+                if(keyboard_owner196.release())input_lease177.release();
+                next_attempt=GetTickCount64()+2000;
+                if(!deck174::retry_open(backend.state()))InterlockedExchange(&errors,4);
+            }
         }
     }
     if(!running||!input_window||!native_window_proc)return;

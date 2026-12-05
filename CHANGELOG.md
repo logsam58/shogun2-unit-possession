@@ -1,5 +1,12 @@
 # Changelog
 
+## Revision 157 — 2026-12-05
+
+- Recover local Steam Deck controls after temporary Steam Input startup or binding failures at battle entry.
+- Preserve castle-wall assignments when exiting possession, including when the soldier is away from their formation.
+
+Offline checks passed. A live Deck test is pending. [Revision 157 validation](docs/public-release/REVISION157_VALIDATION.json).
+
 ## Revision 156 — 2026-11-18
 
 - Added Steam Remote Play support. Streaming from a Windows PC to a Deck uses the Deck controls, HUD and prompts with a 1280 × 800 render size.

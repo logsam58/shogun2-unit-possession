@@ -880,7 +880,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 360,
+      "line": 368,
       "tags": [
         "synchronization"
       ],
@@ -888,7 +888,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 380,
+      "line": 388,
       "tags": [
         "synchronization"
       ],
@@ -896,7 +896,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 402,
+      "line": 410,
       "tags": [
         "synchronization"
       ],
@@ -904,7 +904,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 422,
+      "line": 430,
       "tags": [
         "synchronization"
       ],
@@ -912,7 +912,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 454,
+      "line": 462,
       "tags": [
         "synchronization"
       ],
@@ -920,17 +920,9 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 469,
+      "line": 477,
       "tags": [
         "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/adapter175.h",
-      "line": 476,
-      "tags": [
-        "abi"
       ],
       "rvas": []
     },
@@ -944,7 +936,15 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 486,
+      "line": 492,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/adapter175.h",
+      "line": 494,
       "tags": [
         "abi"
       ],
@@ -9476,7 +9476,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 136,
+      "line": 131,
       "tags": [
         "native_offset"
       ],
@@ -9486,7 +9486,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 137,
+      "line": 132,
       "tags": [
         "native_offset"
       ],
@@ -9496,7 +9496,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 141,
+      "line": 136,
       "tags": [
         "abi"
       ],
@@ -9504,7 +9504,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 142,
+      "line": 137,
       "tags": [
         "native_offset"
       ],
@@ -9514,7 +9514,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 159,
+      "line": 154,
       "tags": [
         "abi"
       ],
@@ -9522,7 +9522,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 160,
+      "line": 155,
       "tags": [
         "native_offset"
       ],
@@ -9532,7 +9532,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 161,
+      "line": 156,
       "tags": [
         "native_offset"
       ],
@@ -9542,7 +9542,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 186,
+      "line": 181,
       "tags": [
         "native_offset"
       ],
@@ -10041,22 +10041,6 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 75,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 79,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
       "line": 84,
       "tags": [
         "abi"
@@ -10065,7 +10049,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 109,
+      "line": 88,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
+      "line": 93,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
+      "line": 121,
       "tags": [
         "native_offset"
       ],
@@ -10075,7 +10075,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 173,
+      "line": 187,
       "tags": [
         "native_offset"
       ],
@@ -10085,7 +10085,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 174,
+      "line": 188,
       "tags": [
         "native_offset"
       ],
@@ -10095,7 +10095,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 175,
+      "line": 189,
       "tags": [
         "native_offset"
       ],
@@ -10105,7 +10105,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 181,
+      "line": 195,
       "tags": [
         "synchronization"
       ],
@@ -10113,7 +10113,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 198,
+      "line": 212,
       "tags": [
         "synchronization"
       ],
@@ -10121,7 +10121,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 200,
+      "line": 214,
       "tags": [
         "abi"
       ],
@@ -10129,7 +10129,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 214,
+      "line": 228,
       "tags": [
         "native_offset"
       ],
@@ -10140,7 +10140,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 215,
+      "line": 229,
       "tags": [
         "native_offset"
       ],
@@ -10151,7 +10151,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 219,
+      "line": 233,
       "tags": [
         "native_offset"
       ],
@@ -10162,7 +10162,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 220,
+      "line": 234,
       "tags": [
         "native_offset"
       ],
@@ -10174,7 +10174,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 221,
+      "line": 235,
       "tags": [
         "native_offset"
       ],
@@ -10185,7 +10185,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 222,
+      "line": 236,
       "tags": [
         "native_offset"
       ],
@@ -10195,7 +10195,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 223,
+      "line": 237,
       "tags": [
         "hook",
         "native_offset"
@@ -10206,7 +10206,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 224,
+      "line": 238,
       "tags": [
         "hook",
         "native_offset"
@@ -10217,7 +10217,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 225,
+      "line": 239,
       "tags": [
         "hook",
         "native_offset"
@@ -10228,7 +10228,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 226,
+      "line": 240,
       "tags": [
         "hook",
         "native_offset"
@@ -10239,7 +10239,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 235,
+      "line": 249,
       "tags": [
         "hook"
       ],
@@ -10247,7 +10247,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 241,
+      "line": 255,
       "tags": [
         "hook"
       ],
@@ -14940,7 +14940,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 13,
+      "line": 6,
       "tags": [
         "abi"
       ],
@@ -14948,7 +14948,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 27,
+      "line": 14,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 28,
       "tags": [
         "native_offset"
       ],
@@ -14958,7 +14966,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 53,
+      "line": 54,
       "tags": [
         "native_offset"
       ],
@@ -14968,15 +14976,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 64,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 71,
+      "line": 65,
       "tags": [
         "abi"
       ],
@@ -14992,7 +14992,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 74,
+      "line": 73,
       "tags": [
         "abi"
       ],
@@ -15000,7 +15000,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 76,
+      "line": 75,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 77,
       "tags": [
         "native_offset"
       ],
@@ -15010,7 +15018,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 83,
+      "line": 84,
       "tags": [
         "abi"
       ],
@@ -15018,15 +15026,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 88,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 91,
+      "line": 89,
       "tags": [
         "abi"
       ],
@@ -15042,7 +15042,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 96,
+      "line": 93,
       "tags": [
         "abi"
       ],
@@ -15050,7 +15050,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 102,
+      "line": 97,
       "tags": [
         "abi"
       ],
@@ -15058,7 +15058,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 147,
+      "line": 103,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 148,
       "tags": [
         "native_offset"
       ],
@@ -15068,7 +15076,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 151,
+      "line": 152,
       "tags": [
         "native_offset"
       ],
@@ -15078,21 +15086,13 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 177,
+      "line": 178,
       "tags": [
         "native_offset"
       ],
       "rvas": [
         "0x1587d0"
       ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 247,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
@@ -15104,7 +15104,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 253,
+      "line": 249,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 254,
       "tags": [
         "native_offset"
       ],
@@ -15114,7 +15122,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 279,
+      "line": 280,
       "tags": [
         "abi"
       ],
@@ -15122,7 +15130,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 280,
+      "line": 281,
       "tags": [
         "native_offset"
       ],
@@ -15132,7 +15140,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 295,
+      "line": 296,
       "tags": [
         "native_offset"
       ],
@@ -15142,7 +15150,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 320,
+      "line": 321,
       "tags": [
         "native_offset"
       ],
@@ -15152,7 +15160,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 324,
+      "line": 325,
       "tags": [
         "native_offset"
       ],
@@ -15162,7 +15170,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 326,
+      "line": 327,
       "tags": [
         "native_offset"
       ],
@@ -15172,7 +15180,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 331,
+      "line": 332,
       "tags": [
         "native_offset"
       ],
@@ -15183,7 +15191,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 332,
+      "line": 333,
       "tags": [
         "native_offset"
       ],
@@ -15193,7 +15201,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 345,
+      "line": 346,
       "tags": [
         "abi"
       ],
@@ -15201,7 +15209,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 346,
+      "line": 347,
       "tags": [
         "native_offset"
       ],
@@ -15211,7 +15219,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 348,
+      "line": 349,
       "tags": [
         "native_offset"
       ],
@@ -15221,7 +15229,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 351,
+      "line": 352,
       "tags": [
         "native_offset"
       ],
@@ -15231,7 +15239,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 352,
+      "line": 353,
       "tags": [
         "native_offset"
       ],
@@ -15241,7 +15249,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 353,
+      "line": 354,
       "tags": [
         "abi"
       ],
@@ -15249,7 +15257,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 354,
+      "line": 355,
       "tags": [
         "native_offset"
       ],
@@ -15259,7 +15267,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 358,
+      "line": 359,
       "tags": [
         "native_offset"
       ],
@@ -15269,7 +15277,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 366,
+      "line": 367,
       "tags": [
         "hook"
       ],
@@ -15277,7 +15285,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 370,
+      "line": 371,
       "tags": [
         "native_offset"
       ],
@@ -15288,7 +15296,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 386,
+      "line": 387,
       "tags": [
         "native_offset"
       ],
@@ -15298,7 +15306,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 394,
+      "line": 395,
       "tags": [
         "abi",
         "native_offset"
@@ -15309,7 +15317,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 396,
+      "line": 397,
       "tags": [
         "abi"
       ],
@@ -15317,7 +15325,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 397,
+      "line": 398,
       "tags": [
         "native_offset"
       ],
@@ -15327,7 +15335,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 398,
+      "line": 399,
       "tags": [
         "abi",
         "native_offset"
@@ -15338,7 +15346,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 411,
+      "line": 412,
       "tags": [
         "native_offset"
       ],
@@ -15348,7 +15356,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 426,
+      "line": 427,
       "tags": [
         "native_offset"
       ],
@@ -15358,7 +15366,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 447,
+      "line": 448,
       "tags": [
         "native_offset"
       ],
@@ -15368,7 +15376,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 580,
+      "line": 607,
       "tags": [
         "native_offset"
       ],
@@ -15378,7 +15386,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 608,
+      "line": 636,
       "tags": [
         "native_offset"
       ],
@@ -15388,7 +15396,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 609,
+      "line": 637,
       "tags": [
         "native_offset"
       ],
@@ -15398,7 +15406,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 610,
+      "line": 638,
       "tags": [
         "native_offset"
       ],
@@ -15408,7 +15416,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 620,
+      "line": 648,
       "tags": [
         "native_offset"
       ],
@@ -15418,7 +15426,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 626,
+      "line": 654,
       "tags": [
         "native_offset"
       ],
@@ -15428,7 +15436,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 633,
+      "line": 661,
       "tags": [
         "hook"
       ],
@@ -15436,7 +15444,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 636,
+      "line": 664,
       "tags": [
         "native_offset"
       ],

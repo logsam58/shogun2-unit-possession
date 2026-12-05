@@ -68,8 +68,17 @@ static bool unit_member130(uintptr_t native_unit,uintptr_t actor){
     }
     return false;
 }
+static bool unit_wall_assigned156(uintptr_t native_unit){
+    // Original 14f720 reads the native wall list's active byte through
+    // 180570. 14aef0 sets it when the engine registers an assigned wall.
+    return field<unsigned char>(native_unit,0xfac)!=0;
+}
+static bool keep_wall_member157(uintptr_t actor){
+    return unit&&actor&&field<uintptr_t>(actor,0x214)==unit&&unit_wall_assigned156(unit)&&
+        !climb_independent200(actor);
+}
 static bool deny_member_insert130(uintptr_t squad,uintptr_t actor){
-    __try{if(proximity_managed147(actor))return proximity_deny147(squad,actor);return member_owned130(actor)&&!charge_member146(actor)&&squad_owner130(squad,unit,environment);}
+    __try{if(proximity_managed147(actor))return proximity_deny147(squad,actor);return member_owned130(actor)&&!keep_wall_member157(actor)&&!charge_member146(actor)&&squad_owner130(squad,unit,environment);}
     __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static void __fastcall member_insert130(void* squad,void*,uintptr_t actor,unsigned clear){
@@ -81,7 +90,10 @@ static void __fastcall member_transfer130(void* squad,void*,uintptr_t actor,unsi
     if(deny_member_insert130(reinterpret_cast<uintptr_t>(squad),actor)){InterlockedIncrement(&member_denials130);return;}
     original_member_transfer130(squad,actor,clear);
 }
-static int __cdecl skip_regroup_member130(uintptr_t actor){return member_owned130(actor)&&!charge_member146(actor)&&!proximity_managed147(actor)?1:0;}
+static int __cdecl skip_regroup_member130(uintptr_t actor){
+    __try{return member_owned130(actor)&&!keep_wall_member157(actor)&&!charge_member146(actor)&&!proximity_managed147(actor)?1:0;}
+    __except(EXCEPTION_EXECUTE_HANDLER){return 0;}
+}
 static __declspec(naked) void regroup_gate130(){
     __asm{
         pushfd
@@ -136,28 +148,30 @@ static bool restore_member130(const Detached130& r,uintptr_t current_unit){
     auto actor=r.actor;
     if(field<unsigned>(actor,0x1c8)!=r.actor_id||field<uintptr_t>(actor,0x20c)!=r.config||
        field<uintptr_t>(actor,0x214)!=current_unit||field<unsigned char>(actor,0xf0)!=1)return true;
+    const bool on_wall=unit_wall_assigned156(current_unit);
     auto charge_target=charge_squad147(actor);if(!charge_target)charge_target=proximity_squad147(actor);
     // A native mounted rider can start with no primary membership. Recording
     // that state must not invent a rider slot in the horse formation on exit.
     if(!r.preferred&&!charge_target&&!field<uintptr_t>(actor,0x3b4))return true;
     if(field<uintptr_t>(actor,0x3b4)){
         if(!charge_target||field<uintptr_t>(actor,0x3b4)==charge_target){
-            reissue_formation_slot68(actor,field<uintptr_t>(actor,0x3b4),current_unit,r.environment);
+            if(!on_wall)reissue_formation_slot68(actor,field<uintptr_t>(actor,0x3b4),current_unit,r.environment);
             return true;
         }
-        original_member_transfer130(reinterpret_cast<void*>(charge_target),actor,1);
+        original_member_transfer130(reinterpret_cast<void*>(charge_target),actor,on_wall?0:1);
         return field<uintptr_t>(actor,0x3b4)==charge_target&&squad_matches130(charge_target,actor)==1;
     }
     auto target=charge_target?charge_target:r.preferred;
     if(!squad_registered130(target,current_unit,r.environment))target=field<uintptr_t>(current_unit,0xb9c);
     if(!squad_registered130(target,current_unit,r.environment))return false;
-    original_member_insert130(reinterpret_cast<void*>(target),actor,1);
+    original_member_insert130(reinterpret_cast<void*>(target),actor,on_wall?0:1);
     if(field<uintptr_t>(actor,0x3b4)!=target||squad_matches130(target,actor)!=1)return false;
-    reissue_formation_slot68(actor,target,current_unit,r.environment);
+    if(!on_wall)reissue_formation_slot68(actor,target,current_unit,r.environment);
     InterlockedIncrement(&member_rejoins130);return true;
 }
 static void detach_member130(uintptr_t actor,const PossessionIdentity& id,unsigned generation){
-    if(!actor||!member_owned130(actor)||charge_member146(actor)||proximity_managed147(actor)||!unit_member130(id.unit,actor))return;
+    if(!actor||!member_owned130(actor)||keep_wall_member157(actor)||charge_member146(actor)||
+       proximity_managed147(actor)||!unit_member130(id.unit,actor))return;
     Detached130* slot=nullptr;
     for(auto& r:detached130){if(r.actor==actor&&r.unit==id.unit&&r.actor_id==field<unsigned>(actor,0x1c8)){slot=&r;break;}if(!r.actor&&!slot)slot=&r;}
     if(!slot){InterlockedIncrement(&member_errors130);InterlockedExchange(&state->release,1);return;}
