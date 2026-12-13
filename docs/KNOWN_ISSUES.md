@@ -1,8 +1,10 @@
 # Known problems and troubleshooting
 
-The mod is still being worked on. **Visual and gameplay bugs, and some crashes, are expected.**
+[Back to the player guide](../README.md) · [Check your version](STATUS.md) · [Report a bug on Steam](https://steamcommunity.com/workshop/filedetails/discussion/3825625050/564798191048897978/)
 
-**Naval battles do not support possession.** Naval support is planned for a later update. **Multiplayer is not implemented:** Versus and campaign drop-in are under consideration.
+[Setup](#workshop-setup-and-updates) · [Steam Deck](#steam-deck) · [Crashes](#crashes-and-slowdowns) · [Graphics](#visual-problems) · [Orders](#combat-and-unit-orders) · [Compatibility](#compatibility)
+
+Use a single-player land battle or siege. Possession is unavailable in naval battles and multiplayer.
 
 ## Crashes and slowdowns
 
@@ -10,7 +12,7 @@ Crashes can still happen during battles, including with blood turned off. The ac
 
 v0.22 was reported smooth with Large units, one massive army per side and maximum graphics in DX11. Ultra units with substantial army presence can still become very slow, and remain an open performance limitation. The audio guard covers one reproduced fault; it does not resolve all crashes. It can happen without a QTE showing, and sometimes the QTE stays smooth while the battle slows down. Some fights recover on their own. Leaving and re-entering possession isn't a confirmed fix.
 
-If you hit either problem, include the unit, map and what was happening nearby. The [technical notes](https://github.com/logsam58/shogun2-first-person/blob/v0.28/docs/releases/v0.24-technical.md#remaining-limits) contain the crash details and investigation limits.
+If you hit either problem, include the unit, map and what was happening nearby. The [technical notes](https://github.com/logsam58/shogun2-unit-possession/blob/v0.28/docs/releases/v0.24-technical.md#remaining-limits) contain the crash details and investigation limits.
 
 ## Visual problems
 
@@ -22,6 +24,9 @@ v0.24 gameplay was accepted, with first-person weapon/arm poses and clipping lef
 - **Missing HUD or odd timing:** include resolution, fullscreen/windowed mode, Windows scaling, monitor refresh rate, battle speed and whether the whole game slowed down. Not every display/overlay combination has been tested.
 
 ## Combat and unit orders
+
+- **Formation leaves a wall on exit.** Tell us which castle and wall, whether you were aiming or fighting and whether one soldier or the entire unit moved. Revision 171 has passed simulated wall exits. A full siege is still needed.
+- **Aim stays low until the shot.** Report the unit, stance and camera view. Note if the soldier was moving, stationary or reloading when you entered possession. If you couldn’t tell, say so. [Current test coverage](../VALIDATION.md#revision-171)
 
 - **Bow draw and sound:** bow strength depends on holding LMB, but the native draw animation and sound begin with RMB. Separating sound timing from that animation is deferred.
 
@@ -50,7 +55,7 @@ hooks still refuse. Include the exact engine/startup error in a report. Artiller
 **F9 does nothing:** select a living friendly unit in a land battle, check the
 mod is enabled, and restart the game after enabling or updating it. Include the
 unit and what it was doing if entry keeps failing. The original supported
-Windows Steam game build is required; see the [build guide](../BUILD_AND_TEST.md).
+Windows Steam game build is required; see the [build guide](../BUILD_STEAM_DECK.md).
 
 **HUD or local resources fail to prepare:** the mod reads the owned data.pack
 and compatible native fonts from the installed language pack on first launch.
@@ -71,16 +76,15 @@ and routine gameplay/input/QTE disk logs are disabled.
 
 ## Steam Deck
 
-Use the Windows game through Proton (tested 9.0-4). Menu directional highlighting
-is unfinished; use the right trackpad. Large campaign panels shrink to fit and
-can retain uncomfortable small text. Campaign-to-battle/deployment controller
-failures remain under investigation even though some subsequent tests worked.
-The latest melee/QTE crash remains undiagnosed. Controller support is community
-tested, not an official Valve verification status.
+1. Use the Windows game through Proton and select **Unit Possession Layout**. Proton 9.0-4 is the tested version. Use the right trackpad in menus and hold **View** to open the guide.
+2. If controls stop during deployment, record whether the cursor, buttons and camera all stop, and whether holding **STEAM** restores control. Include the battle type and whether you came from campaign.
+3. If streaming, launch through **Stream** with the game closed on the host. Include whether the problem occurs on [Remote Play](../README.md#steam-remote-play), directly on Deck or both.
+
+The [source changes](../CHANGELOG.md) address deployment recovery. Testing on a physical Deck remains important. Large campaign panels can have small text and directional menu highlighting is unfinished. The reported melee prompt crash remains unresolved. Deck support is community tested.
 
 ## Reporting a problem
 
-Please include:
+Use the [Steam bug report thread](https://steamcommunity.com/workshop/filedetails/discussion/3825625050/564798191048897978/) and include the following details.
 
 - Mod version, game/expansion, battle type and map.
 - Unit, weapon and ammo.

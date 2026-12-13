@@ -1,26 +1,28 @@
-# Maintained combined PC/Deck tools
+# Steam Deck tools
 
-The public main branch now uses this pipeline for both devices. Read
-[BUILD_STEAM_DECK.md](../../BUILD_STEAM_DECK.md) and the current validation.
-Workshop item3825625050 remains the player subscription. Private-item deployment
-and diagnostics below are historical developer workflows, not installation steps.
-Never commit local connection profiles or distribute complete build outputs.
+[PC and Deck build](../../BUILD_STEAM_DECK.md) · [Controls](../../README.md#steam-deck-controls) · [Validation](../../VALIDATION.md)
 
-# Steam Deck development
+The [runtime](../../native/deck) is part of the combined build. This directory contains packaging helpers and tests.
 
-Current checkpoint: **v0.34-deck.1 / Test181 revision19**, accepted on Deck with
-small oversized-panel UI scale retained as a temporary workaround.
-See [current build instructions](../../BUILD_STEAM_DECK.md), [current validation](../../docs/public-release/V0_34_VALIDATION.json)
-and [current controls and limits](../../docs/development/SteamDeck181.md).
+| File | Purpose |
+| --- | --- |
+| [adapt_frontend181.py](adapt_frontend181.py) | Includes the campaign startup wrapper |
+| [verify_deployment170.cpp](verify_deployment170.cpp) | Simulates campaign and deployment transitions |
+| [verify_warm_handoff155.cpp](verify_warm_handoff155.cpp) | Exercises controller handoff and timing |
+| [verify_commander161.cpp](verify_commander161.cpp) | Checks Commander behavior |
 
-The following older diagnostic instructions are historical, not the current
-menu test or proof of full Deck gameplay support.
+Keep local connection profiles, diagnostics and compiled outputs out of Git.
 
----
+<details>
+<summary><strong>Historical Steam Deck probes and diagnostic setup</strong></summary>
 
-# Steam Deck development test 174
+## Historical development notes
 
-Current work: [Test177 menus-first correction](../../docs/development/SteamDeck177.md).
+These earlier probes and private-item instructions belong to past builds. For player installation, use [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050).
+
+### Steam Deck development test 174
+
+Earlier checkpoint [Test177 menus-first correction](../../docs/development/SteamDeck177.md).
 The owner reports that176 menu and battle controls did not work. Only the
 earlier input diagnostic is accepted. No READY cue is needed for manual Deck
 tests; the developer cannot inspect the Deck remotely.
@@ -40,7 +42,7 @@ before connecting the controller to gameplay. The scoped owner input test is acc
 full gameplay validation remains pending.
 See the [architecture and status](../../docs/development/SteamDeck174.md).
 
-## Private Workshop test - diagnostic revision 3
+### Private Workshop test - diagnostic revision 3
 
 Use the separate private item **3829785193**, on the same Steam account on the
 Deck. Keep it Hidden/Private. It is separate from the normal possession mod;
@@ -73,7 +75,7 @@ it does not implement the Deck's HID protocol. SDL's Deck HID driver was
 researched but is not the selected backend. The native controller defaults
 contain API actions, not keyboard/mouse or virtual-gamepad bindings.
 
-## Run the test
+### Run the test
 
 1. Allow Steam to download the latest update to private item **3829785193**.
    Restart the Deck once to end the previous diagnostic's Steam Input session.
@@ -102,7 +104,7 @@ The messages are compiled into the diagnostic DLL and run inside the game
 process. There is no separate UI script/helper. Revision 2's results screen was
 photographed on the actual Deck; revision3's click correction is owner-accepted.
 
-## Optional developer report
+### Optional developer report
 
 The same summary is saved as a small JSON beside the content-addressed native
 DLL inside the game's Proton prefix, under:
@@ -128,7 +130,7 @@ new diagnostic `.pack` into the Windows game's `data` folder. Do not duplicate
 that manual copy with the Workshop subscription. The private Workshop route
 requires no manual copy. No DLL replaces a game or Steam DLL.
 
-## Restore normal play
+### Restore normal play
 
 With the game and launcher closed, disable the private test entry. Remove only an exact manual probe copy if you
 previously created one in `data`. Re-enable your normal Unit Possession entry
@@ -146,7 +148,7 @@ replaced by this test.
 Keep the generated report for review. The diagnostic never prunes user files.
 There is no reason to remove the normal mod's resource cache.
 
-## Build locally
+### Build locally
 
 Dependencies are the existing Windows x86 MSVC/SDK tools, Python 3.12, matching
 float Lua 5.1 tools and a legitimate stock-engine game fixture described in
@@ -182,3 +184,5 @@ Tests cover the actual MSVC x86 virtual-call/packed-return ABI against a fake
 Steam implementation, normalized input and semantic routing, bounded production
 resources/reports, real float-Lua loading, all 37 stock menu callbacks and menu
 failure recovery. Those are desktop/offline checks, not a Deck test.
+
+</details>

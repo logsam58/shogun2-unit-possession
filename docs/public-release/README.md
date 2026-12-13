@@ -1,15 +1,18 @@
 # Release engineering references
 
-For **v0.33 / Test173**, use [release identity](../current-release.json), the
-[build guide](../../BUILD_AND_TEST.md), and [validation summary](../../VALIDATION.md).
-This directory also retains earlier engineering notes and receipts at their
-original paths so that recorded evidence remains traceable.
+[Version guide](../STATUS.md) · [Current build](../../BUILD_STEAM_DECK.md) · [Test results](../../VALIDATION.md) · [Build identifiers](../current-release.json)
+
+| Record | What it verifies |
+| --- | --- |
+| [Revision 171](REVISION171_VALIDATION.json) | Current source, offline results and Deck pack readback |
+| [Revision 157](REVISION157_VALIDATION.json) | Earlier wall and controller recovery changes |
+| [Revision 156](REVISION156_VALIDATION.json) | Build and PC siege results. The later [Workshop delivery](../current-release.json) matches the pack hash. |
 
 ## Maintained references
 
 | Reference | Purpose |
 | --- | --- |
-| [Releasing](RELEASING.md) | Current Workshop/source archive procedure |
+| [Releasing](RELEASING.md) | Source updates and historical release procedure |
 | [Native contracts](NATIVE_CONTRACTS.md) | ABI, ownership, forwarding, threading and shutdown boundaries |
 | [Derived data](DERIVED_DATA.md) | Canonical inputs and generated outputs |
 | [Resources](RESOURCES.md) | Independent local resource-reference pipeline |
@@ -17,14 +20,14 @@ original paths so that recorded evidence remains traceable.
 | [Historical tests](HISTORICAL_TESTS.md) | Optional archive-dependent compatibility suite |
 | [GitHub presentation](GITHUB_PRESENTATION.md) | Repository identity and current navigation |
 
-## Current implementation and evidence
+## Earlier implementation and evidence
 
 - [Workshop165](WORKSHOP165.md) explains the bridge introduced before Test166.
   Its Test165 hashes, counts and live gate apply to that earlier build only.
-- [Workshop166](WORKSHOP166.md) describes the current storage changes.
+- [Workshop166](WORKSHOP166.md) describes the storage changes introduced in that build.
 - [Test166 receipt](TEST166_VALIDATION.json) records component/pack fixtures.
 - [Engine compatibility](WORKSHOP172.md) describes the shared dependency and hook checks.
-- [F12 removal](WORKSHOP173.md) and [Test173 receipt](TEST173_VALIDATION.json) describe the current build.
+- [F12 removal](WORKSHOP173.md) and [Test173 receipt](TEST173_VALIDATION.json) describe that earlier build.
 - [v0.33 receipt](V0_33_VALIDATION.json) separates release packaging from earlier build and gameplay evidence.
 
 Test167–172 documents retain their build-time status statements. The current

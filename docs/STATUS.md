@@ -1,23 +1,20 @@
-# Status
+# Which version am I using?
 
-GitHub v0.33 contains the exact Test173 pack and matching source. Test173 removes
-F12 as a disable/release key and retains the compatibility work from Test172.
-Its offline checks passed; live Test173 acceptance is pending. The owner
-reported Test172 worked in game. These are separate validation states.
+[Player guide](../README.md) · [Changelog](../CHANGELOG.md) · [Test results](../VALIDATION.md) · [Build identifiers and checksums](current-release.json)
 
-The last verified Steam upload is Test172. This GitHub release does not update
-Steam. main remains the only maintained branch; repository visibility is
-unchanged. The owner has made the repository public.
+| Where you got the mod | What it contains |
+| --- | --- |
+| [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050) | **Revision 156** was the last download checked against the original pack, on December 5, 2026. Use this subscription to play on PC or Deck. |
+| [GitHub main](https://github.com/logsam58/shogun2-unit-possession) | **Revision 171** is the current source. The test pack passed offline checks and matched on Deck. Gameplay confirmation is pending. |
+| [Source tag v0.38](https://github.com/logsam58/shogun2-unit-possession/tree/v0.38) | **Revision 142** is an older snapshot. [Release notes](releases/v0.38.md) |
+| [GitHub Releases](https://github.com/logsam58/shogun2-unit-possession/releases) | Historical builds. Use Workshop for the player download. |
 
-The Workshop route needs no installer, camera chooser, script or Steam launch
-option. Native resources are prepared from the owned game. Neither Bugfix nor
-Shogun2 Loader is required. Other mods are checked conservatively and may still
-conflict. No recorder, debugger or routine gameplay/QTE logs are shipped.
-Required caches consume storage; unknown files are preserved.
+A GitHub update does not update a Workshop subscription. The filename is reused across builds. For an exact comparison, match the SHA-256 of the pack with the [build record](current-release.json).
 
-Naval possession and multiplayer are not implemented. Versus and campaign
-drop-in remain under consideration. Charging/climbing are intermittent;
-crashes, clipping, visual/gameplay bugs and Ultra crowd slowdowns remain open.
+## What changed since the verified Workshop build?
 
-See [release identity](current-release.json), [release notes](releases/v0.33.md),
-[validation](../VALIDATION.md) and [known issues](KNOWN_ISSUES.md).
+- Exiting possession on a castle wall restores the individual soldier’s place without giving the formation a move order.
+- Steam Deck keeps one input reader through deployment and can recover when Steam changes the active controls.
+- The latest source addresses a lowered aim animation, missed held inputs, interrupted bow releases and the first unit order after a cancellation.
+
+The [validation summary](../VALIDATION.md) explains how each change was tested. [Crashes, large-battle slowdowns and other limitations](KNOWN_ISSUES.md) remain open.

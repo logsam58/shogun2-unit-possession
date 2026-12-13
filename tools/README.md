@@ -1,7 +1,7 @@
 # Developer tools
 
-Run commands from the repository root. [Build and test](../BUILD_AND_TEST.md)
-contains the complete Workshop commands and dependencies. Tools do not install
+Run commands from the repository root. [Build and test](../BUILD_STEAM_DECK.md)
+covers the combined runtime, base Workshop pack and dependencies. Tools do not install
 or launch the game as part of a normal build; staging, recording and publishing
 are separate operator actions.
 
@@ -10,7 +10,7 @@ are separate operator actions.
 | Tool | Purpose |
 | --- | --- |
 | `build.py` → `build_frontend.py` → `native_build.py` | Snapshot explicit source inputs, build x86 components, and optionally run native fixtures in isolated output folders |
-| `workshop/build_workshop165.py` | Package the component build, compile matching float Lua, and run Workshop startup/resource/storage fixtures; pass `--candidate 173` for the current implementation |
+| `workshop/build_workshop165.py` | Package the component build, compile matching float Lua, and run Workshop startup/resource/storage fixtures; pass `--candidate 181` for the current implementation |
 | `configure.py` | Save ignored local game/tool paths in `tools/local.json`; command-line build paths remain explicit alternatives |
 | `package_source.py` | Audit and export the source ZIP, then verify archive closure, sizes, hashes and CRC |
 | `audit_repository.py` | Inspect the Git index for excluded files, binary signatures and recognized credential patterns; stage changes before running it |
@@ -40,13 +40,12 @@ See [derived data](../docs/public-release/DERIVED_DATA.md) and [resources](../do
 
 | Area | Scope |
 | --- | --- |
-| `deck` | Local input-only Steam Deck/Proton development probe and simulation tests; hardware proof and gameplay integration pending. Read its [test guide](deck/README.md). Not included in the normal Workshop payload |
+| `deck` | [Campaign wrapper and input tests](deck/README.md) for the combined runtime. The [controller code](../native/deck) ships in the mod. Older probes are for development only. |
 | `installer` | Shared resource extraction plus historical Inno setup, Steam-launch and transaction fixtures; see its [scope note](installer/README.md) |
 | `check_historical.py`, `run_historical.py` | Optional exact-archive preflight and compatibility tests; missing archives are skips, not passes |
 | `diagnostics` | Optional external recording/debugging and dump analysis; read its [guide](diagnostics/README.md) before explicit operator use |
 | Workshop `probe164`, `stage_*`, `prepare_upload165.py`, `subscription_swap165.py` and related helpers | Historical startup probes or operator staging; not required player steps and not part of the curated source kit |
 | `package_release.py`, `github_release.py` | Historical installer-oriented release helpers; their fixed asset lists do not package the current Workshop release |
 
-Use the [release procedure](../docs/public-release/RELEASING.md) for v0.33's
-Workshop/source archive format. Builds and source exports do not authorize
+See the [release procedure](../docs/public-release/RELEASING.md) for packaging history. Builds and source exports do not authorize
 publication, game-file changes, Steam configuration edits or capture.

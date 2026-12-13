@@ -1,5 +1,25 @@
 # Changelog
 
+[Player guide](README.md) · [Version guide](docs/STATUS.md) · [Validation](VALIDATION.md)
+
+## Revision 171 — 2026-12-12
+
+Changes on `main` since Revision 157. The [last verified Workshop download](docs/STATUS.md) remains Revision 156.
+
+### Possession and orders
+
+- Ending possession on a wall lets the individual soldier return to their place without sending a move order to the entire unit.
+- On-foot aim now suspends inherited sprinting and checks the soldier’s standing or kneeling pose before firing. Releasing aim cancels a pending shot.
+- An interrupted bow release no longer blocks the next draw. Canceling formation placement on Deck leaves the next L1 press available.
+- Updated the HUD, unit cards, localization and ability handling.
+
+### Steam Deck
+
+- Keep one Steam Input reader as campaign gives way to troop deployment. Wait for the battle layout to become active and recover when Steam replaces its input handles.
+- Prevent a timing race from dropping held inputs during a handoff between threads.
+
+[Offline tests and Deck staging](docs/public-release/REVISION171_VALIDATION.json) passed. Live gameplay confirmation is pending.
+
 ## Revision 157 — 2026-12-05
 
 - Recover local Steam Deck controls after temporary Steam Input startup or binding failures at battle entry.

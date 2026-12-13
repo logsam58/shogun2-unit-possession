@@ -1,66 +1,74 @@
 # Shogun 2 Unit Possession
 
-**NOW WITH STEAM DECK INTEGRATION**
-
-One build detects PC or Steam Deck automatically. PC keeps normal keyboard/mouse controls and UI sizing. Deck gets contextual campaign, battle and possession controls, larger UI, a command wheel and an in-game controls guide.
-
-Take control of a soldier in **Total War: SHOGUN 2**, fight in first or third person, and command your unit while the battle continues around you. Select a friendly unit and press **Caps Lock** or **F9** to enter possession. Press **Caps Lock**, **F10**, or **Escape** to return to your RTS camera.
-
-**For single-player land battles and sieges.** Naval possession and multiplayer are not implemented. Visual bugs, gameplay bugs and occasional crashes remain.
-
-[Download](#download) · [Requirements](#requirements) · [Installation](#installation) · [Controls](#controls) · [Compatibility](#compatibility) · [Known limitations](#known-limitations) · [Troubleshooting](#troubleshooting)
-
-## Features
-
-- **First- and third-person play:** start in third person, switch with **P**, adjust camera distance, or orbit your soldier.
-- **Soldier selection:** point at a soldier in the selected unit at any zoom and press **Caps Lock** or **F9**. You can take over mid-fight. If the cursor is between soldiers, the mod tries someone nearby before picking from the rest of the unit. Generals, officers, flag bearers and musicians use their own equipment.
-- **Ranged combat:** aim and fire bows, guns and thrown weapons. Hold and release bow shots to vary their strength. Unit accuracy affects shot spread; sights help you allow for projectile drop.
-- **Melee combat:** time the displayed mouse-button prompts during the game's combat animations. Sprint forward and hold the primary attack button to charge. Shogun handles contact and paired outcomes.
-- **Unit commands:** issue move and attack orders, drag formations, stop, hold position, follow, and choose fire orders. The game's formations, pathfinding, morale and fatigue still apply.
-- **Abilities and ammunition:** select the options available to your unit, including targeted friendly abilities such as Inspire, subject to the game's restrictions and cooldowns.
-- **Cavalry and sieges:** ride cavalry, order supported units to mount or dismount, and attempt castle-wall climbing. Climbing is intermittent.
-- **Possession HUD:** see unit condition, weapon, ammunition, abilities and orders. **K** cycles the RTS and possession HUD visibility while keeping melee timing prompts visible. Direct hits on allies from your tracked shots can trigger the “Shameful display!” voice.
+Take control of one soldier in **Total War: SHOGUN 2**. Ride with your cavalry, defend a castle wall or give orders from the ranks. Switch between first and third person, then return to the overhead camera whenever you want.
 
 ## Download
 
-Use the existing [Steam Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050). The combined build uses that same item; a separate Deck subscription is unnecessary.
+**[Get the mod on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050)** · [PC controls](#controls) · [Deck controls](#steam-deck-controls) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
-**GitHub main is at Revision 157.** The last verified Workshop build is Revision 156. See the [changelog](CHANGELOG.md) and [build record](docs/current-release.json).
+**Single-player land battles and sieges** on Windows PC and Steam Deck. Naval possession and multiplayer are unsupported. [Known issues](docs/KNOWN_ISSUES.md) include occasional crashes and slowdowns in large battles.
 
-No installer is provided. Fonts, artwork and audio are prepared from your own installed game.
-
-## Requirements
-
-For Steam Deck, use the Windows game through Proton as described below. Desktop resolution alone does not enable the Deck profile.
-
-- An owned installation of the **original Windows Steam version of Total War: SHOGUN 2**, using the supported game build.
-- The installed game’s `data.pack` and language packs. You can keep your game language. The mod fills in missing HUD font sizes locally, and the HUD text is in English. Non-English gameplay testing is still pending.
-- English advisor audio and the Windows media components are optional. If unavailable, the mod omits the friendly-fire voice.
-
-No compiler or Python installation is needed to play. The mod prepares its resources from your installed game on first launch and caches them for reuse; those resources are not bundled in the download.
-
-The original engine and the reviewed Shogun 2 Bugfix DLL are supported. Neither the Bugfix mod nor Shogun2 Loader is required. Other modified engines are checked against the functions and layouts this mod needs; a conflicting change can still be refused. See [engine compatibility](docs/public-release/WORKSHOP172.md) for the technical limits.
-
+> [!NOTE]
+> GitHub has **Revision 171** source. The last verified Workshop download is **Revision 156**. [See what changed](docs/STATUS.md).
 
 ## Installation
 
-1. Close the game. If you used an older setup.exe release, follow the upgrade instructions below first.
-2. [Subscribe to Shogun 2 Unit Possession on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050).
-3. Enable **Shogun 2 Unit Possession** in the launcher and start the game through Steam.
-4. In a single-player land battle or siege, select a living friendly unit and press **Caps Lock** or **F9**.
-5. Possession starts in **third person**. Press **Tab** or **P** to switch perspective. **Caps Lock**, **F10**, or **Escape** returns to RTS control.
+1. Close the game. [Subscribe on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050). One subscription covers both PC and Deck.
+2. **On Steam Deck**, run the Windows game through Proton and choose **Unit Possession Layout** in Steam’s controller settings. Proton 9.0-4 is the tested version.
+3. Enable **Shogun 2 Unit Possession** in the launcher, put it first in the mod list and launch through Steam. Restart the game after each update.
 
-The Workshop version needs no setup program, external script, camera chooser or Steam launch-option edit. **Restart the game after enabling, disabling or updating the mod.**
+### Your first battle
+
+Select a friendly unit in a land battle or siege. Point at the soldier you want, even if the unit is already fighting. You start in third person.
+
+| Action | Windows PC | Steam Deck |
+| --- | --- | --- |
+| Take control | <kbd>Caps Lock</kbd> or <kbd>F9</kbd> | <kbd>Y</kbd> |
+| Move and look | WASD and mouse | Left and right sticks |
+| Change perspective | <kbd>Tab</kbd> or <kbd>P</kbd> | Hold <kbd>R3</kbd> when no arrow is active |
+| Toggle the HUD | <kbd>K</kbd> | Tap <kbd>View</kbd> |
+| Open unit orders | Hold **Right Alt**, then press **V** | Hold **R1** |
+| Return to the overhead camera | <kbd>Caps Lock</kbd>, <kbd>F10</kbd> or <kbd>Esc</kbd> | <kbd>Y</kbd> |
+
+**On Deck**, hold **View** for the in-game guide. Turn pages with **L1 / R1** and close it with **B**. Use the right trackpad in menus.
+
+<details>
+<summary><strong>Requirements, upgrades and removal</strong></summary>
+
+### Requirements
+
+- Use the original Windows Steam game on a [supported engine build](docs/public-release/WORKSHOP172.md). The native Linux game is unsupported. PC uses the regular keyboard, mouse and interface at any resolution.
+- Keep `data.pack` and your installed language pack. The mod prepares and caches fonts, artwork and audio from your game on first launch. You can keep your language. The HUD is in English and testing in other languages is incomplete.
+- The friendly-fire voice needs English advisor audio and Windows media components. The mod skips the voice if either is unavailable.
+- Workshop needs no installer, Python, compiler, camera chooser or custom Steam launch option.
 
 ### Upgrading from an older setup.exe release
 
-Close the game, uninstall the older version, and remove its old camera-helper Steam launch option before enabling Workshop. Do not run the older DInput mod loader alongside the Workshop version.
+Close the game, uninstall the old version and remove its camera-helper launch option **before** enabling Workshop. Running both loaders together can cause conflicts.
 
 ### Disabling or uninstalling
 
-To stop loading the mod, close the game and disable it in the launcher or unsubscribe from the Workshop item.
+Close the game and disable the mod in the launcher or unsubscribe. Local caches and rollback backups can remain. Keep unfamiliar files until you know what created them.
 
-Local resource caches and rollback backups may remain. Do not delete unfamiliar files blindly.
+</details>
+
+## Features
+
+- **Choose your soldier.** Point at a soldier at any zoom. If you miss, the mod looks nearby and then elsewhere in the unit. Generals, officers, musicians and flag bearers keep their own equipment.
+- **Fight from the ranks.** Follow timed melee prompts, use ranged attacks, switch ammunition or activate unit abilities such as Inspire. Accuracy, morale, fatigue and cooldowns still matter.
+- **Command while possessed.** Drag out a formation, set fire orders or call your unit to follow you. Experimental AI Commander lets the game handle selected groups or your army until you take control back.
+- **Ride and climb.** Mount or dismount with supported units. Attempt a climb independently of the formation. [Climbing and charging can be intermittent](docs/KNOWN_ISSUES.md#combat-and-unit-orders).
+
+## Quick reference
+
+| Playing on | Jump to |
+| --- | --- |
+| PC | [Soldier and camera](#your-soldier-and-camera) · [Unit orders](#your-unit) |
+| Steam Deck | [Campaign](#campaign) · [Deployment and battle](#battle-rts-including-deployment) · [Possession](#possession) |
+| Streaming or using other mods | [Steam Remote Play](#steam-remote-play) · [Compatibility](#compatibility) |
+
+<details>
+<summary><strong>Show all controls, Remote Play setup and mod compatibility</strong></summary>
 
 ## Controls
 
@@ -200,33 +208,31 @@ Enable Unit Possession on the Windows host. With Shogun 2 closed on the host, ch
 | Mods replacing the front-end root script entry | Can preserve one enabled root when our bootstrap runs; different competing roots can still conflict |
 | Older DInput installation of this mod | Do not combine with Workshop |
 
-## Known limitations
-
-- **Crashes remain unresolved**, including crashes with blood turned off.
-- **Large battles can slow down severely**, especially with Ultra unit size, several armies or dense fighting. Lower graphics settings do not necessarily prevent this.
-- **Charging was improved and accepted in owner testing; intermittent failures remain possible. Castle-wall climbing is better and independent of unit orders, but remains intermittent.**
-- **First-person arms and weapons can clip.** Mounted bows also have presentation problems.
-- **Bow draw sound follows the native animation**, which begins with RMB, rather than the variable LMB draw input.
-- **Enemy targeting while separated:** the owner confirmed that enemies fired at a lone possessed soldier in a later test. Behavior across all enemy types and situations is still under investigation.
-- Not every unit, ability, castle layout or display configuration has been tested.
-
-See [known issues and reporting details](docs/KNOWN_ISSUES.md) for additional combat, camera and targeting limitations.
+</details>
 
 ## Troubleshooting
 
-| Problem | What to check |
+| What happened? | What to check |
 | --- | --- |
-| **F9 does nothing** | Select a living friendly unit in a single-player land battle or siege. Check that the mod is enabled, restart after enabling/updating, and confirm you have the supported Windows Steam game build. |
-| **HUD or resources fail to load** | Check `data.pack` and the installed language pack. Include your game language, any community language patch and the exact startup warning. Changed or unfamiliar cache files are preserved; do not delete them blindly. |
-| **Problems after upgrading** | Check that the older setup.exe version is uninstalled and its camera-helper launch option removed. Do not run both loaders. |
-| **Shots or volleys do not fire** | Note the exact unit, weapon and ammunition, and whether the problem affects your soldier, the rest of the unit, or both. Not all combinations have been tested. |
-| **Missing HUD or unusual timing** | Report resolution, fullscreen/windowed mode, Windows scaling, monitor refresh rate, battle speed and whether the whole game slowed down. |
-| **Crashes or severe slowdown** | Report the map, unit size, army count and nearby fighting. Leaving and re-entering possession is not a confirmed fix. |
+| Possession won’t start | Select a living friendly unit. Check the launcher and restart the game after enabling the mod. |
+| Deck cursor and buttons stop at deployment | Check the controller layout. Note whether holding **STEAM** restores control and whether you started from campaign or a custom battle. [Deck help](docs/KNOWN_ISSUES.md#steam-deck) |
+| HUD or resources are missing | Check the installed language pack and `data.pack`. Save the exact startup warning. [Setup help](docs/KNOWN_ISSUES.md#workshop-setup-and-updates) |
+| A battle crashes or slows down | Record the map, army count, unit size and nearby fighting. [Crash and performance notes](docs/KNOWN_ISSUES.md#crashes-and-slowdowns) |
 
-To [report a problem](https://steamcommunity.com/workshop/filedetails/discussion/3825625050/564798191048897978/), include the mod version, game/expansion, battle type, map, unit, weapon, ammunition, other mods, and what you did before the problem occurred. Add graphics settings for visual issues and any error message for crashes.
+## Known limitations
+
+First-person arms and weapons can clip. Mounted bow animations can look wrong. Enemies sometimes ignore a soldier away from the formation. See [known issues](docs/KNOWN_ISSUES.md) for details.
+
+**[Report a bug on Steam](https://steamcommunity.com/workshop/filedetails/discussion/3825625050/564798191048897978/)** with your platform, mod version, unit, map, other mods and [steps to reproduce it](docs/KNOWN_ISSUES.md#reporting-a-problem).
+
+## For developers
+
+The [developer guide](docs/README.md) links each feature to the files that implement it. Start there to trace a wall exit or follow Deck input from campaign into battle.
+
+[Source map](SOURCE_MAP.md) · [Build for PC and Deck](BUILD_STEAM_DECK.md) · [Test results](VALIDATION.md) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
 
 ## Credits and license
 
-This is an unofficial mod and is not affiliated with or endorsed by Creative Assembly or SEGA. Total War: SHOGUN 2 and its game material belong to their respective rights holders.
+An unofficial mod developed with AI assistance. Creative Assembly and SEGA have no affiliation with this project and do not endorse it. Game material belongs to its respective rights holders.
 
-First-party code is available under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for other components. Community contributions are welcome; ongoing maintenance, updates and individual support are not promised.
+[MIT license for first-party code](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

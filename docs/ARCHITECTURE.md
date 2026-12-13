@@ -2,7 +2,7 @@
 
 ## Runtime components
 
-The current v0.33 release packages Test173. The enabled pack
+The enabled Workshop pack
 replaces the front-end root Lua entry. Its first-party wrapper stages and checks
 its embedded native bridge, then calls that bridge to recover the original UI
 script from the player's owned game. The original script runs before the wrapper
@@ -20,6 +20,12 @@ The possession adapter and QTE DLL run as x86 native code in the game process. T
 
 The [source map](../SOURCE_MAP.md) and [native guide](../native/README.md) locate
 these entry points. Historical directory suffixes are not product versions.
+
+## Steam Deck and Remote Play
+
+[Device detection](../native/deck/device192.h) selects the local or streamed Deck experience. Windows keyboard and mouse use the normal PC interface. [Steam Input](../native/deck/steam_input174.h) reads the controller and the game selects the actions for menus, campaign, battle or possession.
+
+As campaign gives way to deployment, the runtime keeps a single input reader and waits for Steam to confirm the battle controls. If Steam replaces the action handles, the reader can refresh them. [Battle input](../native/deck/battle181.h) and [Remote Play](../native/deck/remote_input155.h) share input state. See the [deployment regression test](../tools/deck/verify_deployment170.cpp).
 
 ## Ownership and native forwarding
 
@@ -67,10 +73,10 @@ Builds use explicit inputs and isolated source/output snapshots. The Workshop
 builder checks payload closure and pack contents, then exercises matching
 float-Lua startup and synthetic resource/storage fixtures. The distributable
 `package` directory is separate from private fixtures containing locally
-recovered scripts and resources. See [build and test](../BUILD_AND_TEST.md).
+recovered scripts and resources. See [build and test](../BUILD_STEAM_DECK.md).
 
-The current release distributes the offline-checked Test173 pack and matching source;
-game scripts, artwork, fonts and voice are prepared locally rather than shipped.
+The [version guide](STATUS.md) tracks GitHub source and the Workshop download separately.
+The runtime prepares game scripts, artwork, fonts and voice locally.
 No publication or installation is implied by a build. See the [release
 procedure](public-release/RELEASING.md), [validation](../VALIDATION.md), and
 [native contracts](public-release/NATIVE_CONTRACTS.md).

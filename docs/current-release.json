@@ -93,9 +93,12 @@
     "revision150_owner_pc_melee_hover_confirmed": true,
     "revision156_owner_pc_wall_release_and_move_order_confirmed": true,
     "revision157_offline_controller_and_wall_checks_passed": true,
-    "revision157_live_deck_gameplay_verified": false
+    "revision157_live_deck_gameplay_verified": false,
+    "revision171_offline_checks_passed": true,
+    "revision171_deck_pack_readback_verified": true,
+    "revision171_live_gameplay_verified": false
   },
-  "validation": "docs/public-release/REVISION157_VALIDATION.json",
+  "validation": "docs/public-release/REVISION171_VALIDATION.json",
   "owner_decisions": {
     "first_party_license": "MIT",
     "resources": "from owned game",
@@ -125,15 +128,15 @@
   "history": "Historical tags and release notes remain. Installer downloads were removed; earlier game-resource-containing downloads remain absent.",
   "legal_clearance": "Resource exclusion is not legal clearance for native hooks/reverse engineering; see PROVENANCE.md.",
   "github_runtime": {
-    "revision": 157,
+    "revision": 171,
     "candidate": 181,
     "pack": "shogun2_unit_possession_workshop165.pack",
-    "pack_sha256": "37c14e5a4b52977d280347daca08ff174ed6b3843e42528afb2c1d468f924288",
-    "pack_bytes": 4753797,
-    "native_sha256": "4196c9ee6db391552baf390cb6b9a04c45e0e17768981f24d2c58d9b4aae7007",
+    "pack_sha256": "94e55baf7ea247c6dd76ba93ec0ee1e33bac5f4bcb666d726f90b51109157980",
+    "pack_bytes": 4836372,
+    "native_sha256": "313040bde2f1b1a96611e658e6e58cb6f79898b904b0ccadc32b6f71051011c9",
     "pack_distributed_by_this_source_push": false
   },
-  "source_status": "Main contains Revision 157. The last verified Workshop download is Revision 156. The v0.38 source tag contains Revision 142.",
+  "source_status": "Main contains Revision 171. The last verified Workshop download is Revision 156. The v0.38 source tag contains Revision 142.",
   "last_tagged_release": {
     "version": "0.33",
     "url": "https://github.com/logsam58/shogun2-unit-possession/releases/tag/v0.33"

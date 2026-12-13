@@ -1,0 +1,50 @@
+{
+  "revision": 171,
+  "base_revision": 170,
+  "candidate": 181,
+  "channel": "regular",
+  "pack": "shogun2_unit_possession_workshop165.pack",
+  "pack_sha256": "94e55baf7ea247c6dd76ba93ec0ee1e33bac5f4bcb666d726f90b51109157980",
+  "pack_bytes": 4836372,
+  "native_sha256": "313040bde2f1b1a96611e658e6e58cb6f79898b904b0ccadc32b6f71051011c9",
+  "component_sha256": {
+    "possession-v46.dll": "194c2c1e319aa471780d8041380b045b37e911b2f0e370ba2c74d828d4798692",
+    "possession-hud.exe": "9b0b80be35f4e57f7bf2cdffa0f7459728ca26c78e9062f01324e14c36697602",
+    "qte-playable-v79.dll": "141686570321eb54e2eca907a277b699ad3272aa1559f2db5a69140f2a68c3ee",
+    "prepare-local-assets159.exe": "bd6f5e6b8c23cb9d540f831ba671e3347b07a2abb88239d8a59ebdb10aeb1a1a"
+  },
+  "source_commit": "f3cefb1491a724c4aa5f5e706de8a3723ed6dff7",
+  "previous_public_revision": 157,
+  "verified_on": "2026-12-12",
+  "offline_checks": {
+    "native_passed": {
+      "adapter-tests": 101,
+      "qte-tests": 51,
+      "hud-tests": 8
+    },
+    "controller": {
+      "scope": "Simulated Steam Input for local Deck and Remote Play. The separate standalone dispatch suite was excluded.",
+      "passed_invocations": 19,
+      "programs": 14,
+      "stale_handle_recovery": {
+        "usable_samples": 1132,
+        "samples_including_recovery": 1200
+      },
+      "held_input_after_clock_race": 60
+    },
+    "wall_release_cases_without_whole_unit_orders": 36,
+    "simulated_aim_reload_cycles": 3,
+    "base_workshop_checks": 17,
+    "final_package_readback": true,
+    "python_tests": {
+      "passed": 45,
+      "historical_skips": 7
+    },
+    "native_inventory_passed": true
+  },
+  "deck_staging": {
+    "pack_readback_matched": true,
+    "live_gameplay_verified": false
+  },
+  "workshop_upload": false
+}

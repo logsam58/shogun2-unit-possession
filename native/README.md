@@ -11,6 +11,7 @@ Generated binaries belong in a new isolated output directory, not here.
 | --- | --- |
 | Workshop bridge | [`entry165.cpp`](../tools/workshop/entry165.cpp) exports the Lua prepare/start calls; [`bootstrap165.lua`](../tools/workshop/bootstrap165.lua) restores the owned game's front-end script before requesting gameplay startup |
 | Startup worker | [`integrated.h`](work/autoload99-preview/integrated.h) checks payloads, starts the adapter/QTE/HUD and services friendly-fire audio; [`workshop_assets165.h`](work/autoload99-preview/workshop_assets165.h) prepares and shares local resources |
+| Steam Deck and Remote Play | [Device profile](deck/device192.h), [Steam Input](deck/steam_input174.h), [battle input](deck/battle181.h) and [streaming](deck/remote_input155.h) handle device selection, action sets and transitions |
 | Possession adapter | [`adapter.cpp`](outputs/shogun2-accuracy90-preview/src/adapter.cpp) coordinates actor ownership, camera, movement, weapons, orders and native hooks |
 | Melee QTE | [`playable_runtime.cpp`](outputs/shogun2-authentic-hud80-preview/qte-src/playable_runtime.cpp), `qte_core.h`, `qte_session.h`, and `qte_native_bridge.h` manage admission, deadlines, input and native forwarding |
 | HUD | [`hud.cpp`](outputs/shogun2-ammunition83-preview/hud-src/hud.cpp) and `hud_renderer.h` consume validated publications and render in a separate process |
