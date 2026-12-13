@@ -94,9 +94,10 @@ inline bool read_display(DWORD pid, Display& out) {
         const auto value = *reader.view;
         MemoryBarrier();
         if (reader.view->sequence != sequence) continue;
+        const auto copied_at = GetTickCount64();
         if (value.pid != pid || !value.lease || value.flags > 255 || ((value.flags&PcOrders)&&((value.flags&Rts)||!(value.flags&PcWheel))) || value.sector < -1 ||
             value.sector > last_sector || value.targets > valid_targets ||
-            (value.ai & ~value.targets) || value.orders.hold_pace > 2 || !value.pointer.valid() || value.tick > now || now - value.tick > 300) return false;
+            (value.ai & ~value.targets) || value.orders.hold_pace > 2 || !value.pointer.valid() || value.tick > copied_at || copied_at - value.tick > 300) return false;
         out = value;
         return true;
     }

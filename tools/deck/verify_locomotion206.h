@@ -25,6 +25,7 @@
  }
  fixture_zero_intent204=false;state->input=FORWARD;field<unsigned>(a,0x1f0)=29;rider206=f.actor;
  for(unsigned id=141;id<=148;++id)for(bool moving:{false,true}){
+  state->input=moving?FORWARD:0;
   state->heartbeat=GetTickCount64();field<unsigned>(P::ptr(clip),0)=id;clips[id]=P::ptr(clip);
   field<unsigned>(h,0x1d4)=id;field<uintptr_t>(h,0x474)=P::ptr(clip);field<unsigned>(h,0x1d0)=33;
   field<unsigned>(h,0x1d8)=27;fixture_vx203=moving?3.f:0.f;fixture_vz203=0;tick206(reinterpret_cast<void*>(h));

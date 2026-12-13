@@ -337,9 +337,10 @@ static void commander_wake76(HWND window) {
     if (window != input_window || !state) return;
     const auto battle = commander_battle76();
     if (battle.environment) {
-        const auto returned = commander76::exchange.take_ungroup(battle);
+        const auto returned = commander76::exchange.pending_ungroup(battle);
         for (unsigned i = 0; i < returned.count; ++i)
-            commander76::ungroup_formation(base, battle, returned.items[i]);
+            if (commander76::finish_group_return(base, battle, returned.items[i]))
+                commander76::exchange.finish_ungroup(returned.items[i].ticket);
     }
     const auto info = commander76::exchange.state();
     if (!info.rts_wait && input.rts_return) {

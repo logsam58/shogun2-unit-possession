@@ -18,6 +18,17 @@ static bool __fastcall root_event105(void*,void*,void*,unsigned){++events105;ret
 static void patch105(NativeFixture100& f,unsigned rva,void* target){DWORD old{};
  require(VirtualProtect(reinterpret_cast<void*>(base+rva),16,PAGE_EXECUTE_READWRITE,&old)!=0,"Fixture provider protection");
  f.jump(rva,target);VirtualProtect(reinterpret_cast<void*>(base+rva),16,old,&old);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(base+rva),16);}
+// Native mode request may leave the current clip running on this tick.
+static void __fastcall change171(void* self,void*,unsigned mode,unsigned,unsigned){
+ field<unsigned>(reinterpret_cast<uintptr_t>(self),0x1f0)=mode;
+}
+static void __fastcall play171(void* self,void*,unsigned clip,unsigned,unsigned,float){
+ const auto actor=reinterpret_cast<uintptr_t>(self);
+ const auto db=field<uintptr_t>(actor,0x23c);
+ field<unsigned>(actor,0x1d4)=clip;field<unsigned>(actor,0x1d8)=0;
+ field<uintptr_t>(actor,0x474)=field<uintptr_t>(field<uintptr_t>(db,0xc),clip*4);
+}
+static void __fastcall reload171(void*,void*){}
 int main(){SetUnhandledExceptionFilter(&fault100);try{
  NativeFixture100 f;using P=NativeFixture100;
  patch105(f,0x14ad40,reinterpret_cast<void*>(&projectile_get105));
@@ -89,6 +100,61 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
  arm();reinterpret_cast<RangedAction>(base+0x3ca920)(f.actor.data());require(!field<uintptr_t>(possessed,0x474),"Explicit native stop suppressed");
  for(unsigned i=0;i<1000;++i){arm();field<uintptr_t>(P::ptr(f.peer),0x474)=cp;field<unsigned>(P::ptr(f.peer),0x1d4)=130;
   native_reset(f.peer.data(),0);require(!field<uintptr_t>(P::ptr(f.peer),0x474)&&field<uintptr_t>(possessed,0x474)==cp,"Other actor reset intercepted");}
+ // The stock key uses the catalog path rather than the fallback type.
+ const wchar_t stock[]=L"shogun_matchlock";
+ field<unsigned>(projectile105,4)=field<unsigned>(projectile105,8)=unsigned(wcslen(stock));
+ field<uintptr_t>(projectile105,0xc)=reinterpret_cast<uintptr_t>(stock);
+ bool by_type=false;
+ require(native_personal_kind(projectile105,&by_type)==PersonalWeaponKind::Firearm&&!by_type,"Stock key not recognized");
+ original_change=reinterpret_cast<ChangeState>(&change171);
+ original_play=reinterpret_cast<PlayAnimation>(&play171);
+ original_reload_tick=reinterpret_cast<RangedAction>(&reload171);
+ unsigned other[2]{130,unsigned(ap)},idle[2]{60,unsigned(ap)};
+ for(bool kneel:{false,true}){
+  const unsigned hold=kneel?127:124;
+  arm(hold,WEAPON_IDLE,kneel?9:8);equipment_crouch81=kneel;
+  auto& active=field<uintptr_t>(possessed,0x474);
+  auto& id=field<unsigned>(possessed,0x1d4);
+  state->input=0;state->fire_request=0;
+  field<float>(possessed,0x390)=.5f;
+  weapon_tick(possessed);
+  require(!state->aim_pose,"Reload reported ready");
+  field<float>(possessed,0x390)=0;
+  id=130;active=reinterpret_cast<uintptr_t>(other);
+  for(unsigned i=0;i<60;++i)weapon_tick(possessed);
+  require(active==reinterpret_cast<uintptr_t>(other)&&state->aim_pose!=AIM_READY&&
+          !foot_fire_ready171(possessed),"Unrelated animation became ready or was overwritten");
+  state->last_motion_tick=GetTickCount64();state->fire_request=1;
+  process_bow(P::ptr(f.camera));
+  require(state->fire_request&&!state->fire_ticket,"Early request escaped while raising");
+  held105=false;process_bow(P::ptr(f.camera));held105=true;
+  require(!state->fire_request,"Canceled raise left a deferred shot");
+  active=0;weapon_tick(possessed);
+  require(foot_fire_ready171(possessed)&&state->aim_clip==hold,"No hold after prior animation ended");
+  active=reinterpret_cast<uintptr_t>(other);
+  require(!foot_fire_ready171(possessed),"Stale ID accepted another active clip");
+  uint32_t payload[13]{};payload[11]=unsigned(possessed);
+  const unsigned canceled=state->shots_canceled;
+  begin_weapon(payload,1);
+  require(state->shots_canceled==canceled+1&&!state->weapon_phase,"Lost pose accepted at shot start");
+  id=60;active=clips[60]=reinterpret_cast<uintptr_t>(idle);
+  weapon_tick(possessed);
+  require(foot_fire_ready171(possessed),"Static idle blocked the firearm hold");
+  clips[hold]=0;state->fire_request=1;
+  weapon_tick(possessed);
+  require(!state->aim_pose&&!state->fire_request&&!state->release,"Missing hold admitted a shot");
+  clips[hold]=cp;weapon_tick(possessed);
+  require(foot_fire_ready171(possessed),"Restored clip never recovered");
+  if(!kneel){
+   state->input=RUN;state->fire_request=1;process_bow(P::ptr(f.camera));
+   require(!state->fire_request&&!state->fire_ticket,"Sprint buffered a shot");
+   weapon_tick(possessed);require(!state->aim_pose,"Sprint retained aim");
+   state->aiming=1;entry_movement125=FORWARD|RUN;state->input=entry_input125(0,true);
+   weapon_tick(possessed);
+   require(state->input==FORWARD&&foot_fire_ready171(possessed),"Carried sprint defeated held aim");
+  }
+ }
+ std::cout<<"PASS 171 Matchlock: inherited run, standing, kneeling, reload, lost pose, static idle, delayed clip and cancel.\n";
  require(MH_DisableHook(MH_ALL_HOOKS)==MH_OK&&!memcmp(original_bytes,reinterpret_cast<void*>(base+0x3ca920),16),"Exact stop bytes not restored");MH_Uninitialize();
  std::cout<<"PASS: original frame-zero reset reproduced; "<<cases<<" catalog/standing/kneeling/draw/fired lifecycles; original clock completion, reset side effects, current identity/recovery/input/db guards, 1000 peer resets and exact hook restoration. Projectile pool and real assets not simulated.\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

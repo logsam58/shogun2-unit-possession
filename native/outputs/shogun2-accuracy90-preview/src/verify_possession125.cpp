@@ -57,6 +57,11 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
         require(adopt_possession97(actor)&&close125(state->yaw,entry125::facing(bearing)),"Entry did not use soldier facing");
         require(state->input==LONG(FORWARD|(gait?RUN:0)),"Entry lost native walk/run");
         require(entry_input125(0,true)==unsigned(state->input),"Unpressed keys cancelled carried movement");
+        state->aiming=1;
+        require(entry_input125(0,true)==FORWARD,"Aim inherited a running gait");
+        require(entry_input125(RUN,true)==(FORWARD|RUN),"Aim erased explicit input");
+        state->aiming=0;
+        require(entry_input125(0,true)==unsigned(state->input),"Aim release lost carried movement");
         require(entry_input125(BACKWARD,true)==BACKWARD&&!entry_movement125,"Manual movement did not take over");
         InterlockedExchange(&entry_movement125,FORWARD|RUN);require(!entry_input125(0,false)&&!entry_movement125,"Exit/focus loss retained auto-move");
     }

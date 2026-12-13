@@ -34,8 +34,13 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
  sample={};ability_collect141(sample);f.clear_queue();field<unsigned>(P::ptr(f.queue)+4,QUEUE_CAPACITY)=QUEUE_CAPACITY-1;require(!ability_send141(sample,0)&&field<unsigned>(P::ptr(f.queue)+4,QUEUE_CAPACITY)==QUEUE_CAPACITY-1,"Full queue partially published ability");
  ability141::Status shared{};ability_shared141=&shared;shared.magic=ability141::Magic;shared.version=141;shared.size=sizeof shared;shared.pid=GetCurrentProcessId();state->heartbeat=GetTickCount64();ability_reset141();f.clear_queue();
  ability_process141(P::ptr(f.camera));require(shared.count==3&&ability141::valid(shared,state->pid,state->lease_generation,state->actor_id,state->unit_id,GetTickCount64()),"Production ability publication invalid");
- ability_request141={state->lease_generation-1,2,true};ability_process141(P::ptr(f.camera));require(packets100.empty()&&shared.selected==0,"Old lease request applied");
- ability_request141={state->lease_generation,1,false};ability_process141(P::ptr(f.camera));require(shared.selected==1&&packets100.empty(),"T cycle activated ability");
+ ability_request141={state->lease_generation-1,2,{1,2}};ability_process141(P::ptr(f.camera));require(packets100.empty()&&shared.selected==0,"Old lease request applied");
+ ability_request141={state->lease_generation,2,{2,1}};ability_pending_until141=0;
+ ability_process141(P::ptr(f.camera));
+ require(shared.selected==1&&!packets100.empty()&&packets100.front().integers[0]==int(shared.items[0].id),
+     "Use followed by cycle activated the wrong ability");
+ ability_reset141();f.clear_queue();ability_process141(P::ptr(f.camera));
+ ability_request141={state->lease_generation,1,{1}};ability_process141(P::ptr(f.camera));require(shared.selected==1&&packets100.empty(),"T cycle activated ability");
  equipment_ranged81=1;equipment_slot81=equipment81::Ranged;field<unsigned>(possessed,0x1f0)=8;field<float>(base,0x15b2448)=.04f;
  field<unsigned char>(array+2*0x282c,0x18)=1;sample={};ability_collect141(sample);f.clear_queue();state->weapon_phase=WEAPON_DRAW;require(!ability_send141(sample,1)&&packets100.empty(),"Ammo changed inside committed draw");state->weapon_phase=0;
  sample={};ability_collect141(sample);f.clear_queue();require(ability_send141(sample,1)&&packets100.size()==2&&packets100[0].integers[0]==26&&packets100[0].integers[1]==1&&packets100[1].integers[0]==23&&packets100[1].integers[1]==0,"Ammo transaction did not disable old style before activating new");

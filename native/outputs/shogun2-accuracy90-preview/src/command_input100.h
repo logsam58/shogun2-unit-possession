@@ -18,6 +18,12 @@ static SRWLOCK command_input_lock100=SRWLOCK_INIT;
 static command100::Frame command_frame100;
 static command100::Event command_events100[32];
 static unsigned command_read100,command_write100,command_key_held100;
+// Window thread only. A synthetic L1 press may only release its own Q.
+static bool deck_owns_q171;
+static void command_key_up171(unsigned key){
+    command_key_held100&=~command100::key_bit(key);
+    if(key=='Q')deck_owns_q171=false;
+}
 static uint64_t command_fire_press_tick62;
 static unsigned command_fire_press_lease62;
 static void command_cancel_fire62(){

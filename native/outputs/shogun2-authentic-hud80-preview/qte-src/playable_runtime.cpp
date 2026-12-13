@@ -852,7 +852,7 @@ static Draw96 draw(const Snapshot& prompt,uint64_t lease,uint64_t battle){
     const bool native_ready=pixels106.ack(ack)&&(ack.backend==9||ack.backend==11);
     const bool use_native=presenter96.use_native(lease,battle,prompt.serial,native_ready);
     if(use_native&&IsWindowVisible(overlay))ShowWindow(overlay,SW_HIDE);
-    const float scale=hudlayout108::scale(float(client.right),float(client.bottom));
+    const float scale=std::min(1024.f/320.f,hudlayout108::scale(float(client.right),float(client.bottom)));
     const int size=int(std::ceil(320.f*scale));if(!surface93.ensure(size))return Draw96::Hidden;
     memset(surface93.pixels,0,size_t(size)*size*4);
     {Gdiplus::Bitmap image(size,size,size*4,PixelFormat32bppPARGB,static_cast<BYTE*>(surface93.pixels));

@@ -160,7 +160,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 74,
+      "line": 75,
       "tags": [
         "abi"
       ],
@@ -168,20 +168,30 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 79,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 80,
+      "line": 76,
       "tags": [
         "native_offset"
       ],
       "rvas": [
         "0x399f80"
+      ]
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 81,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 82,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x4589a0"
       ]
     },
     {
@@ -194,17 +204,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 86,
-      "tags": [
-        "native_offset"
-      ],
-      "rvas": [
-        "0x4589a0"
-      ]
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 90,
+      "line": 94,
       "tags": [
         "abi"
       ],
@@ -212,7 +212,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 99,
+      "line": 103,
       "tags": [
         "abi"
       ],
@@ -220,7 +220,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 100,
+      "line": 104,
       "tags": [
         "native_offset"
       ],
@@ -230,31 +230,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 105,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 113,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 114,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 115,
+      "line": 109,
       "tags": [
         "abi"
       ],
@@ -264,6 +240,30 @@
       "path": "native/deck/acquisition207.h",
       "line": 117,
       "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 118,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 119,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 121,
+      "tags": [
         "native_offset"
       ],
       "rvas": [
@@ -272,7 +272,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 118,
+      "line": 122,
       "tags": [
         "native_offset"
       ],
@@ -282,7 +282,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 119,
+      "line": 123,
       "tags": [
         "native_offset"
       ],
@@ -292,7 +292,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 127,
+      "line": 131,
       "tags": [
         "abi"
       ],
@@ -300,7 +300,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 132,
+      "line": 136,
       "tags": [
         "abi"
       ],
@@ -308,7 +308,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 133,
+      "line": 137,
       "tags": [
         "native_offset"
       ],
@@ -318,7 +318,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 284,
+      "line": 288,
       "tags": [
         "native_offset"
       ],
@@ -329,7 +329,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 285,
+      "line": 289,
       "tags": [
         "hook",
         "native_offset"
@@ -340,7 +340,7 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 286,
+      "line": 290,
       "tags": [
         "hook",
         "native_offset"
@@ -351,43 +351,12 @@
     },
     {
       "path": "native/deck/acquisition207.h",
-      "line": 288,
-      "tags": [
-        "native_offset"
-      ],
-      "rvas": [
-        "0x48d6f3"
-      ]
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 289,
-      "tags": [
-        "native_offset"
-      ],
-      "rvas": [
-        "0x48d6f9"
-      ]
-    },
-    {
-      "path": "native/deck/acquisition207.h",
-      "line": 290,
-      "tags": [
-        "hook",
-        "native_offset"
-      ],
-      "rvas": [
-        "0x48d6f3"
-      ]
-    },
-    {
-      "path": "native/deck/acquisition207.h",
       "line": 292,
       "tags": [
         "native_offset"
       ],
       "rvas": [
-        "0x459b4d"
+        "0x48d6f3"
       ]
     },
     {
@@ -397,7 +366,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x459b53"
+        "0x48d6f9"
       ]
     },
     {
@@ -408,7 +377,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x459b4d"
+        "0x48d6f3"
       ]
     },
     {
@@ -418,7 +387,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x175360"
+        "0x459b4d"
       ]
     },
     {
@@ -428,7 +397,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x175366"
+        "0x459b53"
       ]
     },
     {
@@ -439,7 +408,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x175360"
+        "0x459b4d"
       ]
     },
     {
@@ -449,7 +418,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x175346"
+        "0x175360"
       ]
     },
     {
@@ -459,7 +428,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x17534c"
+        "0x175366"
       ]
     },
     {
@@ -470,7 +439,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x175346"
+        "0x175360"
       ]
     },
     {
@@ -480,7 +449,7 @@
         "native_offset"
       ],
       "rvas": [
-        "0x1b8830"
+        "0x175346"
       ]
     },
     {
@@ -490,12 +459,43 @@
         "native_offset"
       ],
       "rvas": [
-        "0x1b8836"
+        "0x17534c"
       ]
     },
     {
       "path": "native/deck/acquisition207.h",
       "line": 306,
+      "tags": [
+        "hook",
+        "native_offset"
+      ],
+      "rvas": [
+        "0x175346"
+      ]
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 308,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x1b8830"
+      ]
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 309,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x1b8836"
+      ]
+    },
+    {
+      "path": "native/deck/acquisition207.h",
+      "line": 310,
       "tags": [
         "hook",
         "native_offset"
@@ -725,7 +725,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 52,
+      "line": 49,
       "tags": [
         "abi"
       ],
@@ -733,7 +733,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 63,
+      "line": 60,
       "tags": [
         "native_offset"
       ],
@@ -745,7 +745,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 67,
+      "line": 64,
       "tags": [
         "native_offset"
       ],
@@ -755,7 +755,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 70,
+      "line": 67,
       "tags": [
         "native_offset"
       ],
@@ -765,7 +765,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 72,
+      "line": 69,
       "tags": [
         "abi"
       ],
@@ -773,7 +773,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 73,
+      "line": 70,
       "tags": [
         "native_offset"
       ],
@@ -783,7 +783,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 110,
+      "line": 107,
       "tags": [
         "native_offset"
       ],
@@ -793,7 +793,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 114,
+      "line": 111,
       "tags": [
         "native_offset"
       ],
@@ -803,7 +803,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 186,
+      "line": 183,
       "tags": [
         "abi"
       ],
@@ -811,7 +811,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 187,
+      "line": 184,
       "tags": [
         "native_offset"
       ],
@@ -821,7 +821,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 194,
+      "line": 191,
       "tags": [
         "abi"
       ],
@@ -829,7 +829,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 249,
+      "line": 246,
       "tags": [
         "native_offset"
       ],
@@ -840,7 +840,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 267,
+      "line": 263,
       "tags": [
         "synchronization"
       ],
@@ -848,7 +848,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 286,
+      "line": 283,
       "tags": [
         "synchronization"
       ],
@@ -856,7 +856,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 288,
+      "line": 285,
       "tags": [
         "synchronization"
       ],
@@ -864,7 +864,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 295,
+      "line": 292,
       "tags": [
         "synchronization"
       ],
@@ -872,7 +872,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 303,
+      "line": 301,
       "tags": [
         "synchronization"
       ],
@@ -880,7 +880,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 368,
+      "line": 346,
       "tags": [
         "synchronization"
       ],
@@ -888,7 +888,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 388,
+      "line": 366,
       "tags": [
         "synchronization"
       ],
@@ -896,7 +896,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 410,
+      "line": 386,
       "tags": [
         "synchronization"
       ],
@@ -904,7 +904,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 430,
+      "line": 406,
       "tags": [
         "synchronization"
       ],
@@ -912,7 +912,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 462,
+      "line": 437,
       "tags": [
         "synchronization"
       ],
@@ -920,7 +920,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 477,
+      "line": 454,
       "tags": [
         "synchronization"
       ],
@@ -928,7 +928,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 484,
+      "line": 461,
       "tags": [
         "abi"
       ],
@@ -936,7 +936,7 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 492,
+      "line": 469,
       "tags": [
         "abi"
       ],
@@ -944,7 +944,15 @@
     },
     {
       "path": "native/deck/adapter175.h",
-      "line": 494,
+      "line": 470,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/adapter175.h",
+      "line": 475,
       "tags": [
         "abi"
       ],
@@ -952,7 +960,7 @@
     },
     {
       "path": "native/deck/battle181.h",
-      "line": 101,
+      "line": 107,
       "tags": [
         "abi"
       ],
@@ -960,7 +968,7 @@
     },
     {
       "path": "native/deck/battle181.h",
-      "line": 102,
+      "line": 108,
       "tags": [
         "native_offset"
       ],
@@ -970,7 +978,7 @@
     },
     {
       "path": "native/deck/battle181.h",
-      "line": 131,
+      "line": 137,
       "tags": [
         "abi",
         "native_offset"
@@ -981,7 +989,7 @@
     },
     {
       "path": "native/deck/battle181.h",
-      "line": 137,
+      "line": 143,
       "tags": [
         "abi"
       ],
@@ -989,7 +997,7 @@
     },
     {
       "path": "native/deck/battle181.h",
-      "line": 138,
+      "line": 144,
       "tags": [
         "native_offset"
       ],
@@ -999,7 +1007,7 @@
     },
     {
       "path": "native/deck/battle181.h",
-      "line": 202,
+      "line": 208,
       "tags": [
         "synchronization"
       ],
@@ -1273,7 +1281,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 112,
+      "line": 120,
       "tags": [
         "synchronization"
       ],
@@ -1281,7 +1289,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 114,
+      "line": 122,
       "tags": [
         "synchronization"
       ],
@@ -1289,7 +1297,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 117,
+      "line": 125,
       "tags": [
         "synchronization"
       ],
@@ -1297,7 +1305,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 123,
+      "line": 131,
       "tags": [
         "synchronization"
       ],
@@ -1305,31 +1313,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 126,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/commander76.h",
-      "line": 133,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/commander76.h",
-      "line": 136,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/commander76.h",
-      "line": 138,
+      "line": 134,
       "tags": [
         "synchronization"
       ],
@@ -1345,7 +1329,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 143,
+      "line": 144,
       "tags": [
         "synchronization"
       ],
@@ -1353,7 +1337,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 147,
+      "line": 146,
       "tags": [
         "synchronization"
       ],
@@ -1369,7 +1353,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 153,
+      "line": 151,
       "tags": [
         "synchronization"
       ],
@@ -1377,7 +1361,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 172,
+      "line": 155,
       "tags": [
         "synchronization"
       ],
@@ -1385,7 +1369,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 175,
+      "line": 157,
       "tags": [
         "synchronization"
       ],
@@ -1393,7 +1377,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 178,
+      "line": 161,
       "tags": [
         "synchronization"
       ],
@@ -1409,7 +1393,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 186,
+      "line": 184,
       "tags": [
         "synchronization"
       ],
@@ -1417,7 +1401,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 189,
+      "line": 187,
       "tags": [
         "synchronization"
       ],
@@ -1425,7 +1409,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 192,
+      "line": 190,
       "tags": [
         "synchronization"
       ],
@@ -1433,7 +1417,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 196,
+      "line": 195,
       "tags": [
         "synchronization"
       ],
@@ -1441,7 +1425,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 203,
+      "line": 198,
       "tags": [
         "synchronization"
       ],
@@ -1449,7 +1433,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 207,
+      "line": 201,
       "tags": [
         "synchronization"
       ],
@@ -1457,7 +1441,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 211,
+      "line": 205,
       "tags": [
         "synchronization"
       ],
@@ -1465,7 +1449,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 215,
+      "line": 217,
       "tags": [
         "synchronization"
       ],
@@ -1481,7 +1465,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 225,
+      "line": 227,
       "tags": [
         "synchronization"
       ],
@@ -1489,7 +1473,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 231,
+      "line": 230,
       "tags": [
         "synchronization"
       ],
@@ -1497,7 +1481,79 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 240,
+      "line": 242,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 245,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 248,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 252,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 255,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 259,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 265,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 268,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 274,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/commander76.h",
+      "line": 283,
       "tags": [
         "abi"
       ],
@@ -1505,7 +1561,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 241,
+      "line": 284,
       "tags": [
         "abi"
       ],
@@ -1513,7 +1569,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 344,
+      "line": 393,
       "tags": [
         "abi"
       ],
@@ -1521,7 +1577,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 757,
+      "line": 825,
       "tags": [
         "abi"
       ],
@@ -1529,7 +1585,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 761,
+      "line": 829,
       "tags": [
         "native_offset"
       ],
@@ -1539,7 +1595,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 763,
+      "line": 831,
       "tags": [
         "native_offset"
       ],
@@ -1549,7 +1605,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 767,
+      "line": 835,
       "tags": [
         "abi"
       ],
@@ -1557,7 +1613,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 768,
+      "line": 836,
       "tags": [
         "native_offset"
       ],
@@ -1567,7 +1623,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 775,
+      "line": 843,
       "tags": [
         "native_offset"
       ],
@@ -1577,7 +1633,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 778,
+      "line": 846,
       "tags": [
         "abi"
       ],
@@ -1585,7 +1641,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 780,
+      "line": 848,
       "tags": [
         "native_offset"
       ],
@@ -1595,7 +1651,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 785,
+      "line": 853,
       "tags": [
         "abi"
       ],
@@ -1603,7 +1659,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 798,
+      "line": 866,
       "tags": [
         "abi"
       ],
@@ -1611,7 +1667,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 799,
+      "line": 867,
       "tags": [
         "abi"
       ],
@@ -1619,7 +1675,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 800,
+      "line": 868,
       "tags": [
         "abi"
       ],
@@ -1627,7 +1683,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 862,
+      "line": 930,
       "tags": [
         "abi"
       ],
@@ -1635,7 +1691,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 879,
+      "line": 947,
       "tags": [
         "abi"
       ],
@@ -1643,7 +1699,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 889,
+      "line": 957,
       "tags": [
         "abi"
       ],
@@ -1651,7 +1707,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 897,
+      "line": 965,
       "tags": [
         "abi"
       ],
@@ -1659,7 +1715,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 909,
+      "line": 977,
       "tags": [
         "native_offset"
       ],
@@ -1669,7 +1725,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 917,
+      "line": 985,
       "tags": [
         "hook"
       ],
@@ -1677,7 +1733,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 923,
+      "line": 991,
       "tags": [
         "hook"
       ],
@@ -1685,7 +1741,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 924,
+      "line": 992,
       "tags": [
         "hook"
       ],
@@ -1693,7 +1749,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 926,
+      "line": 994,
       "tags": [
         "hook",
         "native_offset"
@@ -1704,7 +1760,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 942,
+      "line": 1010,
       "tags": [
         "hook"
       ],
@@ -1712,7 +1768,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 945,
+      "line": 1013,
       "tags": [
         "hook"
       ],
@@ -1720,7 +1776,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 947,
+      "line": 1015,
       "tags": [
         "hook"
       ],
@@ -1728,7 +1784,7 @@
     },
     {
       "path": "native/deck/commander76.h",
-      "line": 960,
+      "line": 1028,
       "tags": [
         "hook"
       ],
@@ -2588,7 +2644,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 267,
+      "line": 269,
       "tags": [
         "synchronization"
       ],
@@ -2596,7 +2652,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 272,
+      "line": 276,
       "tags": [
         "synchronization"
       ],
@@ -2604,7 +2660,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 321,
+      "line": 324,
       "tags": [
         "synchronization"
       ],
@@ -2612,15 +2668,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 326,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/frontend181.h",
-      "line": 343,
+      "line": 329,
       "tags": [
         "synchronization"
       ],
@@ -2636,7 +2684,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 352,
+      "line": 349,
       "tags": [
         "synchronization"
       ],
@@ -2644,7 +2692,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 377,
+      "line": 355,
       "tags": [
         "synchronization"
       ],
@@ -2652,7 +2700,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 381,
+      "line": 380,
       "tags": [
         "synchronization"
       ],
@@ -2660,7 +2708,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 392,
+      "line": 384,
       "tags": [
         "synchronization"
       ],
@@ -2668,7 +2716,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 401,
+      "line": 395,
       "tags": [
         "synchronization"
       ],
@@ -2676,7 +2724,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 407,
+      "line": 404,
       "tags": [
         "synchronization"
       ],
@@ -2692,7 +2740,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 422,
+      "line": 413,
       "tags": [
         "synchronization"
       ],
@@ -2700,7 +2748,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 436,
+      "line": 425,
       "tags": [
         "synchronization"
       ],
@@ -2708,7 +2756,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 440,
+      "line": 439,
       "tags": [
         "synchronization"
       ],
@@ -2716,7 +2764,15 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 457,
+      "line": 443,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/frontend181.h",
+      "line": 460,
       "tags": [
         "abi"
       ],
@@ -2724,7 +2780,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 458,
+      "line": 461,
       "tags": [
         "native_offset"
       ],
@@ -2734,7 +2790,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 459,
+      "line": 462,
       "tags": [
         "native_offset"
       ],
@@ -2744,7 +2800,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 476,
+      "line": 479,
       "tags": [
         "synchronization"
       ],
@@ -2752,7 +2808,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 491,
+      "line": 494,
       "tags": [
         "synchronization"
       ],
@@ -2760,7 +2816,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 515,
+      "line": 518,
       "tags": [
         "native_offset"
       ],
@@ -2770,7 +2826,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 527,
+      "line": 530,
       "tags": [
         "abi"
       ],
@@ -2778,7 +2834,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 556,
+      "line": 559,
       "tags": [
         "synchronization"
       ],
@@ -2786,17 +2842,9 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 572,
+      "line": 575,
       "tags": [
         "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/deck/frontend181.h",
-      "line": 597,
-      "tags": [
-        "synchronization"
       ],
       "rvas": []
     },
@@ -2810,7 +2858,15 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 625,
+      "line": 603,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/frontend181.h",
+      "line": 628,
       "tags": [
         "abi"
       ],
@@ -2818,7 +2874,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 651,
+      "line": 654,
       "tags": [
         "abi"
       ],
@@ -2826,7 +2882,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 653,
+      "line": 656,
       "tags": [
         "abi"
       ],
@@ -2834,7 +2890,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 659,
+      "line": 662,
       "tags": [
         "abi",
         "synchronization"
@@ -2843,7 +2899,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 666,
+      "line": 669,
       "tags": [
         "abi"
       ],
@@ -2851,7 +2907,7 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 667,
+      "line": 670,
       "tags": [
         "abi"
       ],
@@ -2867,15 +2923,15 @@
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 679,
+      "line": 675,
       "tags": [
-        "synchronization"
+        "abi"
       ],
       "rvas": []
     },
     {
       "path": "native/deck/frontend181.h",
-      "line": 681,
+      "line": 683,
       "tags": [
         "synchronization"
       ],
@@ -2884,6 +2940,14 @@
     {
       "path": "native/deck/frontend181.h",
       "line": 685,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/deck/frontend181.h",
+      "line": 689,
       "tags": [
         "abi"
       ],
@@ -3757,7 +3821,7 @@
     },
     {
       "path": "native/deck/remote_input155.h",
-      "line": 86,
+      "line": 92,
       "tags": [
         "abi"
       ],
@@ -3894,7 +3958,7 @@
     },
     {
       "path": "native/deck/steam_input174.h",
-      "line": 274,
+      "line": 338,
       "tags": [
         "abi"
       ],
@@ -3902,7 +3966,7 @@
     },
     {
       "path": "native/deck/steam_input174.h",
-      "line": 275,
+      "line": 339,
       "tags": [
         "abi"
       ],
@@ -4086,7 +4150,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/ability_input141.h",
-      "line": 25,
+      "line": 26,
       "tags": [
         "synchronization"
       ],
@@ -4238,7 +4302,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 95,
+      "line": 99,
       "tags": [
         "synchronization"
       ],
@@ -4246,7 +4310,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 107,
+      "line": 111,
       "tags": [
         "synchronization"
       ],
@@ -4254,7 +4318,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 110,
+      "line": 114,
       "tags": [
         "synchronization"
       ],
@@ -4262,7 +4326,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 112,
+      "line": 116,
       "tags": [
         "synchronization"
       ],
@@ -4270,7 +4334,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 134,
+      "line": 138,
       "tags": [
         "abi"
       ],
@@ -4278,7 +4342,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 158,
+      "line": 163,
       "tags": [
         "native_offset"
       ],
@@ -4288,7 +4352,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 159,
+      "line": 164,
       "tags": [
         "native_offset"
       ],
@@ -4298,7 +4362,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 198,
+      "line": 204,
       "tags": [
         "native_offset"
       ],
@@ -4308,7 +4372,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 199,
+      "line": 205,
       "tags": [
         "native_offset"
       ],
@@ -4318,7 +4382,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 271,
+      "line": 277,
       "tags": [
         "abi"
       ],
@@ -4326,7 +4390,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 279,
+      "line": 285,
       "tags": [
         "abi"
       ],
@@ -4334,7 +4398,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 280,
+      "line": 286,
       "tags": [
         "abi"
       ],
@@ -4342,7 +4406,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 284,
+      "line": 290,
       "tags": [
         "abi"
       ],
@@ -4350,7 +4414,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 316,
+      "line": 322,
       "tags": [
         "native_offset"
       ],
@@ -4360,7 +4424,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 337,
+      "line": 343,
       "tags": [
         "synchronization"
       ],
@@ -4368,7 +4432,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 341,
+      "line": 347,
       "tags": [
         "synchronization"
       ],
@@ -4376,7 +4440,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 384,
+      "line": 390,
       "tags": [
         "native_offset"
       ],
@@ -4386,7 +4450,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 411,
+      "line": 417,
       "tags": [
         "native_offset"
       ],
@@ -4396,7 +4460,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 480,
+      "line": 487,
       "tags": [
         "synchronization"
       ],
@@ -4404,7 +4468,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 484,
+      "line": 491,
       "tags": [
         "synchronization"
       ],
@@ -4412,7 +4476,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 496,
+      "line": 503,
       "tags": [
         "abi"
       ],
@@ -4420,7 +4484,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 519,
+      "line": 526,
       "tags": [
         "native_offset"
       ],
@@ -4430,7 +4494,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 538,
+      "line": 545,
       "tags": [
         "native_offset"
       ],
@@ -4440,7 +4504,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 573,
+      "line": 580,
       "tags": [
         "synchronization"
       ],
@@ -4448,7 +4512,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 595,
+      "line": 602,
       "tags": [
         "native_offset"
       ],
@@ -4458,7 +4522,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 642,
+      "line": 649,
       "tags": [
         "native_offset"
       ],
@@ -4468,7 +4532,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 660,
+      "line": 667,
       "tags": [
         "native_offset"
       ],
@@ -4478,7 +4542,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 666,
+      "line": 673,
       "tags": [
         "native_offset"
       ],
@@ -4488,7 +4552,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 740,
+      "line": 752,
       "tags": [
         "native_offset"
       ],
@@ -4498,7 +4562,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 746,
+      "line": 758,
       "tags": [
         "native_offset"
       ],
@@ -4508,7 +4572,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 751,
+      "line": 763,
       "tags": [
         "native_offset"
       ],
@@ -4518,7 +4582,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 758,
+      "line": 770,
       "tags": [
         "native_offset"
       ],
@@ -4528,7 +4592,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 802,
+      "line": 814,
       "tags": [
         "native_offset"
       ],
@@ -4538,7 +4602,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 806,
+      "line": 818,
       "tags": [
         "native_offset"
       ],
@@ -4548,7 +4612,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 839,
+      "line": 851,
       "tags": [
         "synchronization"
       ],
@@ -4556,7 +4620,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 840,
+      "line": 852,
       "tags": [
         "synchronization"
       ],
@@ -4564,7 +4628,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 846,
+      "line": 858,
       "tags": [
         "abi"
       ],
@@ -4572,7 +4636,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 849,
+      "line": 861,
       "tags": [
         "native_offset"
       ],
@@ -4582,7 +4646,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 857,
+      "line": 869,
       "tags": [
         "abi"
       ],
@@ -4590,7 +4654,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 867,
+      "line": 879,
       "tags": [
         "abi"
       ],
@@ -4598,7 +4662,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 974,
+      "line": 986,
       "tags": [
         "abi"
       ],
@@ -4606,7 +4670,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1016,
+      "line": 1028,
       "tags": [
         "native_offset"
       ],
@@ -4616,7 +4680,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1026,
+      "line": 1038,
       "tags": [
         "native_offset"
       ],
@@ -4626,7 +4690,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1075,
+      "line": 1087,
       "tags": [
         "native_offset"
       ],
@@ -4636,7 +4700,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1218,
+      "line": 1230,
       "tags": [
         "abi"
       ],
@@ -4644,7 +4708,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1327,
+      "line": 1339,
       "tags": [
         "abi"
       ],
@@ -4652,7 +4716,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1351,
+      "line": 1363,
       "tags": [
         "native_offset"
       ],
@@ -4662,7 +4726,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1353,
+      "line": 1365,
       "tags": [
         "native_offset"
       ],
@@ -4673,7 +4737,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1356,
+      "line": 1368,
       "tags": [
         "native_offset"
       ],
@@ -4683,74 +4747,27 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1362,
-      "tags": [
-        "hook"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1363,
-      "tags": [
-        "hook"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1364,
-      "tags": [
-        "hook"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1365,
-      "tags": [
-        "hook"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1366,
-      "tags": [
-        "native_offset"
-      ],
-      "rvas": [
-        "0x2fdcf0"
-      ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1369,
-      "tags": [
-        "hook"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1373,
-      "tags": [
-        "hook",
-        "native_offset"
-      ],
-      "rvas": [
-        "0x2ac0b0"
-      ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
       "line": 1374,
       "tags": [
-        "native_offset"
+        "hook"
       ],
-      "rvas": [
-        "0x31f660"
-      ]
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1375,
+      "tags": [
+        "hook"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1376,
+      "tags": [
+        "hook"
+      ],
+      "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
@@ -4762,7 +4779,17 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1403,
+      "line": 1378,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x2fdcf0"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1381,
       "tags": [
         "hook"
       ],
@@ -4770,7 +4797,44 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1503,
+      "line": 1385,
+      "tags": [
+        "hook",
+        "native_offset"
+      ],
+      "rvas": [
+        "0x2ac0b0"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1386,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x31f660"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1389,
+      "tags": [
+        "hook"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1415,
+      "tags": [
+        "hook"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
+      "line": 1515,
       "tags": [
         "synchronization"
       ],
@@ -4778,7 +4842,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1528,
+      "line": 1540,
       "tags": [
         "hook"
       ],
@@ -4786,7 +4850,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1529,
+      "line": 1541,
       "tags": [
         "hook"
       ],
@@ -4794,7 +4858,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1530,
+      "line": 1542,
       "tags": [
         "hook",
         "native_offset"
@@ -4807,7 +4871,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1531,
+      "line": 1543,
       "tags": [
         "hook",
         "native_offset"
@@ -4836,7 +4900,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1532,
+      "line": 1544,
       "tags": [
         "hook",
         "native_offset"
@@ -4847,7 +4911,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1533,
+      "line": 1545,
       "tags": [
         "hook",
         "native_offset"
@@ -4859,7 +4923,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1534,
+      "line": 1546,
       "tags": [
         "hook",
         "native_offset"
@@ -4879,7 +4943,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1537,
+      "line": 1549,
       "tags": [
         "hook",
         "native_offset"
@@ -4890,7 +4954,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1544,
+      "line": 1556,
       "tags": [
         "native_offset"
       ],
@@ -4900,7 +4964,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/adapter.cpp",
-      "line": 1552,
+      "line": 1564,
       "tags": [
         "abi"
       ],
@@ -4993,7 +5057,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
-      "line": 20,
+      "line": 28,
       "tags": [
         "synchronization"
       ],
@@ -5001,7 +5065,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
-      "line": 35,
+      "line": 31,
       "tags": [
         "synchronization"
       ],
@@ -5009,7 +5073,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
-      "line": 37,
+      "line": 33,
       "tags": [
         "synchronization"
       ],
@@ -5017,7 +5081,31 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
-      "line": 50,
+      "line": 39,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
+      "line": 44,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
+      "line": 65,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/bow_input142.h",
+      "line": 67,
       "tags": [
         "synchronization"
       ],
@@ -5629,23 +5717,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/command_input100.h",
-      "line": 35,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/command_input100.h",
-      "line": 36,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/command_input100.h",
-      "line": 39,
+      "line": 41,
       "tags": [
         "synchronization"
       ],
@@ -5661,7 +5733,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/command_input100.h",
-      "line": 43,
+      "line": 45,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/command_input100.h",
+      "line": 48,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/command_input100.h",
+      "line": 49,
       "tags": [
         "synchronization"
       ],
@@ -7497,7 +7585,39 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 55,
+      "line": 37,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 39,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 47,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 52,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 82,
       "tags": [
         "native_offset"
       ],
@@ -7507,7 +7627,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 75,
+      "line": 102,
       "tags": [
         "native_offset"
       ],
@@ -7517,7 +7637,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 112,
+      "line": 139,
       "tags": [
         "native_offset"
       ],
@@ -7527,7 +7647,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 133,
+      "line": 160,
       "tags": [
         "abi"
       ],
@@ -7535,7 +7655,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 134,
+      "line": 161,
       "tags": [
         "abi"
       ],
@@ -7543,7 +7663,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 135,
+      "line": 162,
       "tags": [
         "native_offset"
       ],
@@ -7553,7 +7673,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 136,
+      "line": 163,
       "tags": [
         "native_offset"
       ],
@@ -7563,7 +7683,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 148,
+      "line": 175,
       "tags": [
         "native_offset"
       ],
@@ -7573,7 +7693,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 154,
+      "line": 181,
       "tags": [
         "native_offset"
       ],
@@ -7583,7 +7703,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 155,
+      "line": 182,
       "tags": [
         "native_offset"
       ],
@@ -7593,7 +7713,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 160,
+      "line": 187,
       "tags": [
         "native_offset"
       ],
@@ -7603,7 +7723,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 177,
+      "line": 204,
       "tags": [
         "abi"
       ],
@@ -7611,7 +7731,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 178,
+      "line": 205,
       "tags": [
         "native_offset"
       ],
@@ -7621,7 +7741,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 180,
+      "line": 207,
       "tags": [
         "native_offset"
       ],
@@ -7631,7 +7751,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 189,
+      "line": 222,
       "tags": [
         "abi"
       ],
@@ -7639,7 +7759,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 210,
+      "line": 225,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 231,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 255,
       "tags": [
         "native_offset"
       ],
@@ -7649,7 +7785,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 214,
+      "line": 259,
       "tags": [
         "native_offset"
       ],
@@ -7659,7 +7795,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 215,
+      "line": 260,
       "tags": [
         "native_offset"
       ],
@@ -7669,7 +7805,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 216,
+      "line": 261,
       "tags": [
         "native_offset"
       ],
@@ -7679,7 +7815,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 217,
+      "line": 262,
       "tags": [
         "native_offset"
       ],
@@ -7689,7 +7825,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 218,
+      "line": 263,
       "tags": [
         "native_offset"
       ],
@@ -7699,7 +7835,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 219,
+      "line": 264,
       "tags": [
         "native_offset"
       ],
@@ -7709,7 +7845,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 220,
+      "line": 266,
       "tags": [
         "native_offset"
       ],
@@ -7719,7 +7855,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 221,
+      "line": 267,
       "tags": [
         "native_offset"
       ],
@@ -7729,7 +7865,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 258,
+      "line": 275,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 291,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
+      "line": 331,
       "tags": [
         "native_offset"
       ],
@@ -7739,7 +7891,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_bow.h",
-      "line": 259,
+      "line": 332,
       "tags": [
         "hook",
         "native_offset"
@@ -7778,7 +7930,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge139.h",
-      "line": 86,
+      "line": 91,
       "tags": [
         "native_offset"
       ],
@@ -8152,7 +8304,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 265,
+      "line": 272,
       "tags": [
         "native_offset"
       ],
@@ -8162,23 +8314,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 292,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 297,
-      "tags": [
-        "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 305,
+      "line": 302,
       "tags": [
         "synchronization"
       ],
@@ -8194,7 +8330,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 314,
+      "line": 315,
       "tags": [
         "synchronization"
       ],
@@ -8210,9 +8346,9 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 320,
+      "line": 324,
       "tags": [
-        "abi"
+        "synchronization"
       ],
       "rvas": []
     },
@@ -8220,13 +8356,29 @@
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
       "line": 327,
       "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
+      "line": 330,
+      "tags": [
         "abi"
       ],
       "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 342,
+      "line": 337,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
+      "line": 352,
       "tags": [
         "native_offset"
       ],
@@ -8236,7 +8388,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 354,
+      "line": 364,
       "tags": [
         "synchronization"
       ],
@@ -8244,7 +8396,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 357,
+      "line": 367,
       "tags": [
         "synchronization"
       ],
@@ -8252,7 +8404,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 363,
+      "line": 373,
       "tags": [
         "native_offset"
       ],
@@ -8263,7 +8415,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 364,
+      "line": 374,
       "tags": [
         "hook",
         "native_offset"
@@ -8274,7 +8426,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_charge148.h",
-      "line": 365,
+      "line": 375,
       "tags": [
         "hook",
         "native_offset"
@@ -8617,6 +8769,14 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
+      "line": 333,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
       "line": 341,
       "tags": [
         "synchronization"
@@ -8625,7 +8785,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 347,
+      "line": 351,
       "tags": [
         "synchronization"
       ],
@@ -8633,7 +8793,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 353,
+      "line": 357,
       "tags": [
         "synchronization"
       ],
@@ -8641,7 +8801,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 355,
+      "line": 363,
       "tags": [
         "synchronization"
       ],
@@ -8649,7 +8809,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 358,
+      "line": 365,
       "tags": [
         "synchronization"
       ],
@@ -8657,7 +8817,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 359,
+      "line": 368,
       "tags": [
         "synchronization"
       ],
@@ -8665,7 +8825,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 431,
+      "line": 369,
       "tags": [
         "synchronization"
       ],
@@ -8673,7 +8833,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 432,
+      "line": 441,
       "tags": [
         "synchronization"
       ],
@@ -8681,7 +8841,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
-      "line": 452,
+      "line": 442,
+      "tags": [
+        "synchronization"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/native_commands100.h",
+      "line": 462,
       "tags": [
         "native_offset"
       ],
@@ -9414,7 +9582,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 14,
+      "line": 15,
       "tags": [
         "abi"
       ],
@@ -9422,7 +9590,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 35,
+      "line": 36,
       "tags": [
         "synchronization"
       ],
@@ -9430,23 +9598,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 37,
+      "line": 38,
       "tags": [
         "synchronization"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 55,
-      "tags": [
-        "abi"
       ],
       "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
       "line": 56,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
+      "line": 57,
       "tags": [
         "native_offset"
       ],
@@ -9456,7 +9624,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 62,
+      "line": 63,
       "tags": [
         "native_offset"
       ],
@@ -9466,7 +9634,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 69,
+      "line": 70,
       "tags": [
         "native_offset"
       ],
@@ -9476,27 +9644,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 131,
+      "line": 109,
       "tags": [
-        "native_offset"
+        "synchronization"
       ],
-      "rvas": [
-        "0x4668f0"
-      ]
+      "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 132,
+      "line": 117,
       "tags": [
-        "native_offset"
+        "synchronization"
       ],
-      "rvas": [
-        "0x187000"
-      ]
+      "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 136,
+      "line": 188,
       "tags": [
         "abi"
       ],
@@ -9504,25 +9668,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 137,
-      "tags": [
-        "native_offset"
-      ],
-      "rvas": [
-        "0x4668f0"
-      ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 154,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 155,
+      "line": 189,
       "tags": [
         "native_offset"
       ],
@@ -9532,7 +9678,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 156,
+      "line": 190,
       "tags": [
         "native_offset"
       ],
@@ -9542,7 +9688,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 181,
+      "line": 221,
       "tags": [
         "native_offset"
       ],
@@ -9552,7 +9698,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 222,
+      "line": 278,
       "tags": [
         "abi"
       ],
@@ -9560,7 +9706,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 223,
+      "line": 279,
       "tags": [
         "native_offset"
       ],
@@ -9570,7 +9716,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 246,
+      "line": 302,
       "tags": [
         "synchronization"
       ],
@@ -9578,7 +9724,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 248,
+      "line": 304,
       "tags": [
         "synchronization"
       ],
@@ -9586,7 +9732,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 257,
+      "line": 313,
       "tags": [
         "abi"
       ],
@@ -9594,7 +9740,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 275,
+      "line": 331,
       "tags": [
         "native_offset"
       ],
@@ -9605,7 +9751,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/proximity147.h",
-      "line": 276,
+      "line": 332,
       "tags": [
         "hook",
         "native_offset"
@@ -10041,7 +10187,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 84,
+      "line": 95,
       "tags": [
         "abi"
       ],
@@ -10049,7 +10195,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 88,
+      "line": 99,
       "tags": [
         "abi"
       ],
@@ -10057,7 +10203,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 93,
+      "line": 104,
       "tags": [
         "abi"
       ],
@@ -10065,7 +10211,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 121,
+      "line": 133,
       "tags": [
         "native_offset"
       ],
@@ -10075,7 +10221,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 187,
+      "line": 199,
       "tags": [
         "native_offset"
       ],
@@ -10085,7 +10231,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 188,
+      "line": 200,
       "tags": [
         "native_offset"
       ],
@@ -10095,7 +10241,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 189,
+      "line": 201,
       "tags": [
         "native_offset"
       ],
@@ -10105,7 +10251,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 195,
+      "line": 207,
       "tags": [
         "synchronization"
       ],
@@ -10113,7 +10259,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 212,
+      "line": 224,
       "tags": [
         "synchronization"
       ],
@@ -10121,7 +10267,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 214,
+      "line": 226,
       "tags": [
         "abi"
       ],
@@ -10129,7 +10275,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 228,
+      "line": 240,
       "tags": [
         "native_offset"
       ],
@@ -10140,7 +10286,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 229,
+      "line": 241,
       "tags": [
         "native_offset"
       ],
@@ -10151,7 +10297,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 233,
+      "line": 245,
       "tags": [
         "native_offset"
       ],
@@ -10162,7 +10308,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 234,
+      "line": 246,
       "tags": [
         "native_offset"
       ],
@@ -10174,7 +10320,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 235,
+      "line": 247,
       "tags": [
         "native_offset"
       ],
@@ -10185,7 +10331,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 236,
+      "line": 248,
       "tags": [
         "native_offset"
       ],
@@ -10195,7 +10341,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 237,
+      "line": 249,
       "tags": [
         "hook",
         "native_offset"
@@ -10206,7 +10352,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 238,
+      "line": 250,
       "tags": [
         "hook",
         "native_offset"
@@ -10217,7 +10363,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 239,
+      "line": 251,
       "tags": [
         "hook",
         "native_offset"
@@ -10228,7 +10374,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 240,
+      "line": 252,
       "tags": [
         "hook",
         "native_offset"
@@ -10239,7 +10385,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 249,
+      "line": 261,
       "tags": [
         "hook"
       ],
@@ -10247,7 +10393,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h",
-      "line": 255,
+      "line": 267,
       "tags": [
         "hook"
       ],
@@ -10957,7 +11103,31 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 41,
+      "line": 22,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
+      "line": 25,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
+      "line": 31,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
+      "line": 52,
       "tags": [
         "native_offset"
       ],
@@ -10967,7 +11137,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 42,
+      "line": 53,
       "tags": [
         "abi"
       ],
@@ -10975,7 +11145,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 43,
+      "line": 54,
       "tags": [
         "abi",
         "native_offset"
@@ -10986,7 +11156,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 46,
+      "line": 57,
       "tags": [
         "native_offset"
       ],
@@ -10996,7 +11166,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 47,
+      "line": 58,
       "tags": [
         "hook",
         "native_offset"
@@ -11007,7 +11177,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 89,
+      "line": 100,
       "tags": [
         "native_offset"
       ],
@@ -11017,7 +11187,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_animation_ownership105.cpp",
-      "line": 92,
+      "line": 158,
       "tags": [
         "hook",
         "native_offset"
@@ -11218,7 +11388,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_bow_draw142.cpp",
-      "line": 53,
+      "line": 7,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_bow_draw142.cpp",
+      "line": 98,
       "tags": [
         "native_offset"
       ],
@@ -11228,7 +11406,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_bow_draw142.cpp",
-      "line": 58,
+      "line": 103,
       "tags": [
         "native_offset"
       ],
@@ -11238,7 +11416,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_bow_draw142.cpp",
-      "line": 59,
+      "line": 104,
       "tags": [
         "native_offset"
       ],
@@ -14089,47 +14267,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 11,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 15,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 16,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 17,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 18,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 20,
+      "line": 19,
       "tags": [
         "abi"
       ],
@@ -14145,7 +14283,47 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 29,
+      "line": 24,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 25,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 26,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 28,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 31,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 37,
       "tags": [
         "native_offset"
       ],
@@ -14155,7 +14333,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 30,
+      "line": 38,
       "tags": [
         "native_offset"
       ],
@@ -14165,42 +14343,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 35,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
       "line": 43,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 48,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 49,
-      "tags": [
-        "abi",
-        "native_offset"
-      ],
-      "rvas": [
-        "0x15c4da0"
-      ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 50,
       "tags": [
         "abi"
       ],
@@ -14216,8 +14359,17 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 52,
+      "line": 56,
       "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 57,
+      "tags": [
+        "abi",
         "native_offset"
       ],
       "rvas": [
@@ -14226,7 +14378,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 55,
+      "line": 58,
       "tags": [
         "abi"
       ],
@@ -14244,25 +14396,11 @@
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
       "line": 60,
       "tags": [
-        "abi"
+        "native_offset"
       ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 61,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 62,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
+      "rvas": [
+        "0x15c4da0"
+      ]
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
@@ -14274,7 +14412,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 64,
+      "line": 67,
       "tags": [
         "abi"
       ],
@@ -14282,7 +14420,23 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 65,
+      "line": 68,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 69,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 70,
       "tags": [
         "abi"
       ],
@@ -14314,7 +14468,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 74,
+      "line": 79,
       "tags": [
         "abi"
       ],
@@ -14322,7 +14476,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 75,
+      "line": 80,
       "tags": [
         "abi"
       ],
@@ -14330,7 +14484,31 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 115,
+      "line": 81,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 82,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 83,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
+      "line": 126,
       "tags": [
         "native_offset"
       ],
@@ -14340,7 +14518,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 118,
+      "line": 129,
       "tags": [
         "native_offset"
       ],
@@ -14352,7 +14530,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 124,
+      "line": 135,
       "tags": [
         "native_offset"
       ],
@@ -14362,7 +14540,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 127,
+      "line": 138,
       "tags": [
         "native_offset"
       ],
@@ -14372,7 +14550,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 128,
+      "line": 139,
       "tags": [
         "native_offset"
       ],
@@ -14382,7 +14560,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 135,
+      "line": 146,
       "tags": [
         "native_offset"
       ],
@@ -14392,7 +14570,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 142,
+      "line": 153,
       "tags": [
         "abi"
       ],
@@ -14400,7 +14578,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 309,
+      "line": 320,
       "tags": [
         "abi"
       ],
@@ -14408,7 +14586,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 310,
+      "line": 321,
       "tags": [
         "native_offset"
       ],
@@ -14418,7 +14596,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 318,
+      "line": 329,
       "tags": [
         "abi"
       ],
@@ -14426,7 +14604,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 319,
+      "line": 330,
       "tags": [
         "native_offset"
       ],
@@ -14436,7 +14614,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_commands100.cpp",
-      "line": 334,
+      "line": 363,
       "tags": [
         "native_offset"
       ],
@@ -14720,7 +14898,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_native_rider.cpp",
-      "line": 229,
+      "line": 232,
       "tags": [
         "native_offset"
       ],
@@ -14884,7 +15062,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_possession125.cpp",
-      "line": 68,
+      "line": 73,
       "tags": [
         "native_offset"
       ],
@@ -14894,7 +15072,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_possession125.cpp",
-      "line": 76,
+      "line": 81,
       "tags": [
         "native_offset"
       ],
@@ -14904,7 +15082,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_possession125.cpp",
-      "line": 78,
+      "line": 83,
       "tags": [
         "native_offset"
       ],
@@ -14914,7 +15092,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_possession125.cpp",
-      "line": 95,
+      "line": 100,
       "tags": [
         "native_offset"
       ],
@@ -14924,7 +15102,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_possession125.cpp",
-      "line": 138,
+      "line": 143,
       "tags": [
         "hook"
       ],
@@ -14932,7 +15110,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_possession125.cpp",
-      "line": 166,
+      "line": 171,
       "tags": [
         "hook"
       ],
@@ -14940,7 +15118,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 6,
+      "line": 17,
       "tags": [
         "abi"
       ],
@@ -14948,7 +15126,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 14,
+      "line": 19,
       "tags": [
         "abi"
       ],
@@ -14956,7 +15134,15 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 28,
+      "line": 27,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 41,
       "tags": [
         "native_offset"
       ],
@@ -14966,7 +15152,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 54,
+      "line": 67,
       "tags": [
         "native_offset"
       ],
@@ -14976,7 +15162,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 65,
+      "line": 78,
       "tags": [
         "abi"
       ],
@@ -14984,7 +15170,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 72,
+      "line": 85,
       "tags": [
         "abi"
       ],
@@ -14992,7 +15178,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 73,
+      "line": 86,
       "tags": [
         "abi"
       ],
@@ -15000,7 +15186,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 75,
+      "line": 88,
       "tags": [
         "abi"
       ],
@@ -15008,45 +15194,13 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 77,
+      "line": 90,
       "tags": [
         "native_offset"
       ],
       "rvas": [
         "0x3dea90"
       ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 84,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 89,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 92,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 93,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
@@ -15058,7 +15212,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 103,
+      "line": 102,
       "tags": [
         "abi"
       ],
@@ -15066,7 +15220,39 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 148,
+      "line": 105,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 106,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 110,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 116,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 161,
       "tags": [
         "native_offset"
       ],
@@ -15076,7 +15262,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 152,
+      "line": 165,
       "tags": [
         "native_offset"
       ],
@@ -15086,7 +15272,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 178,
+      "line": 191,
       "tags": [
         "native_offset"
       ],
@@ -15096,7 +15282,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 248,
+      "line": 261,
       "tags": [
         "abi"
       ],
@@ -15104,7 +15290,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 249,
+      "line": 262,
       "tags": [
         "abi"
       ],
@@ -15112,7 +15298,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 254,
+      "line": 267,
       "tags": [
         "native_offset"
       ],
@@ -15122,7 +15308,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 280,
+      "line": 293,
       "tags": [
         "abi"
       ],
@@ -15130,7 +15316,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 281,
+      "line": 294,
       "tags": [
         "native_offset"
       ],
@@ -15140,7 +15326,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 296,
+      "line": 309,
       "tags": [
         "native_offset"
       ],
@@ -15150,7 +15336,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 321,
+      "line": 334,
       "tags": [
         "native_offset"
       ],
@@ -15160,7 +15346,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 325,
+      "line": 338,
       "tags": [
         "native_offset"
       ],
@@ -15170,7 +15356,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 327,
+      "line": 340,
       "tags": [
         "native_offset"
       ],
@@ -15180,7 +15366,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 332,
+      "line": 345,
       "tags": [
         "native_offset"
       ],
@@ -15191,7 +15377,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 333,
+      "line": 346,
       "tags": [
         "native_offset"
       ],
@@ -15201,7 +15387,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 346,
+      "line": 359,
       "tags": [
         "abi"
       ],
@@ -15209,7 +15395,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 347,
+      "line": 360,
       "tags": [
         "native_offset"
       ],
@@ -15219,7 +15405,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 349,
+      "line": 362,
       "tags": [
         "native_offset"
       ],
@@ -15229,7 +15415,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 352,
+      "line": 365,
       "tags": [
         "native_offset"
       ],
@@ -15239,7 +15425,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 353,
+      "line": 366,
       "tags": [
         "native_offset"
       ],
@@ -15249,7 +15435,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 354,
+      "line": 367,
       "tags": [
         "abi"
       ],
@@ -15257,7 +15443,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 355,
+      "line": 368,
       "tags": [
         "native_offset"
       ],
@@ -15267,7 +15453,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 359,
+      "line": 372,
       "tags": [
         "native_offset"
       ],
@@ -15277,7 +15463,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 367,
+      "line": 380,
       "tags": [
         "hook"
       ],
@@ -15285,7 +15471,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 371,
+      "line": 384,
       "tags": [
         "native_offset"
       ],
@@ -15296,7 +15482,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 387,
+      "line": 400,
       "tags": [
         "native_offset"
       ],
@@ -15306,7 +15492,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 395,
+      "line": 408,
       "tags": [
         "abi",
         "native_offset"
@@ -15317,7 +15503,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 397,
+      "line": 410,
       "tags": [
         "abi"
       ],
@@ -15325,7 +15511,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 398,
+      "line": 411,
       "tags": [
         "native_offset"
       ],
@@ -15335,7 +15521,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 399,
+      "line": 412,
       "tags": [
         "abi",
         "native_offset"
@@ -15346,7 +15532,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 412,
+      "line": 425,
       "tags": [
         "native_offset"
       ],
@@ -15356,7 +15542,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 427,
+      "line": 440,
       "tags": [
         "native_offset"
       ],
@@ -15366,7 +15552,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 448,
+      "line": 461,
       "tags": [
         "native_offset"
       ],
@@ -15376,17 +15562,45 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 607,
+      "line": 639,
       "tags": [
         "native_offset"
       ],
       "rvas": [
-        "0x15bb460"
+        "0x166d60"
       ]
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 636,
+      "line": 649,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 650,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x4668f0"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 701,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x1b33f0"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 836,
       "tags": [
         "native_offset"
       ],
@@ -15396,17 +15610,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 637,
-      "tags": [
-        "native_offset"
-      ],
-      "rvas": [
-        "0x16b180"
-      ]
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 638,
+      "line": 844,
       "tags": [
         "native_offset"
       ],
@@ -15416,7 +15620,37 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 648,
+      "line": 861,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x1a80a0"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 862,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x16b180"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 863,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x169130"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
+      "line": 873,
       "tags": [
         "native_offset"
       ],
@@ -15426,7 +15660,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 654,
+      "line": 879,
       "tags": [
         "native_offset"
       ],
@@ -15436,7 +15670,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 661,
+      "line": 886,
       "tags": [
         "hook"
       ],
@@ -15444,7 +15678,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_proximity147.cpp",
-      "line": 664,
+      "line": 889,
       "tags": [
         "native_offset"
       ],
@@ -15528,7 +15762,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_ranged_scope.cpp",
-      "line": 78,
+      "line": 81,
       "tags": [
         "abi"
       ],
@@ -15536,7 +15770,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_ranged_scope.cpp",
-      "line": 79,
+      "line": 82,
       "tags": [
         "abi"
       ],
@@ -16301,7 +16535,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/verify_throw_stop83.cpp",
-      "line": 53,
+      "line": 56,
       "tags": [
         "native_offset"
       ],
@@ -16802,7 +17036,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 135,
+      "line": 136,
       "tags": [
         "native_offset"
       ],
@@ -16812,7 +17046,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 150,
+      "line": 151,
       "tags": [
         "synchronization"
       ],
@@ -16820,7 +17054,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 230,
+      "line": 248,
       "tags": [
         "native_offset"
       ],
@@ -16830,7 +17064,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 246,
+      "line": 264,
       "tags": [
         "synchronization"
       ],
@@ -16838,7 +17072,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 319,
+      "line": 337,
       "tags": [
         "abi"
       ],
@@ -16846,7 +17080,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 323,
+      "line": 341,
       "tags": [
         "synchronization"
       ],
@@ -16854,7 +17088,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 352,
+      "line": 370,
       "tags": [
         "abi"
       ],
@@ -16862,7 +17096,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 372,
+      "line": 390,
       "tags": [
         "abi"
       ],
@@ -16870,7 +17104,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 388,
+      "line": 406,
       "tags": [
         "abi"
       ],
@@ -16878,7 +17112,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 396,
+      "line": 414,
       "tags": [
         "abi"
       ],
@@ -16886,7 +17120,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 405,
+      "line": 423,
       "tags": [
         "abi"
       ],
@@ -16894,31 +17128,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 408,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 412,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 415,
-      "tags": [
-        "abi"
-      ],
-      "rvas": []
-    },
-    {
-      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 422,
+      "line": 426,
       "tags": [
         "abi"
       ],
@@ -16934,7 +17144,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 434,
+      "line": 433,
       "tags": [
         "abi"
       ],
@@ -16942,7 +17152,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 439,
+      "line": 440,
       "tags": [
         "abi"
       ],
@@ -16950,7 +17160,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 449,
+      "line": 448,
       "tags": [
         "abi"
       ],
@@ -16958,7 +17168,31 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 492,
+      "line": 452,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
+      "line": 457,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
+      "line": 467,
+      "tags": [
+        "abi"
+      ],
+      "rvas": []
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
+      "line": 514,
       "tags": [
         "native_offset"
       ],
@@ -16968,7 +17202,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 498,
+      "line": 520,
       "tags": [
         "native_offset"
       ],
@@ -16978,7 +17212,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 506,
+      "line": 528,
       "tags": [
         "native_offset"
       ],
@@ -16988,7 +17222,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 517,
+      "line": 539,
       "tags": [
         "native_offset"
       ],
@@ -16998,7 +17232,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 558,
+      "line": 580,
       "tags": [
         "native_offset"
       ],
@@ -17008,7 +17242,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 569,
+      "line": 591,
       "tags": [
         "native_offset"
       ],
@@ -17018,7 +17252,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 588,
+      "line": 612,
       "tags": [
         "native_offset"
       ],
@@ -17028,7 +17262,17 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 649,
+      "line": 666,
+      "tags": [
+        "native_offset"
+      ],
+      "rvas": [
+        "0x3ca920"
+      ]
+    },
+    {
+      "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
+      "line": 694,
       "tags": [
         "native_offset"
       ],
@@ -17038,7 +17282,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 703,
+      "line": 748,
       "tags": [
         "native_offset"
       ],
@@ -17048,7 +17292,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 704,
+      "line": 749,
       "tags": [
         "hook",
         "native_offset"
@@ -17059,7 +17303,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 706,
+      "line": 751,
       "tags": [
         "native_offset"
       ],
@@ -17069,7 +17313,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 708,
+      "line": 753,
       "tags": [
         "native_offset"
       ],
@@ -17079,7 +17323,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 709,
+      "line": 754,
       "tags": [
         "hook",
         "native_offset"
@@ -17090,7 +17334,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 710,
+      "line": 755,
       "tags": [
         "hook",
         "native_offset"
@@ -17101,7 +17345,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 713,
+      "line": 758,
       "tags": [
         "native_offset"
       ],
@@ -17111,7 +17355,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 714,
+      "line": 759,
       "tags": [
         "native_offset"
       ],
@@ -17121,7 +17365,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 715,
+      "line": 760,
       "tags": [
         "hook",
         "native_offset"
@@ -17132,7 +17376,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 718,
+      "line": 763,
       "tags": [
         "native_offset"
       ],
@@ -17142,7 +17386,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 719,
+      "line": 764,
       "tags": [
         "native_offset"
       ],
@@ -17152,7 +17396,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 720,
+      "line": 765,
       "tags": [
         "hook",
         "native_offset"
@@ -17163,7 +17407,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 721,
+      "line": 766,
       "tags": [
         "hook",
         "native_offset"
@@ -17174,7 +17418,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 725,
+      "line": 770,
       "tags": [
         "native_offset"
       ],
@@ -17185,7 +17429,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 726,
+      "line": 771,
       "tags": [
         "hook",
         "native_offset"
@@ -17196,7 +17440,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 727,
+      "line": 772,
       "tags": [
         "hook",
         "native_offset"
@@ -17207,7 +17451,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 728,
+      "line": 773,
       "tags": [
         "hook",
         "native_offset"
@@ -17218,7 +17462,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 729,
+      "line": 774,
       "tags": [
         "hook",
         "native_offset"
@@ -17229,7 +17473,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 731,
+      "line": 776,
       "tags": [
         "native_offset"
       ],
@@ -17239,7 +17483,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 732,
+      "line": 777,
       "tags": [
         "hook",
         "native_offset"
@@ -17250,7 +17494,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 737,
+      "line": 782,
       "tags": [
         "native_offset"
       ],
@@ -17260,7 +17504,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 738,
+      "line": 783,
       "tags": [
         "native_offset"
       ],
@@ -17270,7 +17514,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 739,
+      "line": 784,
       "tags": [
         "native_offset"
       ],
@@ -17280,7 +17524,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 740,
+      "line": 785,
       "tags": [
         "native_offset"
       ],
@@ -17290,7 +17534,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 741,
+      "line": 786,
       "tags": [
         "hook",
         "native_offset"
@@ -17301,7 +17545,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 742,
+      "line": 787,
       "tags": [
         "hook",
         "native_offset"
@@ -17312,7 +17556,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 743,
+      "line": 788,
       "tags": [
         "hook",
         "native_offset"
@@ -17323,7 +17567,7 @@
     },
     {
       "path": "native/outputs/shogun2-accuracy90-preview/src/weapon_animation.h",
-      "line": 744,
+      "line": 789,
       "tags": [
         "hook",
         "native_offset"
@@ -17439,7 +17683,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 56,
+      "line": 58,
       "tags": [
         "native_offset"
       ],
@@ -17449,7 +17693,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 72,
+      "line": 74,
       "tags": [
         "native_offset"
       ],
@@ -17459,7 +17703,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 100,
+      "line": 117,
       "tags": [
         "native_offset"
       ],
@@ -17469,7 +17713,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 118,
+      "line": 135,
       "tags": [
         "native_offset"
       ],
@@ -17479,7 +17723,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 152,
+      "line": 169,
       "tags": [
         "native_offset"
       ],
@@ -17489,7 +17733,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 156,
+      "line": 173,
       "tags": [
         "native_offset"
       ],
@@ -17499,7 +17743,7 @@
     },
     {
       "path": "native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp",
-      "line": 162,
+      "line": 179,
       "tags": [
         "native_offset"
       ],
@@ -20175,7 +20419,7 @@
     },
     {
       "path": "native/work/autoload99-preview/integrated.h",
-      "line": 169,
+      "line": 170,
       "tags": [
         "native_offset"
       ],
@@ -20185,7 +20429,7 @@
     },
     {
       "path": "native/work/autoload99-preview/integrated.h",
-      "line": 189,
+      "line": 190,
       "tags": [
         "abi"
       ],
@@ -20193,7 +20437,7 @@
     },
     {
       "path": "native/work/autoload99-preview/integrated.h",
-      "line": 199,
+      "line": 200,
       "tags": [
         "abi"
       ],

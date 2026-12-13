@@ -45,7 +45,6 @@ public:
   if(!ok(device_.As(&one))||!ok(c.As(&context_)))return false;
   auto level=device_->GetFeatureLevel();unsigned flags=(device_->GetCreationFlags()&D3D11_CREATE_DEVICE_SINGLETHREADED)?D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED:0;
   if(!ok(one->CreateDeviceContextState(flags,&level,1,D3D11_SDK_VERSION,__uuidof(ID3D11Device),nullptr,&own_)))return false;
-  if(!bind_target(chain))return false;
   static const char code[]= "Texture2D tex:register(t0);SamplerState samp:register(s0);struct V{float4 p:SV_POSITION;float2 uv:TEXCOORD0;};V vs(float2 p:POSITION,float2 uv:TEXCOORD0){V o;o.p=float4(p,0,1);o.uv=uv;return o;}float4 ps(V v):SV_TARGET{return tex.Sample(samp,v.uv);}";
   ComPtr<ID3DBlob> v,p,e;
   if(!ok(compile(code,sizeof(code)-1,nullptr,nullptr,nullptr,"vs","vs_4_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&v,&e))||
@@ -59,6 +58,7 @@ public:
   D3D11_RASTERIZER_DESC rd{};rd.FillMode=D3D11_FILL_SOLID;rd.CullMode=D3D11_CULL_NONE;rd.DepthClipEnable=TRUE;rd.MultisampleEnable=TRUE;
   D3D11_DEPTH_STENCIL_DESC dd{};dd.DepthFunc=D3D11_COMPARISON_ALWAYS;
   if(!ok(device_->CreateBuffer(&vb,nullptr,&vertices_))||!ok(device_->CreateSamplerState(&sd,&sampler_))||!ok(device_->CreateBlendState(&bd,&blend_))||!ok(device_->CreateRasterizerState(&rd,&raster_))||!ok(device_->CreateDepthStencilState(&dd,&depth_)))return false;
+  if(!bind_target(chain))return false;
   chain_=chain;return true;
  }
  bool draw(const Snapshot& s,unsigned layer,bool transient_target=false){

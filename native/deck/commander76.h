@@ -35,6 +35,7 @@ struct Request {
     bool give{};
     uint64_t stamp{};
     Member unit{};
+    bool resolve_after_prior{};
 };
 struct AuthorityChanges {
     Selection before{};
@@ -54,6 +55,9 @@ struct GroupReturn {
     Member unit{};
     uintptr_t group{};
     unsigned number{};
+    uintptr_t card{};
+    int group_id{};
+    unsigned ticket{};
 };
 struct GroupReturns {
     GroupReturn items[128]{};
@@ -72,10 +76,14 @@ class Exchange {
     SRWLOCK lock_ = SRWLOCK_INIT;
     Battle wanted_{};
     State current_{};
-    Request request_{};
-    Selection before_{}, manual_{};
+    struct Confirmation { Request request; Selection before; };
+    static constexpr unsigned capacity=32;
+    Confirmation confirmations_[capacity]{};
+    unsigned head_{},count_{};
+    Selection manual_{};
     GroupReturns ungroup_{};
-    unsigned next_{};
+    unsigned next_{}, next_return_{};
+    uint64_t next_ungroup_wake_{};
 
     void update(Battle battle) {
         battle.generation = ++next_;
@@ -83,8 +91,8 @@ class Exchange {
         const bool rts_wait = !battle.formation && (current_.rts_wait ||
             (wanted_.formation && current_.returning));
         if (!wanted_.same_world(battle)) {
-            request_ = {};
-            before_ = manual_ = {};
+            head_ = count_ = 0;
+            manual_ = {};
             ungroup_ = {};
             current_ = {};
         }
@@ -99,8 +107,8 @@ class Exchange {
     }
     void clear() {
         wanted_ = {};
-        request_ = {};
-        before_ = manual_ = {};
+        head_ = count_ = 0;
+        manual_ = {};
         ungroup_ = {};
         const bool returning = current_.returning;
         current_ = {};
@@ -151,23 +159,24 @@ public:
     }
     void request(int sector, unsigned generation) {
         AcquireSRWLockExclusive(&lock_);
-        const bool was_pending = request_.sector >= 0;
+        Request requested;
         if (generation && wanted_.generation == generation && current_.generation == generation &&
-            current_.available && request_.sector < 0 && sector >= army_sector && sector <= last_sector) {
-            if (sector == army_sector) request_ = {sector, !(current_.army || current_.army_mixed)};
+            current_.available && count_ < capacity && sector >= army_sector && sector <= last_sector) {
+            if (sector == army_sector) requested = {sector, !(current_.army || current_.army_mixed)};
             else {
                 const bool unit = sector == unit_sector;
                 const unsigned bit = unit ? group_count : unsigned(sector - first_group);
                 if ((current_.targets & (1u << bit)) && (!unit || wanted_.formation)) {
-                    request_ = {sector, !(current_.ai & (1u << bit)), current_.stamps[bit]};
-                    if (unit) request_.unit = {wanted_.formation, wanted_.formation_id};
+                    requested = {sector, !(current_.ai & (1u << bit)), current_.stamps[bit]};
+                    if (unit) requested.unit = {wanted_.formation, wanted_.formation_id};
                 }
             }
         }
-        if (!was_pending && request_.sector >= 0) {
-            // Move only selections that preceded this confirmation.
-            before_ = manual_;
-            manual_ = {};
+        if (requested.sector >= 0) {
+            requested.resolve_after_prior=count_!=0;
+            confirmations_[(head_+count_)%capacity]={requested,manual_};
+            ++count_;
+            manual_={};
         }
         ReleaseSRWLockExclusive(&lock_);
     }
@@ -180,7 +189,7 @@ public:
     void select(Battle battle, const Selection& selected) {
         AcquireSRWLockExclusive(&lock_);
         if (wanted_.generation && !wanted_.formation && wanted_.same_world(battle) &&
-            current_.available && (current_.returning || request_.give)) {
+            current_.available && (current_.returning || count_)) {
             for (unsigned i = 0; i < selected.count; ++i) manual_.add(selected.units[i]);
         }
         ReleaseSRWLockExclusive(&lock_);
@@ -188,7 +197,7 @@ public:
     bool pending(Battle battle) {
         AcquireSRWLockShared(&lock_);
         const bool queued = wanted_.generation == battle.generation &&
-            (request_.sector >= 0 || before_.count || manual_.count);
+            (count_ || manual_.count);
         ReleaseSRWLockShared(&lock_);
         return queued;
     }
@@ -196,30 +205,64 @@ public:
         AcquireSRWLockExclusive(&lock_);
         AuthorityChanges changes;
         if (wanted_.generation == generation) {
-            changes = {before_, request_, manual_};
-            before_ = manual_ = {};
-            request_ = {};
+            if(count_){
+                const auto& next=confirmations_[head_];
+                changes.before=next.before;
+                changes.request=next.request;
+                head_=(head_+1)%capacity;
+                --count_;
+            }
+            if(!count_){changes.after=manual_;manual_={};}
         }
         ReleaseSRWLockExclusive(&lock_);
         return changes;
     }
-    bool queue_ungroup(const Battle& battle, GroupReturn item) {
+    void cancel_ungroup(Member member) {
         AcquireSRWLockExclusive(&lock_);
-        const bool queued = wanted_.generation && wanted_.same_world(battle) &&
-            ungroup_.count < 128;
-        if (queued) ungroup_.items[ungroup_.count++] = item;
-        ReleaseSRWLockExclusive(&lock_);
-        return queued;
-    }
-    GroupReturns take_ungroup(const Battle& battle) {
-        AcquireSRWLockExclusive(&lock_);
-        GroupReturns result{};
-        if (wanted_.generation && wanted_.same_world(battle)) {
-            result = ungroup_;
-            ungroup_ = {};
+        for (unsigned i = 0; i < ungroup_.count; ++i) {
+            if (!(ungroup_.items[i].unit == member)) continue;
+            ungroup_.items[i] = ungroup_.items[--ungroup_.count];
+            break;
         }
         ReleaseSRWLockExclusive(&lock_);
+    }
+    void queue_ungroup(const Battle& battle, GroupReturn item) {
+        AcquireSRWLockExclusive(&lock_);
+        if (wanted_.generation && wanted_.same_world(battle)) {
+            unsigned i = 0;
+            while (i < ungroup_.count && !(ungroup_.items[i].unit == item.unit)) ++i;
+            if (i < 128) {
+                if (i == ungroup_.count) ++ungroup_.count;
+                if (!++next_return_) ++next_return_;
+                item.ticket = next_return_;
+                ungroup_.items[i] = item;
+                next_ungroup_wake_ = 0;
+            }
+        }
+        ReleaseSRWLockExclusive(&lock_);
+    }
+    bool needs_ungroup_wake(uint64_t now) {
+        AcquireSRWLockExclusive(&lock_);
+        const bool due = ungroup_.count && now >= next_ungroup_wake_;
+        if (due) next_ungroup_wake_ = now + 150;
+        ReleaseSRWLockExclusive(&lock_);
+        return due;
+    }
+    GroupReturns pending_ungroup(const Battle& battle) {
+        AcquireSRWLockShared(&lock_);
+        GroupReturns result{};
+        if (wanted_.generation && wanted_.same_world(battle)) result = ungroup_;
+        ReleaseSRWLockShared(&lock_);
         return result;
+    }
+    void finish_ungroup(unsigned ticket) {
+        AcquireSRWLockExclusive(&lock_);
+        for (unsigned i = 0; i < ungroup_.count; ++i) {
+            if (ungroup_.items[i].ticket != ticket) continue;
+            ungroup_.items[i] = ungroup_.items[--ungroup_.count];
+            break;
+        }
+        ReleaseSRWLockExclusive(&lock_);
     }
     void publish(State value) {
         AcquireSRWLockExclusive(&lock_);
@@ -323,40 +366,52 @@ inline GroupReturn numbered_group(uintptr_t image, const Battle& battle, Member 
         const auto card = card_for(manager, unit.id);
         for (unsigned number = 0; number < group_count; ++number) {
             const auto group = group_for(image, manager, number);
-            if (group_has_card(group, card)) return {unit, group, number};
+            if (group_has_card(group, card)) return {unit, group, number, card, field<int>(image, 0x17b8954 + number * 4)};
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return {};
 }
-inline bool ungroup_formation(uintptr_t image, const Battle& battle, GroupReturn item) {
+// True when removed, superseded or invalid. A missing UI manager or a still
+// attached card is retried on a later UI wake without changing AI authority.
+inline bool finish_group_return(uintptr_t image, const Battle& battle, GroupReturn item) {
     __try {
         const auto unit = item.unit.unit;
-        const auto manager = land_cards(image, battle);
-        if (!unit || !manager || field<unsigned>(unit, 4) != item.unit.id) return false;
+        if (!unit || item.number >= group_count || field<unsigned>(unit, 4) != item.unit.id) return true;
         const auto link = field<uintptr_t>(unit, 0x14);
-        if (!link || field<uintptr_t>(link, 8) != battle.common) return false;
+        if (!link || field<uintptr_t>(link, 8) != battle.common ||
+            field<unsigned>(unit, 0xea8) || field<unsigned char>(unit, 0xc01)) return true;
+        const auto manager = land_cards(image, battle);
+        if (!manager) return false;
         const auto group = group_for(image, manager, item.number);
-        const auto card = card_for(manager, item.unit.id);
-        if (group != item.group || !group_has_card(group, card) ||
-            field<uintptr_t>(field<uintptr_t>(group, 0), 8) != image + 0x10e2120) return false;
-        // Ghidra 111010a0 uses the native UI manager removal. Its return
-        // value reports group destruction, not whether this card was removed.
-        using RemoveCard = bool(__thiscall*)(uintptr_t, uintptr_t, int);
         const auto id = field<int>(image, 0x17b8954 + item.number * 4);
+        if (!group || group != item.group || id != item.group_id) return true;
+        const auto card = card_for(manager, item.unit.id);
+        if (!card) return false;
+        if (card != item.card || !group_has_card(group, card) ||
+            field<uintptr_t>(field<uintptr_t>(group, 0), 8) != image + 0x10e2120) return true;
+        // Ghidra 111010a0: native removal returns group destruction, so read membership back.
+        using RemoveCard = bool(__thiscall*)(uintptr_t, uintptr_t, int);
         reinterpret_cast<RemoveCard>(image + 0xf97c20)(manager, card, id);
-        return !group_has_card(group_for(image, manager, item.number), card);
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+        const auto remaining = group_for(image, manager, item.number);
+        return remaining != group || !group_has_card(remaining, card);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return true; }
 }
-inline bool map_cards(uintptr_t manager, const Roster& roster, uintptr_t cards,
+struct CardLookup {
+    uintptr_t manager{}, identities[128]{};
+    void fill(uintptr_t current, const Roster& roster) {
+        if (manager == current) return;
+        for (unsigned i = 0; i < roster.count; ++i) identities[i] = card_for(current, roster.ids[i]);
+        manager = current;
+    }
+};
+inline bool map_cards(const CardLookup& lookup, const Roster& roster, uintptr_t cards,
                       unsigned count, Selection& selection) {
     if (count > 128 || (count && !cards)) return false;
-    uintptr_t identities[128]{};
-    for (unsigned i = 0; i < roster.count; ++i) identities[i] = card_for(manager, roster.ids[i]);
     for (unsigned i = 0; i < count; ++i) {
         const auto card = field<uintptr_t>(cards, i * 4);
         unsigned match = roster.count;
         for (unsigned j = 0; card && j < roster.count; ++j)
-            if (identities[j] == card) {
+            if (lookup.identities[j] == card) {
                 if (match != roster.count) return false;
                 match = j;
             }
@@ -366,7 +421,7 @@ inline bool map_cards(uintptr_t manager, const Roster& roster, uintptr_t cards,
     return true;
 }
 inline uint64_t target_members(uintptr_t image, const Battle& battle, const Roster& roster,
-                               unsigned slot, Selection& out) {
+                               unsigned slot, Selection& out, CardLookup& lookup) {
     __try {
         if (slot == group_count) {
             if (!battle.formation || roster.find(battle.formation, battle.formation_id) < 0) return 0;
@@ -378,7 +433,9 @@ inline uint64_t target_members(uintptr_t image, const Battle& battle, const Rost
             if (!group) return 0;
             const auto count = field<unsigned>(group, 0xc);
             const auto cards = field<uintptr_t>(group, 0x10);
-            if (!count || !map_cards(manager, roster, cards, count, out)) return 0;
+            if (!count) return 0;
+            lookup.fill(manager, roster);
+            if (!map_cards(lookup, roster, cards, count, out)) return 0;
         }
         uint64_t stamp = 14695981039346656037ull;
         for (unsigned i = 0; i < out.count; ++i) {
@@ -437,7 +494,7 @@ class Controller {
     State display_{};
     HWND notification_{};
     UINT wake_{};
-    bool prune_pending_{}, parent_return_pending_{}, admitted_{}, ungroup_pending_{};
+    bool prune_pending_{}, parent_return_pending_{}, admitted_{};
 
     static bool live_world(uintptr_t image, const Battle& b) {
         if (!b.environment) return false;
@@ -529,7 +586,7 @@ class Controller {
     }
     void reset() {
         ai_ = army_ = 0;
-        prune_pending_ = parent_return_pending_ = admitted_ = ungroup_pending_ = false;
+        prune_pending_ = parent_return_pending_ = admitted_ = false;
         battle_ = {};
         delegates_.count = 0;
         yielded_ = scope_ready_ = refresh_on_resume_ = false;
@@ -606,17 +663,25 @@ class Controller {
             selected.add(request.unit);
         } else {
             const unsigned slot = unsigned(request.sector - first_group);
-            if (!request.stamp || request.stamp != target_members(image_, battle_, roster, slot, selected)) return;
+            CardLookup lookup;
+            if (!request.stamp || request.stamp != target_members(image_, battle_, roster, slot, selected, lookup)) return;
+        }
+        if(request.resolve_after_prior){
+            request.give=true;
+            for(unsigned i=0;i<selected.count;++i)
+                if(owned(selected.units[i].unit)>=0){request.give=false;break;}
         }
         if (request.give) {
-            for (unsigned i = 0; i < selected.count; ++i)
+            for (unsigned i = 0; i < selected.count; ++i) {
+                exchange.cancel_ungroup(selected.units[i]);
                 enroll(selected.units[i].unit, selected.units[i].id);
+            }
         } else {
             apply_manual(roster, selected);
             if (request.sector == unit_sector && owned(request.unit.unit) < 0 &&
                 !field<unsigned>(request.unit.unit, 0xea8) && !field<unsigned char>(request.unit.unit, 0xc01)) {
                 const auto group = numbered_group(image_, battle_, request.unit);
-                if (group.group && exchange.queue_ungroup(battle_, group)) ungroup_pending_ = true;
+                if (group.group) exchange.queue_ungroup(battle_, group);
             }
         }
     }
@@ -624,9 +689,10 @@ class Controller {
         display_ = {};
         display_.army = roster.count && delegates_.count == roster.count;
         display_.army_mixed = delegates_.count && !display_.army;
+        CardLookup lookup;
         for (unsigned slot = 0; slot <= group_count; ++slot) {
             Selection selected;
-            const auto stamp = target_members(image_, battle_, roster, slot, selected);
+            const auto stamp = target_members(image_, battle_, roster, slot, selected, lookup);
             if (!stamp) continue;
             const unsigned bit = 1u << slot;
             display_.targets |= bit;
@@ -714,10 +780,13 @@ public:
             return true;
         }
 
-        const auto changes = exchange.receive(want.generation);
-        apply_manual(roster, changes.before);
-        apply_request(roster, changes.request);
-        apply_manual(roster, changes.after);
+        for(unsigned i=0;i<32;++i){
+            const auto changes=exchange.receive(want.generation);
+            apply_manual(roster,changes.before);
+            apply_request(roster,changes.request);
+            apply_manual(roster,changes.after);
+            if(changes.request.sector<0||!exchange.pending(want))break;
+        }
         update_display(roster);
         return true;
     }
@@ -736,8 +805,7 @@ public:
         value.generation = next.same_world(battle_) && !continuing ? battle_.generation : next.generation;
         value.possessed = next.formation != 0;
         value.rts_wait = rts_wait;
-        const bool ungroup = ungroup_pending_;
-        ungroup_pending_ = false;
+        const bool ungroup = notification_ && exchange.needs_ungroup_wake(GetTickCount64());
         if (!continuing && !returning) reset();
         exchange.publish(value);
         if (ungroup || previous.formation != value.formation || previous.returning != value.returning ||

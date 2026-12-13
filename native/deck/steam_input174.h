@@ -11,6 +11,7 @@
 #include <string>
 #include <stdexcept>
 #include <type_traits>
+#include "steam_recovery169.h"
 
 namespace deck174 {
 namespace steam006 {
@@ -149,7 +150,7 @@ class SteamBackend {
         manifest_refreshed_=false;
     }
     bool refresh_inactive_bindings(uint64_t now,bool focused,bool any_active) {
-        if(!remote_&&selected_context_==Context::Inactive)return false;
+        if(!remote_)return false;
         if(!focused||any_active){
             inactive_since_=0;
             return false;
@@ -160,12 +161,12 @@ class SteamBackend {
         // session proof and focus guard. Suppress the failed sample regardless
         // of whether Steam accepts the refresh.
         manifest_refreshed_=true;
-        if(api_.manifest(manifest_path_.c_str())){
+        if(submit_manifest169()){
             forget_handles();
             ++epoch_;
             api_.run();
             if(fetch_handles()){
-                api_.activate(handle_,action_set_);
+                activate169(RecoveryManifest169);
                 api_.run();
             }
         }
@@ -185,8 +186,23 @@ class SteamBackend {
     bool accepts(uint32_t session) const {
         return remote_ ? sessions_.contains(session) : session == 0;
     }
+    uint64_t rts_refresh_us_{},rts_retry_us_{};
+    unsigned rts_misses_{};
+    void reset_rts_retry(){
+        rts_refresh_us_=rts_retry_us_=0;rts_misses_=0;
+    }
     void forget_handles() {
-        action_set_=0;digital_={};analog_={};
+        action_set_=0;digital_={};analog_={};reset_rts_retry();
+    }
+    // Hold back all unconfirmed local frames. After a short handoff grace
+    // period, throttle activation and re-resolve a stale handle twice a second.
+    // This never reinitializes the reader or submits another manifest.
+    void wait_for_rts(uint64_t now,bool focused){
+        state_=BackendState::WaitingBindings;
+        if(!focused)return;
+        if(!rts_refresh_us_)rts_refresh_us_=now+500000;
+        if(now>=rts_refresh_us_){forget_handles();++epoch_;return;}
+        if(++rts_misses_>4)rts_retry_us_=now+50000;
     }
     void lose_controller() {
         if(!handle_)return;
@@ -195,6 +211,50 @@ class SteamBackend {
     std::string context_set_,context_prefix_;
     Context selected_context_{Context::Inactive};
     BackendState state_{BackendState::Idle};int gamepad_index_{-2};mutable BackendInfo info_{};
+    RecoveryTrace169 recovery169_{};
+    unsigned recovery_depth169_{};
+    void begin_recovery169(uint64_t now,unsigned event,bool focus){
+        if(recovery_depth169_++)return;
+        InterlockedIncrement(&recovery169_.sequence);MemoryBarrier();
+        recovery169_.event=event;recovery169_.sample_us=now;
+        recovery169_.sampling_thread=GetCurrentThreadId();
+        recovery169_.desired_set=action_set_;recovery169_.desired_valid=action_set_!=0;
+        recovery169_.observed_queried=0;recovery169_.activation_reasons=0;recovery169_.availability_queried=0;
+        recovery169_.raw_digital_available=0;recovery169_.invalid_digital_origins=0;
+        recovery169_.raw_analog_available=recovery169_.valid_analogs=0;
+        recovery169_.flags=focus?2u:0u;
+    }
+    void end_recovery169(){
+        if(--recovery_depth169_)return;
+        auto& t=recovery169_;t.wall_ms=GetTickCount64();t.owner_thread=owner_;
+        t.context=unsigned(selected_context_);t.state=unsigned(state_);
+        t.flags=(t.flags&2u)|(initialized_?1u:0u)|(remote_?4u:0u)|(info_.manifest_accepted?8u:0u);
+        t.poll_sequence=sequence_;t.epoch=epoch_;t.controller=handle_;t.cached_set=action_set_;
+        t.physical_digital=info_.active_physical_buttons;
+        t.required_digital=deck182::buttons(selected_context_)&~deck182::optional_buttons(selected_context_);
+        t.required_analogs=deck182::analogs(selected_context_);t.handles_present=info_.handles_present;
+        for(unsigned i=0;i<6;++i)t.analog_modes[i]=info_.analog_modes[i];
+        t.connected_count=info_.connected_count;t.bad_origin_expected=info_.bad_origin_expected;t.bad_origin_observed=info_.bad_origin_observed;
+        t.inactive_since=inactive_since_;t.manifest_refreshed=manifest_refreshed_;t.manifest_pending=manifest_pending_;
+        MemoryBarrier();InterlockedIncrement(&t.sequence);
+    }
+    struct RecoveryScope169 {
+        SteamBackend& backend;bool owned;
+        RecoveryScope169(SteamBackend& b,uint64_t now,unsigned event,bool focus,bool record=true):backend(b),owned(record&&(!b.owner_||b.owner_==GetCurrentThreadId())){
+            if(owned)backend.begin_recovery169(now,event,focus);
+        }
+        ~RecoveryScope169(){if(owned)backend.end_recovery169();}
+    };
+    bool submit_manifest169(){
+        ++recovery169_.manifest_attempts;recovery169_.manifest_wall_ms=GetTickCount64();
+        const bool ok=api_.manifest(manifest_path_.c_str());
+        recovery169_.manifest_result_valid=1;recovery169_.manifest_result=ok;
+        return ok;
+    }
+    void activate169(unsigned reason){
+        ++recovery169_.activation_attempts;recovery169_.activation_reasons|=reason;
+        api_.activate(handle_,action_set_);
+    }
     bool valid_origins(uint64_t handle,uint64_t action,int expected,bool digital)const {
         int origins[8]{};
         int count=digital?api_.digital_origins(handle,action_set_,action,origins):
@@ -207,6 +267,7 @@ class SteamBackend {
     }
     bool fetch_handles() {
         if(!action_set_)action_set_=api_.action_set(context_set_.empty()?"DeckHardware174":context_set_.c_str());
+        recovery169_.desired_set=action_set_;recovery169_.desired_valid=action_set_!=0;
         bool valid=action_set_!=0;
         const auto used_buttons=deck182::buttons(selected_context_);
         const auto required_buttons=used_buttons&~deck182::optional_buttons(selected_context_);
@@ -219,10 +280,12 @@ class SteamBackend {
         return valid;
     }
 public:
+    const RecoveryTrace169* recovery_probe169()const{return &recovery169_;}
     bool select_context(Context context){
         if(initialized_&&owner_!=GetCurrentThreadId())return false;
         const char* prefix=context==Context::Possession?"Possession_":context==Context::RTS?"RTS_":context==Context::Campaign?"Campaign_":"Menu_";
         const char* name=context==Context::Possession?"Possession181":context==Context::RTS?"RTS181":context==Context::Campaign?"Campaign181":"Menu181";
+        RecoveryScope169 trace_scope169(*this,0,RecoverySelect169,focused214_,selected_context_!=context||context_set_!=name);
         selected_context_=context;
         if(context_set_!=name){context_set_=name;context_prefix_=prefix;forget_handles();reset_inactive();++epoch_;last_sample_=0;}
         return true;
@@ -237,6 +300,7 @@ public:
         if(initialized_||!api.self||!absolute_manifest||!absolute_manifest[0])return false;
         owner_=GetCurrentThreadId();api_=api;info_={};manifest_path_=absolute_manifest;manifest_pending_=false;reset_inactive();
         remote_=device192::streaming();next_session_check_=next_manifest_attempt_=0;sessions_={};
+        RecoveryScope169 trace_scope169(*this,0,RecoveryInitialize169,false);
         initialized_=api_.init();
         info_.initialized=initialized_;
         if(!initialized_){state_=BackendState::InitializationFailed;return false;}
@@ -257,7 +321,7 @@ public:
                 close();return false;
             }
         }
-        if(!api_.manifest(manifest_path_.c_str())){
+        if(!submit_manifest169()){
             state_=BackendState::ManifestRejected;
             if(remote_){manifest_pending_=true;return true;}
             close();return false;
@@ -302,6 +366,7 @@ public:
         f={};f.sample_us=now;f.source=Source::SteamInput006;f.focused=focused;
         if(!initialized_)return false;
         if(GetCurrentThreadId()!=owner_){state_=BackendState::WrongThread;return false;}
+        RecoveryScope169 trace_scope169(*this,now,RecoverySample169,focused);
         info_.bad_origin_expected=info_.bad_origin_observed=0;
         const bool regained214=focused&&!focused214_;focused214_=focused;
         // Steam screensaver/overlay focus can leave an unchanged controller
@@ -333,7 +398,7 @@ public:
         }
         if(manifest_pending_){
             if(now<next_manifest_attempt_)return false;
-            if(!api_.manifest(manifest_path_.c_str())){
+            if(!submit_manifest169()){
                 if(remote_)next_manifest_attempt_=now+500000;
                 state_=BackendState::ManifestRejected;return false;
             }
@@ -346,16 +411,47 @@ public:
         if(changed||sample_gap){handle_=selected;active_session_=selected_session;forget_handles();++epoch_;}
         last_sample_=now;
         info_.handles_present=fetch_handles();
-        if(!info_.handles_present){inactive_since_=0;state_=BackendState::WaitingBindings;return false;}
-        if(regained214||changed||(remote_&&sample_gap)||api_.current(handle_)!=action_set_){api_.activate(handle_,action_set_);api_.run();}
+        const bool local_rts=!remote_&&selected_context_==Context::RTS;
+        if(!info_.handles_present){
+            inactive_since_=0;state_=BackendState::WaitingBindings;
+            if(local_rts&&action_set_)wait_for_rts(now,focused);
+            return false;
+        }
+        bool activate_current169=regained214||changed||(remote_&&sample_gap);
+        if(!activate_current169){
+            recovery169_.observed_set=api_.current(handle_);recovery169_.observed_queried=1;++recovery169_.current_queries;
+            activate_current169=recovery169_.observed_set!=action_set_;
+        }
+        if(activate_current169){
+            if(local_rts&&(!focused||now<rts_retry_us_)){
+                state_=BackendState::WaitingBindings;
+                return false;
+            }
+            const unsigned reason=(regained214?RecoveryRegained169:0u)|(changed?RecoveryDevice169:0u)|
+                ((remote_&&sample_gap)?RecoveryRemoteGap169:0u)|(!regained214&&!changed&&!(remote_&&sample_gap)?RecoverySetMismatch169:0u);
+            activate169(reason);api_.run();
+            // A context request can precede Steam switching sets. Never
+            // deliver the old set's data as a local RTS frame. Retry on
+            // the same owner without another manifest or a reader restart.
+            if(local_rts){
+                recovery169_.observed_set=api_.current(handle_);
+                recovery169_.observed_queried=1;++recovery169_.current_queries;
+                if(recovery169_.observed_set!=action_set_){
+                    wait_for_rts(now,focused);
+                    return false;
+                }
+            }
+        }
+        reset_rts_retry();
         f.epoch=epoch_;f.sequence=++sequence_;f.connected=true;
         f.capabilities=Sticks|Triggers|Pads|Grips|StickTouch;
         bool bound=true,any_active=false;
         for(unsigned i=0;i<button_count;++i) {
             if(!digital_[i])continue;
             auto d=api_.digital_data(handle_,digital_[i]);
-            any_active|=d.active;
+            any_active|=d.active;if(d.active)recovery169_.raw_digital_available|=uint64_t(1)<<i;
             const bool physical=d.active&&valid_origins(handle_,digital_[i],steam006::digital[i].origin,true);
+            if(d.active&&!physical)recovery169_.invalid_digital_origins|=uint64_t(1)<<i;
             if(physical)f.active_buttons|=uint64_t(1)<<i;
             if(physical&&d.state)f.buttons|=uint64_t(1)<<i;
             if(i<unsigned(Button::LeftStickTouch)&&!(deck182::optional_buttons(selected_context_)&(uint64_t(1)<<i)))bound&=physical;
@@ -367,14 +463,16 @@ public:
         for(unsigned i=0;i<6;++i) {
             if(!analog_[i])continue;
             auto a=api_.analog_data(handle_,analog_[i]);
-            any_active|=a.active;
+            any_active|=a.active;if(a.active)recovery169_.raw_analog_available|=1u<<i;
             info_.analog_modes[i]=a.mode;
             bool good=a.active&&a.mode==(i<4?steam006::joystick_mode:steam006::trigger_mode)&&
                 std::isfinite(a.x)&&std::isfinite(a.y)&&
                 valid_origins(handle_,analog_[i],steam006::analog_origin[i],false);
+            if(good)recovery169_.valid_analogs|=1u<<i;
             if(!good)bound=false;
             values[i]={a.x,a.y};
         }
+        recovery169_.availability_queried=1;
         f.left_stick=values[0];f.right_stick=values[1];f.left_pad=values[2];f.right_pad=values[3];
         f.left_trigger=values[4].x;f.right_trigger=values[5].x;
         if(context_set_.empty()){
@@ -392,7 +490,7 @@ public:
             if(refresh_inactive_bindings(now,focused,any_active))return false;
             // A bounded retry repairs an inactive stream after client focus
             // handoff without continually modifying a valid live action set.
-            if(focused&&now>=reassert_after214_){api_.activate(handle_,action_set_);api_.run();action_set_=0;digital_={};analog_={};reassert_after214_=now+500000;}
+            if(focused&&now>=reassert_after214_){activate169(RecoveryReassert169);api_.run();action_set_=0;digital_={};analog_={};reassert_after214_=now+500000;}
             return false;
         }
         reset_inactive();reassert_after214_=now+500000;state_=BackendState::Ready;return true;
@@ -401,11 +499,13 @@ public:
         if(!initialized_||GetCurrentThreadId()!=owner_||state_!=BackendState::Ready||!handle_||!info_.manifest_accepted)return false;
         // The native action set supplies Steam's real labels for this context.
         // Steam owns its diagram, overlay focus and dismissal, not a fake panel.
-        api_.activate(handle_,action_set_);return api_.binding_panel(handle_);
+        RecoveryScope169 trace_scope169(*this,0,RecoveryBindings169,focused214_);
+        activate169(RecoveryShowBindings169);return api_.binding_panel(handle_);
     }
     bool close() {
         if(!initialized_)return true;
         if(GetCurrentThreadId()!=owner_){state_=BackendState::WrongThread;return false;}
+        RecoveryScope169 trace_scope169(*this,0,RecoveryClose169,focused214_);
         bool ok=api_.shutdown();initialized_=false;handle_=action_set_=sequence_=last_sample_=0;
         forget_handles();active_session_=0;manifest_pending_=false;manifest_path_.clear();reset_inactive();focused214_=false;reassert_after214_=0;++epoch_;return ok;
     }

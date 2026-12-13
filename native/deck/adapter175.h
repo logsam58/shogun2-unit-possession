@@ -1,7 +1,6 @@
 #pragma once
 #include "device192.h"
-// Compiled only into the isolated Deck development adapter by adapt_runtime175.
-// The maintained Windows adapter source and normal Workshop build are unchanged.
+// Battle-side consumer of the bridge worker's Steam Input samples.
 #include "mailbox175.h"
 #include "menu178.h"
 #include "glyphs181.h"
@@ -31,17 +30,15 @@ namespace deck175 {
 static SRWLOCK queue_lock=SRWLOCK_INIT;
 static deck181::Mailbox mailbox;
 static Mailbox rts_mailbox;
-static deck174::SteamBackend backend;
-static deck174::BackendState remote_status=deck174::BackendState::Idle;
+static deck174::BackendState reader_status=deck174::BackendState::Idle;
 static Rts rts;
 static deck174::Config config;
 static volatile LONG posted_tick214{};
 static volatile LONG running{},posted{},stopping{},cleanup_done{},errors{},notified{};
 static UINT message_id;
-static uint64_t next_attempt{},last_callback{};
+static uint64_t last_callback{};
 static bool configured{},checked{};
 static HWND owned_window;
-static std::wstring manifest_path;
 static WPARAM owned_mouse_flags;
 static bool owned_formation_drag;
 static GroupFrontage frontage_drag;
@@ -237,7 +234,7 @@ static void prepare_files(HMODULE module){
     std::ifstream in(settings,std::ios::binary);std::string text(16385,'\0');in.read(text.data(),std::streamsize(text.size()));
     if(in.bad()||size_t(in.gcount())>16384)throw std::runtime_error("Deck settings exceed bound");text.resize(size_t(in.gcount()));
     std::string error;if(!deck174::parse_config(text,config,error))throw std::runtime_error(error);
-    rts.configure(config);manifest_path=directory+L"\\deck-actions174.vdf";
+    rts.configure(config);
 }
 static bool eligible181(){
  if(!state||!state->ready||state->stop||!enabled||!input_window||!native_window_proc||!IsWindow(input_window))return false;
@@ -260,10 +257,9 @@ static void yield181(){
  // campaign bridge may then reacquire its own disabled original trampoline.
  // If the site changed unexpectedly, retain ownership and never overwrite it.
  if(!keyboard_owner196.release())return;
- if(running&&device192::streaming())
-    if(auto* transport=remote155::battle_channel.load())transport->clear();
+ if(auto* transport=remote155::battle_channel.load())transport->clear();
  modifiers188.clear();
- if(running){if(!deck218::close_reader(backend,running))return;InterlockedExchange(&running,0);controller181::clear_input();}
+ if(running){reader_status=deck174::BackendState::Idle;InterlockedExchange(&running,0);controller181::clear_input();}
  AcquireSRWLockExclusive(&queue_lock);mailbox.invalidate();rts_mailbox.invalidate();ReleaseSRWLockExclusive(&queue_lock);
  InterlockedExchange(&posted,0);InterlockedExchange(&controller181::menu_open,0);input_lease177.release();
 }
@@ -282,23 +278,25 @@ static void poll(HMODULE module){
         if(retaining){
             // Keep the Steam action set across the deployment camera gap.
             // Discard queued input until the original camera is verified again.
+            if(auto* transport=remote155::battle_channel.load())transport->clear();
             modifiers188.clear();controller181::clear_input();
             AcquireSRWLockExclusive(&queue_lock);
             mailbox.invalidate();rts_mailbox.invalidate();
             ReleaseSRWLockExclusive(&queue_lock);
         }else yield181();
-        deck181::trace_input(0,unsigned(backend.state()),0,input_window,unsigned(posted),state?state->mode:0,state?unsigned(state->aiming):0);
+        deck181::trace_input(0,unsigned(reader_status),0,input_window,unsigned(posted),state?state->mode:0,state?unsigned(state->aiming):0);
         return;
     }
     if(owned_window!=input_window){
         owned_window=input_window;InterlockedExchange(&posted,0);controller181::clear_input();
         AcquireSRWLockExclusive(&queue_lock);mailbox.invalidate();rts_mailbox.invalidate();ReleaseSRWLockExclusive(&queue_lock);
     }
-    // The frontend owns Steam Input on the UI thread until its native menu
-    // leaves. Do not initialize/shutdown a second reader during that handoff.
+    // Wait for the frontend's native keyboard and UI lease to drain.
+    // Only its input worker may touch Steam, including during battle.
     if(deck177::busy(deck177::Owner::Frontend)){
         if(running){
-            if(!deck218::close_reader(backend,running))return;
+            if(auto* transport=remote155::battle_channel.load())transport->clear();
+            reader_status=deck174::BackendState::Idle;
             InterlockedExchange(&running,0);
             AcquireSRWLockExclusive(&queue_lock);mailbox.invalidate();rts_mailbox.invalidate();ReleaseSRWLockExclusive(&queue_lock);
         }
@@ -319,43 +317,23 @@ static void poll(HMODULE module){
     // Refresh the actual native UI modifier consumer at the event boundary.
     if(!message_id){std::wstring name=L"S2UP.Deck175.Frame."+std::to_wstring(GetCurrentProcessId());message_id=RegisterWindowMessageW(name.c_str());if(!message_id){InterlockedExchange(&errors,3);return;}}
     const auto input_context=controller181::context();
-    const bool streaming=device192::streaming();
-    auto* transport=streaming?remote155::battle_channel.load():nullptr;
-    if(streaming&&!transport)return;
-    if(!streaming)backend.select_context(input_context);
-    if(!running&&GetTickCount64()>=next_attempt){
+    auto* transport=remote155::battle_channel.load();
+    if(!transport)return;
+    if(!running){
         if(!deck177::claim_battle(input_lease177))return;
         // A frontend can start between the first check and lease creation.
-        // Its poll waits for this lease, so release before entering Steam.
+        // Its poll waits for this lease, so do not request a frame yet.
         if(deck177::busy(deck177::Owner::Frontend)){input_lease177.release();return;}
         if(!keyboard_owner196.acquire()){input_lease177.release();return;}
-        if(streaming)InterlockedExchange(&running,1);
-        else{
-            int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,manifest_path.data(),int(manifest_path.size()),nullptr,0,nullptr,nullptr);
-            if(n<=0){
-                if(keyboard_owner196.release())input_lease177.release();
-                InterlockedExchange(&errors,2);return;
-            }
-            std::string utf(size_t(n),'\0');
-            WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,manifest_path.data(),int(manifest_path.size()),utf.data(),n,nullptr,nullptr);
-            if(backend.open_existing(utf.c_str(),true))InterlockedExchange(&running,1);
-            else {
-                if(keyboard_owner196.release())input_lease177.release();
-                next_attempt=GetTickCount64()+2000;
-                if(!deck174::retry_open(backend.state()))InterlockedExchange(&errors,4);
-            }
-        }
+        InterlockedExchange(&running,1);
     }
     if(!running||!input_window||!native_window_proc)return;
     DWORD pid{};GetWindowThreadProcessId(input_window,&pid);if(pid!=GetCurrentProcessId())return;
     deck174::Frame frame;
     const bool focused=GetForegroundWindow()==input_window;
-    bool ok=false;
-    if(transport){
-        const auto result=transport->receive(input_window,input_context,remote155::clock_us(),frame,remote_status);
-        if(result==remote155::Channel::Result::Pending&&focused)return;
-        ok=result==remote155::Channel::Result::Ready&&focused&&frame.focused;
-    }else ok=backend.sample(clock_us(),focused,frame);
+    const auto result=transport->receive(input_window,input_context,remote155::clock_us,frame,reader_status);
+    if(result==remote155::Channel::Result::Pending&&focused)return;
+    bool ok=result==remote155::Channel::Result::Ready&&focused&&frame.focused;
     // The window thread may change menu ownership while Steam is sampling.
     // Never dispatch a frame under a different action set from its source.
     ok=ok&&input_context==controller181::context();
@@ -363,7 +341,7 @@ static void poll(HMODULE module){
     const bool modifier_owner188=ok&&output.accepted&&!output.help_blocked&&output.context==deck174::Context::RTS&&frame.focused&&GetForegroundWindow()==input_window;
     modifiers188.publish(modifier_owner188&&output.held(deck181::Control),modifier_owner188&&output.held(deck181::Shift),modifier_owner188?input_window:nullptr,GetTickCount64());
     // Controls help is rendered by our own bounded presentation channel.
-    deck181::trace_input(2,unsigned(streaming?remote_status:backend.state()),unsigned(output.context),input_window,unsigned(posted),state?state->mode:0,state?unsigned(state->aiming):0,ok?&frame:nullptr);
+    deck181::trace_input(2,unsigned(reader_status),unsigned(output.context),input_window,unsigned(posted),state?state->mode:0,state?unsigned(state->aiming):0,ok?&frame:nullptr);
     if(!ok)controller181::clear_input();
     bool queued=true;AcquireSRWLockExclusive(&queue_lock);
     if(ok){
@@ -395,8 +373,6 @@ static void poll(HMODULE module){
         InterlockedExchange(&posted_tick214,LONG(tick214));
         if(!PostMessageW(owned_window,message_id,175,0))InterlockedExchange(&posted,0);
     }
-    // Deliver timestamped camera input before any optional image IO/decoding.
-    if(!streaming)controller181::present();
 }
 static bool window(HWND window,UINT message,WPARAM w,LPARAM l){
     if(!stopping&&window==input_window&&
@@ -456,8 +432,7 @@ static bool window(HWND window,UINT message,WPARAM w,LPARAM l){
 static void stop(){
     if(InterlockedExchange(&stopping,1))return;
     deck177::battle_request().set(false);
-    if(device192::streaming())
-        if(auto* transport=remote155::battle_channel.load())transport->clear();
+    if(auto* transport=remote155::battle_channel.load())transport->clear();
     controller181::clear_input();
     AcquireSRWLockExclusive(&queue_lock);mailbox.invalidate();rts_mailbox.invalidate();ReleaseSRWLockExclusive(&queue_lock);
     if(owned_window&&message_id){
@@ -466,13 +441,15 @@ static void stop(){
             auto deadline=GetTickCount64()+250;while(!cleanup_done&&GetTickCount64()<deadline)Sleep(1);
         }
     }
-    if(running){if(!deck218::close_reader(backend,running))return;InterlockedExchange(&running,0);}
+    if(running){reader_status=deck174::BackendState::Idle;InterlockedExchange(&running,0);}
     formation218::FormationPad::disable_preview_hook();
     modifiers188.remove(&native_async188);input_lease177.release();
 }
 struct Lifetime {~Lifetime(){stop();}};
 static void focus_lost(HWND window){
-    if(window!=owned_window)return;modifiers188.clear();
+    if(window!=owned_window)return;
+    if(auto* transport=remote155::battle_channel.load())transport->clear();
+    modifiers188.clear();
     controller181::clear_input();controller181::cancel_window();
     AcquireSRWLockExclusive(&queue_lock);mailbox.invalidate();rts_mailbox.invalidate();ReleaseSRWLockExclusive(&queue_lock);
     ContextProof proof;native_context(proof,true);NativeHost host(proof.identity);rts.reset(host);
@@ -484,11 +461,15 @@ static void deck175_focus_lost(HWND window){deck175::focus_lost(window);}
 extern "C" __declspec(dllexport) bool __cdecl S2UPBindRemoteInput155(
         remote155::Channel* channel,unsigned version,unsigned size){
     if(!channel||version!=remote155::Channel::version||size!=sizeof(remote155::Channel)||
-       !device192::streaming())return false;
+       !device192::enabled())return false;
     remote155::Channel* absent=nullptr;
     return remote155::battle_channel.compare_exchange_strong(absent,channel);
 }
 
 extern "C" __declspec(dllexport) const deck181::InputTrace* __cdecl S2UPDeckInputProbe181(){return &deck181::input_trace;}
+extern "C" __declspec(dllexport) const deck174::RecoveryTrace169* __cdecl S2UPDeckRecoveryProbe169(){
+    auto* transport=remote155::battle_channel.load();
+    return transport?transport->owner_probe.load():nullptr;
+}
 
 extern "C" __declspec(dllexport) const deck188::Modifiers::Status* __cdecl S2UPDeckModifiersProbe188(){return &deck175::modifiers188.status;}

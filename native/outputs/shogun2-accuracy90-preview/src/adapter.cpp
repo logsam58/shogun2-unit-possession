@@ -91,7 +91,11 @@ static unsigned entry_input125(unsigned physical,bool focused){
     // input poll must not erase the just-published movement handoff.
     if(!focused||!state||state->mode!=POSSESSED||state->release||state->stop||
        (physical&(FORWARD|BACKWARD|LEFT|RIGHT)))InterlockedExchange(&entry_movement125,0);
-    unsigned result=physical|unsigned(InterlockedCompareExchange(&entry_movement125,0,0));
+    // LT/RMB suspends the inherited sprint just like the Deck sprint toggle.
+    // Keep forward travel and deliberate movement independent of that carry.
+    unsigned inherited=unsigned(InterlockedCompareExchange(&entry_movement125,0,0));
+    if(state&&state->aiming)inherited&=~RUN;
+    unsigned result=physical|inherited;
     ReleaseSRWLockExclusive(&entry_lock125);return result;
 }
 static HWND input_window;
@@ -136,6 +140,7 @@ static CameraInput original_camera_input;
 static void* camera_input_target;
 
 static void interface_restore();
+static void enter_shot_battle161();
 static void relinquish();
 static void enter_selected_soldier();
 static void climb_adopt98(uintptr_t actor);
@@ -174,6 +179,7 @@ static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPA
     if(speed_key214(window,message,w,l))return 0;
     if(native_modal214()&&(message>=WM_KEYFIRST&&message<=WM_KEYLAST||message>=WM_MOUSEFIRST&&message<=WM_MOUSELAST||message==WM_SETCURSOR||message==WM_INPUT)){
         command_cancel_fire62();
+        if(message==WM_KEYUP||message==WM_SYSKEYUP)command_key_up171(unsigned(w));
         if(commander76::pc_wheel)commander_cancel76();
         return CallWindowProcW(native_window_proc,window,message,w,l);
     }
@@ -181,7 +187,7 @@ static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPA
         command_cancel_fire62();
         // Drain command key releases without dispatching an order. Keys held
         // before native commitment must not remain latched after it ends.
-        if(message==WM_KEYUP||message==WM_SYSKEYUP)command_key_held100&=~command100::key_bit(unsigned(w));
+        if(message==WM_KEYUP||message==WM_SYSKEYUP)command_key_up171(unsigned(w));
         if(message==WM_LBUTTONDOWN||message==WM_LBUTTONUP||message==WM_LBUTTONDBLCLK||message==WM_RBUTTONDOWN||message==WM_RBUTTONUP||message==WM_RBUTTONDBLCLK)return 0;
         if(message==WM_KEYDOWN||message==WM_KEYUP||message==WM_SYSKEYDOWN||message==WM_SYSKEYUP||message==WM_CHAR||message==WM_SYSCHAR){
             auto key=(w>='a'&&w<='z')?w-32:w;
@@ -471,6 +477,7 @@ static bool confirm_follow93(uintptr_t actor){
 // Commit on the validated window boundary; do not wait for a ground-motion callback.
 static bool adopt_possession97(uintptr_t actor){
     if(!state||!state->acquire||possessed||!followed(actor,true))return false;
+    enter_shot_battle161();
     possessed=actor;auto locomotion=possession_lease.identity.mount?possession_lease.identity.mount:actor;
     unsigned heading=field<unsigned short>(locomotion,0x64);
     state->yaw=entry125::facing(heading);state->pitch=0;eye_reset152();combat_focus125.reset();InterlockedExchange(&combat_entry_locked126,0);combat_pair_reset126();
@@ -722,8 +729,13 @@ static unsigned random_soldier_index(unsigned count){
     return std::uniform_int_distribution<unsigned>(0,count-1)(generator);
 }
 static void enter_selected_soldier(){
-    if(!state||!camera_entry_live(enabled!=0,state->stop!=0,state->release!=0,
-        GetTickCount64()-state->heartbeat,state->mode))return;
+    if(!state)return;
+    if(!camera_entry_live(enabled!=0,state->stop!=0,state->release!=0,
+        GetTickCount64()-state->heartbeat,state->mode)){
+        if(state->mode==ARMED&&state->acquire&&!state->stop&&!state->release&&!possessed)
+            entry_failed(158);
+        return;
+    }
     DWORD pid=0,window_thread=GetWindowThreadProcessId(input_window,&pid);
     if(pid!=GetCurrentProcessId()||!camera_entry_thread(GetCurrentThreadId(),window_thread,
         deck181::entry_owner(window_thread,state->camera_callback_thread,state->camera_input_thread,deck_entry_dispatch181),camera_callback_depth)){entry_failed(1);return;}
@@ -982,7 +994,7 @@ static void __fastcall camera_matrix(void* camera,void*,const void* matrix) {
         if(InterlockedExchange(&dismount_cleanup143,0)){
             auto selected_ability143=ability_selected141;
             charge_reset139();equipment_reset81();ability_lease141=state->lease_generation;ability_selected141=selected_ability143;mounted_draw={};weapon_actor=weapon_context=0;
-            InterlockedExchange(&state->fire_ticket,0);InterlockedExchange(&state->fire_request,0);
+            cancel_queued_shot161();InterlockedExchange(&state->fire_request,0);
             InterlockedExchange(&state->weapon_phase,WEAPON_IDLE);state->aim_pose=0;
             InterlockedExchange(&mounted_heading85,-1);InterlockedExchange(&entry_movement125,0);
             combat_focus125.reset();combat_pair_reset126();command_reset100();
@@ -1017,7 +1029,7 @@ static bool death_camera_update156(uintptr_t camera){
         return death_context(camera);
     }__finally{--camera_callback_depth;}
 }
-static void relinquish(){cheer_request.clear();cheer_clip={};InterlockedExchange(&arrow_watch107,0);InterlockedExchange(&deck_arrow_watch107,0);commander76::exchange.leave_possession();if(state->mode==POSSESSED)commander_cancel76();InterlockedExchange(&mount_camera_locked154,0);InterlockedExchange(&mount_request154,0);InterlockedExchange(&routing_empty_lease154,0);view_reset152();InterlockedExchange(&dismount_cleanup143,0);charge_reset139();InterlockedExchange(&entry_movement125,0);combat_focus125.reset();combat_pair_reset126();InterlockedExchange(&combat_entry_locked126,0);InterlockedExchange(&animation_look_active104,0);command_reset100();climb_reset97();request_rts_restore90();next_accuracy90=0;publish_accuracy90(nullptr,0,0);InterlockedExchange(&mounted_heading85,-1);equipment_reset81();reset_death_view();InterlockedExchange(&manual_arrow_released,0);state->arrow_visual_hidden=0;possession_lease.release();InterlockedExchange(&state->input,0);InterlockedExchange(&state->aiming,0);state->aim_pose=0;InterlockedExchange(&state->weapon_phase,WEAPON_IDLE);possessed=0;environment=0;unit=0;InterlockedExchange(&state->follow,0);InterlockedExchange(&state->pending_order,0);follow_target=false;InterlockedExchange(&state->fire_request,0);InterlockedExchange(&state->mode,IDLE);}
+static void relinquish(){cheer_request.clear();cheer_clip={};InterlockedExchange(&arrow_watch107,0);InterlockedExchange(&deck_arrow_watch107,0);commander76::exchange.leave_possession();if(state->mode==POSSESSED)commander_cancel76();InterlockedExchange(&mount_camera_locked154,0);InterlockedExchange(&mount_request154,0);InterlockedExchange(&routing_empty_lease154,0);view_reset152();InterlockedExchange(&dismount_cleanup143,0);charge_reset139();InterlockedExchange(&entry_movement125,0);combat_focus125.reset();combat_pair_reset126();InterlockedExchange(&combat_entry_locked126,0);InterlockedExchange(&animation_look_active104,0);command_reset100();climb_reset97();request_rts_restore90();next_accuracy90=0;publish_accuracy90(nullptr,0,0);InterlockedExchange(&mounted_heading85,-1);equipment_reset81();reset_death_view();InterlockedExchange(&manual_arrow_released,0);state->arrow_visual_hidden=0;possession_lease.release();InterlockedExchange(&state->input,0);InterlockedExchange(&state->aiming,0);state->aim_pose=0;InterlockedExchange(&state->weapon_phase,WEAPON_IDLE);possessed=0;environment=0;unit=0;InterlockedExchange(&state->follow,0);InterlockedExchange(&state->pending_order,0);follow_target=false;InterlockedExchange(&state->fire_request,0);InterlockedExchange(&state->mode,IDLE);cancel_queued_shot161();}
 static void end_death_on_window(){
     if(!InterlockedExchange(&death_return_pending,0))return;
     __try{uintptr_t manager=possession_lease.identity.manager;uintptr_t env=environment;

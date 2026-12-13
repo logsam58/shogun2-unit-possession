@@ -71,19 +71,23 @@ static bool closer207(uintptr_t primary,uintptr_t independent,uintptr_t cone=0){
     }
     return now<old; // Native formation wins ties; its accepted targets survive.
 }
+static bool intersects_cone207(uintptr_t group,uintptr_t cone){
+        float p[3]{};using Point=float*(__thiscall*)(void*,float*);
+        reinterpret_cast<Point>(base+0x399f80)(reinterpret_cast<void*>(group+0x6dc),p);
+        float dx=p[0]-field<float>(cone,0),dz=p[2]-field<float>(cone,4);
+        float radius=field<float>(cone,0x18)+field<float>(group,0x670);
+        if(!std::isfinite(radius)||radius<0||!(dx*dx+dz*dz<radius*radius))return false;
+        // Original48d6a0's exact circle broad phase and native cone intersection.
+        using Intersects=bool(__thiscall*)(void*,const void*);
+        if(!reinterpret_cast<Intersects>(base+0x4589a0)(reinterpret_cast<void*>(cone),reinterpret_cast<void*>(group+0x644)))return false;
+        return true;
+}
 static uintptr_t __cdecl cone_group207(uintptr_t target,uintptr_t primary,uintptr_t cone){
     __try{
         if((acquisition207.kind!=1&&acquisition207.kind!=3)||target!=unit)return primary;
         acquisition207.chosen=0;auto independent=independent207(target,primary);
-        if(!independent||!cone||!closer207(primary,independent,cone))return primary;
-        float p[3]{};using Point=float*(__thiscall*)(void*,float*);
-        reinterpret_cast<Point>(base+0x399f80)(reinterpret_cast<void*>(independent+0x6dc),p);
-        float dx=p[0]-field<float>(cone,0),dz=p[2]-field<float>(cone,4);
-        float radius=field<float>(cone,0x18)+field<float>(independent,0x670);
-        if(!std::isfinite(radius)||radius<0||!(dx*dx+dz*dz<radius*radius))return primary;
-        // Original48d6a0's exact circle broad phase and native cone intersection.
-        using Intersects=bool(__thiscall*)(void*,const void*);
-        if(!reinterpret_cast<Intersects>(base+0x4589a0)(reinterpret_cast<void*>(cone),reinterpret_cast<void*>(independent+0x644)))return primary;
+        if(!independent||!cone||!intersects_cone207(independent,cone))return primary;
+        if(intersects_cone207(primary,cone)&&!closer207(primary,independent,cone))return primary;
         acquisition207.chosen=independent;return independent;
     }__except(EXCEPTION_EXECUTE_HANDLER){return primary;}
 }

@@ -13,7 +13,9 @@ class Channel {
         ~Lock(){ReleaseSRWLockExclusive(&value);}
     };
 public:
-    static constexpr unsigned version=155;
+    // Local Deck and Remote Play share this transport, not device admission.
+    static constexpr unsigned version=170;
+    std::atomic<const deck174::RecoveryTrace169*> owner_probe{};
     enum class Result {Pending,Reset,Unavailable,Ready};
     struct Request {
         uint64_t generation{};
@@ -35,9 +37,13 @@ public:
     ~Channel(){if(wake_)CloseHandle(wake_);}
     HANDLE wake()const{return wake_;}
 
-    Result receive(HWND window,deck174::Context context,uint64_t now,
+    template<class Clock>
+    Result receive(HWND window,deck174::Context context,Clock clock,
                    deck174::Frame& frame,deck174::BackendState& status){
         Lock lock(lock_);
+        // The owner may have published between scheduling this read and
+        // acquiring the lock. Compare the stable reply with the clock here.
+        const uint64_t now=clock();
         if(request_.window!=window||request_.context!=context){
             request_={request_.generation+1,window,context};
             requested_=true;completed_=false;last_good_us_=0;

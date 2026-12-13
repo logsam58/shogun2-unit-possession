@@ -17,6 +17,33 @@ static Bytes tga(unsigned w,unsigned h,unsigned char red){Bytes b(18);b[2]=2;b[1
 static void save(const fs::path& p,const Bytes& b){fs::create_directories(p.parent_path());std::ofstream out(p,std::ios::binary);out.write(reinterpret_cast<const char*>(b.data()),b.size());C(bool(out));}
 static void pack(const fs::path& p,unsigned type,const std::map<std::string,Bytes>& entries,bool pfh2=false,bool stamp=false){Bytes idx;for(auto& q:entries){number(idx,unsigned(q.second.size()));if(stamp){number(idx,0);number(idx,0);}idx.insert(idx.end(),q.first.begin(),q.first.end());idx.push_back(0);}Bytes b(32);memcpy(b.data(),pfh2?"PFH2":"PFH3",4);unsigned flags=type|(stamp?0x40:0),count=unsigned(entries.size()),size=unsigned(idx.size());memcpy(b.data()+4,&flags,4);memcpy(b.data()+16,&count,4);memcpy(b.data()+20,&size,4);b.insert(b.end(),idx.begin(),idx.end());for(auto& q:entries)b.insert(b.end(),q.second.begin(),q.second.end());save(p,b);}
 static Bytes dds(unsigned code,unsigned w=3,unsigned h=2){Bytes b(128);memcpy(b.data(),"DDS ",4);auto set=[&](unsigned at,unsigned v){memcpy(b.data()+at,&v,4);};set(4,124);set(12,h);set(16,w);set(76,32);set(80,4);set(84,code);unsigned block=code==827611204u?8:16;Bytes data(block);unsigned start=code==861165636u||code==894720068u?8:0;if(code==861165636u)for(unsigned i=0;i<8;++i)data[i]=255;if(code==894720068u)data[0]=255;data[start]=0;data[start+1]=248;b.insert(b.end(),data.begin(),data.end());return b;}
+static Bytes fixture_names(const std::map<std::wstring,std::wstring>& rows){
+ Bytes b{0xff,0xfe,'L','O','C',0};number(b,1);number(b,unsigned(rows.size()));
+ for(const auto& row:rows){string(b,L"units_on_screen_name_"+row.first);string(b,row.second);b.push_back(0);}
+ return b;
+}
+static void verify_languages_and_capacity(const fs::path& dir){
+ const auto localized=dir/L"languages",data=localized/L"data";
+ pack(data/L"local_en.pack",1,{{"text/en.loc",fixture_names({{L"probe",L"English"},{L"other",L"Fallback"}})}});
+ pack(data/L"local_fr.pack",1,{{"text/fr.loc",fixture_names({{L"probe",L"French"}})}});
+ save(data/L"language.txt",Bytes{'e','n'});Catalog en;en.configure(localized);
+ C(en.title(L"units_on_screen_name_",L"probe")==L"English");
+ save(data/L"language.txt",Bytes{'F','R','\n'});Catalog fr;fr.configure(localized);
+ C(fr.title(L"units_on_screen_name_",L"probe")==L"French"&&fr.title(L"units_on_screen_name_",L"other")==L"Fallback");
+ pack(data/L"translate.pack",3,{{"text/mod.loc",fixture_names({{L"probe",L"Mod"}})}});
+ const std::string enabled="mod \"translate.pack\";";
+ save(localized/L"used_mods.txt",Bytes(enabled.begin(),enabled.end()));Catalog mod;mod.configure(localized);
+ C(mod.title(L"units_on_screen_name_",L"probe")==L"Mod");
+ const auto overlapping=dir/L"overlapping";std::map<std::string,Bytes> entries;
+ for(unsigned i=0;i<26000;++i)entries["ui/units/info/card"+std::to_string(i)+".tga"]={0};
+ entries["ui/units/info/card0.tga"]=tga(2,4,10);entries["text/test.loc"]=fixture_names({{L"probe",L"Base"}});
+ pack(overlapping/L"data/a.pack",1,entries);
+ entries["ui/units/info/card0.tga"]=tga(2,4,11);entries["text/test.loc"]=fixture_names({{L"probe",L"Override"}});
+ pack(overlapping/L"data/b.pack",2,entries);Catalog large;large.configure(overlapping);
+ C(large.title(L"units_on_screen_name_",L"probe")==L"Override");
+ auto image=large.card(L"card0",L"",L"card0",L"");C(image&&image->pixels[2]==11);
+ std::cout<<"PASS selected locale, fallback and mod titles; 26000 overlapping portrait overrides\n";
+}
 int wmain(int argc,wchar_t** argv){C(argc==3);auto dir=fs::path(argv[1]);C(!fs::exists(dir));fs::create_directories(dir/L"data");
  Gdiplus::GdiplusStartupInput startup;ULONG_PTR token;C(Gdiplus::GdiplusStartup(&token,&startup,nullptr)==Gdiplus::Ok);
  for(auto code:{827611204u,861165636u,894720068u}){auto p=decode(dds(code));C(p.w==3&&p.h==2&&p.pixels[2]==255&&p.pixels[3]==255);}
@@ -227,6 +254,7 @@ int wmain(int argc,wchar_t** argv){C(argc==3);auto dir=fs::path(argv[1]);C(!fs::
  auto icon_fallback=bounded.card(L"test",L"clan",L"shared",L"cache_icon");
  C(icon_fallback&&icon_fallback->pixels[2]==81);
  std::cout<<"PASS damaged portraits use bounded lower-priority pack and loose artwork fallbacks\n";
+ verify_languages_and_capacity(dir);
  auto owned=index(fs::path(argv[2])/L"data/data.pack");auto u=owned.find("db/uniforms_tables/uniforms");C(u!=owned.end());auto rows=uniforms(payload(u->second,8*1024*1024));C(rows.size()==331);C(rows.front().unit==L"Art_European_Cannons"&&rows.front().card==L"Ashigaru_Art_European_Cannons");auto native=owned.find("ui/units/info/ashigaru_inf_matchlock_ashigaru.tga");C(native!=owned.end());auto actual=decode(payload(native->second,16*1024*1024));C(actual.w>0&&actual.h>0&&actual.h>actual.w);
  // Encode a private generated PNG and read it through the same in-memory path.
  {Gdiplus::Bitmap bitmap(8,16,32,PixelFormat32bppARGB,pic.pixels.data());UINT n=0,bytes=0;Gdiplus::GetImageEncodersSize(&n,&bytes);Bytes enc(bytes);auto e=reinterpret_cast<Gdiplus::ImageCodecInfo*>(enc.data());C(Gdiplus::GetImageEncoders(n,bytes,e)==Gdiplus::Ok);for(unsigned i=0;i<n;++i)if(!wcscmp(e[i].MimeType,L"image/png")){auto p=dir/L"own.png";C(bitmap.Save(p.c_str(),&e[i].Clsid)==Gdiplus::Ok);auto png=decode(file(p,100000));C(png.w==8&&png.h==16&&png.pixels[2]==77);}}

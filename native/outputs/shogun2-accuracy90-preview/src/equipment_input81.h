@@ -36,7 +36,7 @@ static void equipment_reset81(){
     InterlockedExchange(&equipment_crouch_supported81,0);InterlockedExchange(&equipment_ammo_inflight81,0);
 }
 static void equipment_sample_input81(bool focus){
-    unsigned held=0;if(focus){if(deck181::key_state('1')&0x8000)held|=1;if(deck181::key_state('2')&0x8000)held|=2;}
+    unsigned held=0;{if(deck181::key_state('1')&0x8000)held|=1;if(deck181::key_state('2')&0x8000)held|=2;}
     bool active=focus&&state&&state->mode==POSSESSED&&!state->release&&!state->stop&&!dead_view();
     unsigned edges=equipment_edges81.sample(held,active);
     AcquireSRWLockExclusive(&equipment_input_lock81);

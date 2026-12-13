@@ -7,6 +7,7 @@
 #include "game_audio162.h"
 #include "../../common/startup_error167.h"
 #include "../../common/startup_gate168.h"
+#include "../../common/hud_lifetime161.h"
 #include "../../deck/device192.h"
 #include "../../deck/startup_handoff222.h"
 #include "../../deck/remote_input155.h"
@@ -262,11 +263,13 @@ static DWORD WINAPI integrated_worker(void* argument){bool owned_adapter168=fals
     require(keyboard_startup222.acquire(device192::enabled()),"Native input owner did not yield before gameplay startup");
     auto adapter_module168=LoadLibraryW(adapter.c_str());require(adapter_module168!=nullptr,"Embedded possession engine failed to load");record(5,"Possession engine loaded; waiting for initialization");
     owned_adapter168=true;
-    if(device192::streaming()){
+    // Both Deck profiles use the bridge's one Steam Input owner. Desktop
+    // keyboard/mouse never opens the controller channel.
+    if(device192::enabled()){
         const auto bind=reinterpret_cast<remote155::Bind>(
             GetProcAddress(adapter_module168,"S2UPBindRemoteInput155"));
         require(bind&&bind(&remote155::channel(),remote155::Channel::version,sizeof(remote155::Channel)),
-                "Remote Play input handoff unavailable");
+                "Deck input handoff unavailable");
     }
     wchar_t map_name[80];mapping_name(map_name,GetCurrentProcessId());bool ready=false;
     for(int i=0;i<200;++i){Handle map(OpenFileMappingW(FILE_MAP_READ,FALSE,map_name));if(map.h){auto state=static_cast<const Status*>(MapViewOfFile(map.h,FILE_MAP_READ,0,0,sizeof(Status)));if(state){bool valid=state->magic==POC_MAGIC&&state->version==46&&state->pid==GetCurrentProcessId()&&state->size==sizeof(Status);bool error=valid&&state->error!=0;ready=valid&&state->ready&&!state->stop;UnmapViewOfFile(state);if(error)throw std::runtime_error(component_error168(adapter_module168,"Possession engine rejected initialization"));if(ready)break;}}Sleep(50);}
@@ -283,10 +286,29 @@ static DWORD WINAPI integrated_worker(void* argument){bool owned_adapter168=fals
             if(error)throw std::runtime_error(component_error168(qte_module168,"QTE rejected initialization"));if(qte_ready)break;}}
         Sleep(50);}
     require(qte_ready,"Embedded QTE did not become ready");
-    STARTUPINFOW startup{};startup.cb=sizeof startup;startup.dwFlags=STARTF_USESHOWWINDOW;startup.wShowWindow=SW_HIDE;PROCESS_INFORMATION child{};std::wstring command=L"\""+hud+L"\"";
+    const auto hud_owner = hud161::identify(GetCurrentProcess());
+    Handle hud_ready(CreateEventW(nullptr, TRUE, FALSE, hud_owner.name(L"ready").c_str()));
+    const bool existing_event=GetLastError()==ERROR_ALREADY_EXISTS;
+    require(hud_ready.h && !existing_event,"HUD readiness event is unavailable");
+    STARTUPINFOW startup{};startup.cb=sizeof startup;startup.dwFlags=STARTF_USESHOWWINDOW;startup.wShowWindow=SW_HIDE;PROCESS_INFORMATION child{};
+    std::wstring command=L"\""+hud+L"\" --owner "+std::to_wstring(hud_owner.pid)+L" "+std::to_wstring(hud_owner.created);
     require(CreateProcessW(hud.c_str(),&command[0],nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,runtime_folder.c_str(),&startup,&child)!=0,"Embedded HUD failed to start");
-    CloseHandle(child.hThread);DWORD result=WaitForSingleObject(child.hProcess,1500);if(result==WAIT_OBJECT_0){DWORD code=0;GetExitCodeProcess(child.hProcess,&code);CloseHandle(child.hProcess);require(code==0,"Embedded HUD exited with an error");}else CloseHandle(child.hProcess);
-    require(startup168::ready(),"Cannot publish complete component startup");
+    CloseHandle(child.hThread);
+    Handle hud_process(child.hProcess);
+    const auto hud_start = hud161::wait_for_ready(hud_process.h,hud_ready.h,90000);
+    if(hud_start!=hud161::Startup::Ready || !startup168::ready()) {
+        if(hud_start==hud161::Startup::Exited) {
+            DWORD exit_code{};
+            GetExitCodeProcess(hud_process.h,&exit_code);
+            throw std::runtime_error("Embedded HUD exited before readiness (exit "+std::to_string(exit_code)+")");
+        }
+        // This is the exact child we launched. A late overlay cannot outlive a failed gate.
+        TerminateProcess(hud_process.h,ERROR_CANCELLED);
+        WaitForSingleObject(hud_process.h,2000);
+        if(hud_start==hud161::Startup::Timeout)throw std::runtime_error("Embedded HUD readiness timed out");
+        if(hud_start==hud161::Startup::WaitFailed)throw std::runtime_error("Cannot wait for embedded HUD readiness");
+        throw std::runtime_error("Cannot publish complete component startup");
+    }
     record(6,"Ready: equipment81, authentic HUD81 and restyled QTE79 started automatically");
     keyboard_startup222.release();
 #ifdef S2FP_LOCAL_ASSETS

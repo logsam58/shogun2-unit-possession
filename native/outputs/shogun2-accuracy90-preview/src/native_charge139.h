@@ -45,12 +45,17 @@ static bool charge_target139(const Charge139& c){
     return a<=31&&b<=31&&a!=b;
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
-static bool charge_bind_target139(Charge139& c,uintptr_t target,uintptr_t target_unit,unsigned* budget=nullptr){
+static bool charge_bind_target139(Charge139& c,uintptr_t target,uintptr_t target_unit,unsigned* budget=nullptr,unsigned known_index=~0u){
     if(!target_unit||target_unit==unit||field<uintptr_t>(target_unit,0x14)!=environment)return false;
     unsigned off=field<unsigned>(target_unit,0x384)?0x384:0x2bc;
     auto n=field<unsigned>(target_unit,off),list=field<uintptr_t>(target_unit,off+4);
     if(!n||n>2000||!list)return false;
-    for(unsigned i=0;i<n;++i){if(budget){if(!*budget)return false;--*budget;}
+    // The formation fallback already has a roster index. Revalidate that
+    // entry exactly once rather than searching the roster for every candidate.
+    const bool indexed=known_index!=~0u;
+    if(indexed&&known_index>=n)return false;
+    const unsigned end=indexed?known_index+1:n;
+    for(unsigned i=indexed?known_index:0;i<end;++i){if(budget){if(!*budget)return false;--*budget;}
       __try {auto owner=field<uintptr_t>(list,i*4);if(!owner)continue;
       if(!target||owner==target||(actor152::human(base,field<uintptr_t>(owner,0))&&field<uintptr_t>(owner,0x210)==target)){
         auto mount=field<uintptr_t>(owner,0x210);auto subject=target?target:(mount?mount:owner);

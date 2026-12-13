@@ -56,7 +56,12 @@ int wmain(int argc,wchar_t** argv) {
         for(unsigned i=0;i<59;++i){
             assert(!tick()&&api.manifests==1&&backend.state()==BackendState::WaitingBindings);
         }
-        assert(!tick()&&api.manifests==2);
+        if(!remote){
+            // Since 169 only Remote Play retries a manifest. Simulate Steam
+            // returning live data without recreating the local reader.
+            for(unsigned i=0;i<120;++i)assert(!tick()&&api.manifests==1);
+            api.asleep=false;
+        }else assert(!tick()&&api.manifests==2);
         assert(api.starts==1&&api.stops==0&&backend.initialized()&&!api.asleep);
         api.buttons=bit(Button::A);
         api.r2=.75f;
@@ -98,7 +103,7 @@ int wmain(int argc,wchar_t** argv) {
         for(unsigned i=0;i<150;++i)assert(!tick(scenario!=1));
         // Failure is bounded to one attempt. Background, partial layout, missing
         // controller, wrong physical origin and guest mode leave the layout alone.
-        assert(api.manifests==(scenario==0?2u:1u));
+        assert(api.manifests==(remote&&scenario==0?2u:1u));
         publish(remote?17:0,remote?17:0,false,14);
         assert(backend.close()&&api.stops==1);
         ++cases;

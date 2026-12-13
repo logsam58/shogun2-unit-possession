@@ -8,6 +8,9 @@
 namespace unitactivity215 {
 enum class Activity {Holding,Walking,Running,Firing,Melee,Routing};
 struct Snapshot {Activity activity{Activity::Holding};unsigned peers{},moving{},running{},firing{},melee{};};
+inline bool ranged_animation_candidate(unsigned mode,unsigned clip,uintptr_t animation){
+ return animation&&clip<0x4a3&&(mode==14||mode==15||mode==16||mode==17||mode==32||mode==33);
+}
 
 template<class Read>bool playing_melee(Read read,uintptr_t image,uintptr_t env,uintptr_t actor,uintptr_t unit,uintptr_t witness){
  if(!witness)return false;
@@ -68,7 +71,7 @@ template<class Reader>bool sample(Reader read,uintptr_t image,uintptr_t env,uint
   // and equipment81. An active matching native animation is required; a stale
   // clip ID, the player's aiming flag and unit fire-at-will permission are not
   // evidence that the formation is executing its ranged firing cycle.
-  if(animation&&clip<0x4a3&&(mode==14||mode==15||mode==16||mode==17||mode==32||mode==33)){
+  if(ranged_animation_candidate(mode,clip,animation)){
    unsigned playing{};if(!get(animation,playing))return false;if(playing==clip)++s.firing;
   }
  }

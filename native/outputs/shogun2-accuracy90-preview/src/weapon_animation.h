@@ -87,7 +87,8 @@ static unsigned take_mounted_pose_failure(uintptr_t actor){
 static volatile LONG reload_tick_stamp=-1;
 static __declspec(thread) unsigned own_weapon_call;
 enum {WEAPON_IDLE=0,WEAPON_START=1,WEAPON_DRAW=2,WEAPON_FIRED=3,WEAPON_RELOAD=4};
-enum {AIM_LOWERED=0,AIM_READY=1,AIM_BOW_DRAWING=2};
+// The HUD already presents pose 2 as Drawing for bows and Preparing otherwise.
+enum {AIM_LOWERED=0,AIM_READY=1,AIM_BOW_DRAWING=2,AIM_RAISING171=AIM_BOW_DRAWING};
 struct FootAimLower {uintptr_t actor,clip;unsigned lease;};
 static __declspec(thread) FootAimLower foot_aim_lower;
 static uint32_t weapon_payload[13];
@@ -203,6 +204,23 @@ static bool valid_weapon_clip(uintptr_t actor,unsigned clip_id){
     if(!array||clip_id>=0x4a3)return false;
     uintptr_t clip=field<uintptr_t>(array,clip_id*4);
     return clip&&field<unsigned>(clip,0)==clip_id&&field<uintptr_t>(clip,4);
+}
+static bool locomotion_has_static_idle(uintptr_t);
+// Confirm the actual native hold. A mode request can leave the previous
+// animation active, and the last clip ID can outlive its active pointer.
+static bool foot_hold171(uintptr_t actor){
+    __try {
+        const bool kneeling=equipment_crouched81();
+        const unsigned id=kneeling?127u:bow_hold_clip(false);
+        if(!actor||actor!=possessed||field<uintptr_t>(actor,0x688)||
+           field<unsigned>(actor,0x1f0)!=equipment81::ready_mode(false,kneeling)||
+           field<unsigned>(actor,0x1d4)!=id||!valid_weapon_clip(actor,id))return false;
+        const auto clips=field<uintptr_t>(field<uintptr_t>(actor,0x23c),0xc);
+        return field<uintptr_t>(actor,0x474)==field<uintptr_t>(clips,id*4);
+    }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
+static bool foot_fire_ready171(uintptr_t actor){
+    return state->aim_pose==AIM_READY&&(equipment_crouched81()||!(state->input&RUN))&&foot_hold171(actor);
 }
 static bool weapon_owned(uintptr_t actor){
     __try {return enabled&&!state->stop&&!state->release&&state->mode==POSSESSED&&actor==possessed&&!dismount_native_motion143()&&field<unsigned char>(actor,0xf0)==1&&!native_airborne_subject99(actor)&&followed(actor,false)&&personal_weapon_mode(field<unsigned>(actor,0x1f0),weapon_mounted())&&bow_record(unit)!=0;}
@@ -485,6 +503,10 @@ static void begin_weapon_impl(const uint32_t* payload,uintptr_t context){
         }
         const auto record=bow_record(unit);
         const bool revolver=revolver_record65(record);
+        // The actor can lose the pose between camera enqueue and simulation.
+        if(!revolver&&native_personal_kind(record)==PersonalWeaponKind::Firearm&&!foot_fire_ready171(weapon_actor)){
+            ++state->shots_canceled;return;
+        }
         const bool drawn_bow=bow_draw_ready();
         const unsigned ready_mode=equipment81::ready_mode(false,equipment_crouched81());
         const bool already_aiming=revolver&&state->aim_pose==AIM_READY;
@@ -573,10 +595,12 @@ static void weapon_tick(uintptr_t actor){
         if(!state->weapon_phase){
             uintptr_t record=bow_record(unit);
             bool from_type=false;
-            const bool bow=native_personal_kind(record,&from_type)==PersonalWeaponKind::Bow;
+            const auto kind=native_personal_kind(record,&from_type);
+            const bool bow=kind==PersonalWeaponKind::Bow;
             const bool mounted=weapon_mounted();
+            const bool foot_gun=!mounted&&kind==PersonalWeaponKind::Firearm&&!revolver_record65(record);
             bool desired=weapon_ready_held()&&state->weapon_reload_remaining<=0&&(equipment_crouched81()||mounted||!(state->input&RUN))&&field<float>(unit,0xf78)>=1;
-            if(desired&&!mounted&&(bow||from_type)&&
+            if(desired&&!mounted&&(bow||from_type||foot_gun)&&
                ((bow&&!valid_weapon_clip(actor,bow_raise_clip(false)))||
                 !valid_weapon_clip(actor,equipment_crouched81()&&!bow?127:bow_hold_clip(false)))){
                 state->shot_error=95;
@@ -592,7 +616,8 @@ static void weapon_tick(uintptr_t actor){
                 // transition playback after updating the mode (verified asm).
                 unsigned skip_transition=mounted_skip_raise85(actor,desired);
                 own_weapon_call=1;original_change(reinterpret_cast<void*>(actor),desired?equipment81::ready_mode(weapon_mounted(),equipment_crouched81()):equipment81::lower_mode(weapon_mounted(),equipment_crouched81()),skip_transition,0);own_weapon_call=0;
-                state->aim_pose=desired?AIM_READY:AIM_LOWERED;
+                if(foot_gun)state->aim_clip=0;
+                state->aim_pose=desired?(foot_gun?AIM_RAISING171:AIM_READY):AIM_LOWERED;
                 if(!desired&&!weapon_mounted()&&!equipment_crouched81()&&
                    field<unsigned>(actor,0x1f0)==equipment81::lower_mode(false,false)){
                     // Only the clip installed by this owned ADS exit may yield to walking.
@@ -628,6 +653,26 @@ static void weapon_tick(uintptr_t actor){
                     // This observer never rewinds a live animation frame.
                     state->aim_pose=AIM_READY;
                 }
+            }else if(desired&&foot_gun){
+                const bool kneeling=equipment_crouched81();
+                const unsigned mode=equipment81::ready_mode(false,kneeling);
+                const unsigned hold=kneeling?127u:bow_hold_clip(false);
+                // Leave transitions, reloads and other native actions alone.
+                // Only a verified static idle can yield before its natural end.
+                if(!field<uintptr_t>(actor,0x688)){
+                    own_weapon_call=1;
+                    __try {
+                        if(locomotion_has_static_idle(actor))
+                            reinterpret_cast<RangedAction>(base+0x3ca920)(reinterpret_cast<void*>(actor));
+                        if(!field<uintptr_t>(actor,0x474)&&field<unsigned>(actor,0x1f0)!=mode)
+                            original_change(reinterpret_cast<void*>(actor),mode,0,0);
+                        if(!field<uintptr_t>(actor,0x474)&&field<unsigned>(actor,0x1f0)==mode)
+                            original_play(reinterpret_cast<void*>(actor),hold,1,0,1.f);
+                    }__finally {own_weapon_call=0;}
+                }
+                const bool ready=foot_hold171(actor);
+                state->aim_clip=ready?hold:0;
+                state->aim_pose=ready?AIM_READY:AIM_RAISING171;
             }else if(desired&&!field<uintptr_t>(actor,0x474)){
                 // Native standing AIM/POISE clip, distinct from its transition.
                 unsigned hold_clip=equipment_crouched81()?127:bow_hold_clip(weapon_mounted());

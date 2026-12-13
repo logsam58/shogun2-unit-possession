@@ -302,7 +302,7 @@ static bool command_window100(HWND window,UINT message,WPARAM key,LPARAM flags){
     if(message==COMMAND_CANCEL_MESSAGE100){if(unsigned(key)==command_native_sequence100)command_native_cancel100();return true;}
     if(command_native_root100&&!command_placing100)command_native_cancel100();
     if(message==WM_KILLFOCUS||(message==WM_ACTIVATEAPP&&!key)){
-        command_native_cancel100();command_input_reset100();command_cancel_fire62();command_key_held100=0;return false;
+        command_native_cancel100();command_input_reset100();command_cancel_fire62();command_key_held100=0;deck_owns_q171=false;return false;
     }
     if(command_native_mouse100(window,message,key,flags))return true;
     if(message!=WM_KEYDOWN&&message!=WM_KEYUP&&message!=WM_SYSKEYDOWN&&message!=WM_SYSKEYUP)return false;
@@ -310,16 +310,16 @@ static bool command_window100(HWND window,UINT message,WPARAM key,LPARAM flags){
     bool pressed=message==WM_KEYDOWN||message==WM_SYSKEYDOWN;
     bool owned=enabled&&state&&state->mode==POSSESSED&&!state->stop&&!state->release;
     bool drain=(command_key_held100&bit)!=0;
-    if(!pressed)command_key_held100&=~bit;
+    if(!pressed)command_key_up171(unsigned(key));
     if(!owned){if(key=='R'&&!pressed)command_cancel_fire62();return drain;}
     if(pressed){if((flags&(1L<<30))||drain)return true;command_key_held100|=bit;}
     if(key=='R'){
         if(pressed){
-            command_fire_press_tick62=GetTickCount64();
+            command_fire_press_tick62=DWORD(GetMessageTime());
             command_fire_press_lease62=state->lease_generation;
         }else{
-            if(drain&&command_fire_press_tick62&&command_fire_press_lease62==state->lease_generation){
-                const bool held=GetTickCount64()-command_fire_press_tick62>=350;
+            if(drain&&command_fire_press_lease62==state->lease_generation){
+                const bool held=DWORD(DWORD(GetMessageTime())-DWORD(command_fire_press_tick62))>=350;
                 command_enqueue100(held?command100::Input::Skirmish:command100::Input::Fire);
             }
             command_cancel_fire62();
@@ -329,7 +329,17 @@ static bool command_window100(HWND window,UINT message,WPARAM key,LPARAM flags){
     if(key=='Q'){
         if(pressed){AcquireSRWLockExclusive(&command_input_lock100);command_z_tap102.reset();ReleaseSRWLockExclusive(&command_input_lock100);}
         if(pressed){if(!command_native_begin100(window))command_feedback_set100(command100::Feedback::Unavailable);}
-        else if(command_native_root100){if(command_native_end100(window)){command_mode100=command100::MoveMode::Advance;InterlockedExchange(&state->follow,0);command_follow100.reset();}}
+        else if(command_native_root100){if(command_native_end100(window)){
+            AcquireSRWLockExclusive(&command_input_lock100);
+            unsigned kept=command_read100;
+            for(unsigned i=command_read100;i!=command_write100;++i){
+                const auto event=command_events100[i%32];
+                if(event.input!=command100::Input::Follow||event.frame.lease!=state->lease_generation)
+                    command_events100[kept++%32]=event;
+            }
+            command_write100=kept;
+            ReleaseSRWLockExclusive(&command_input_lock100);
+            command_mode100=command100::MoveMode::Advance;InterlockedExchange(&state->follow,0);command_follow100.reset();}}
         return true;
     }
     if(!pressed)return true;

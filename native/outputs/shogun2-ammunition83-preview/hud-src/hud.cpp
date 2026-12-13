@@ -9,6 +9,8 @@
 #include "wheel_surface121.h"
 #include "../../../deck/command_display184.h"
 #include "../../../common/card_pack217.h"
+#include "../../../common/hud_lifetime161.h"
+#include <future>
 #include "../../../common/unit_activity215.h"
 #include "hud_surface100.h"
 #include "accuracy_protocol90.h"
@@ -81,11 +83,26 @@ static const hud80::FactionArt* faction_owner(uintptr_t unit,uintptr_t& army,std
 static std::shared_ptr<card217::Picture> unit_card(uintptr_t definition,const std::wstring& key,const std::wstring& clan){
     return cards217.card(key,clan,card_alias217(definition,0x54),card_alias217(definition,0x48));
 }
-static void configure_cards(){
+static std::filesystem::path card_game_folder(){
     wchar_t executable[32768];DWORD length=32768;
-    if(QueryFullProcessImageNameW(process,0,executable,&length))
-        cards217.configure(std::filesystem::path(std::wstring(executable,length)).parent_path());
+    if(!QueryFullProcessImageNameW(process,0,executable,&length))return {};
+    return std::filesystem::path(std::wstring(executable,length)).parent_path();
 }
+struct PendingCardCatalog {
+    std::atomic_bool canceled{false};
+    std::future<card217::Catalog> scan;
+    ~PendingCardCatalog(){canceled.store(true,std::memory_order_relaxed);}
+    // The future joins the optional worker before the cancellation flag is destroyed.
+    void start(){
+        auto folder=card_game_folder();
+        if(folder.empty())return;
+        scan=std::async(std::launch::async,[folder=std::move(folder),stop=&canceled]{
+            card217::Catalog catalog;
+            catalog.configure(folder,stop);
+            return catalog;
+        });
+    }
+};
 // Same phase/alliance/army traversal as qte::battle_clock (native 321880 ->
 // 17a420). Warm only human armies, a few portraits per HUD tick, in the HUD
 // process. Leave the lazy lookup available for reinforcements and late joins.
@@ -364,21 +381,26 @@ static void update_wheel117(){
         if(!cropped)next_fallback=now+32;
     }
 }
-static void tick_hud121(HWND window){
-    if(WaitForSingleObject(process,0)==WAIT_OBJECT_0){DestroyWindow(window);return;}
+static void tick_hud121(){
     update_wheel117();
 }
 static LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_NCHITTEST)return HTTRANSPARENT;if(msg==WM_MOUSEACTIVATE)return MA_NOACTIVATE;if(msg==WM_ERASEBKGND)return 1;
     if(msg==WM_DISPLAYCHANGE||msg==WM_DPICHANGED){hud_surface100.reset();return 0;}
-    if(msg==WM_TIMER){if(!fast_tick121)tick_hud121(w);return 0;}
+    if(msg==WM_TIMER){if(!fast_tick121)tick_hud121();return 0;}
     if(msg==WM_DESTROY){wheel_pixels117.hide();pixels106.hide();PostQuitMessage(0);return 0;}return DefWindowProcW(w,msg,wp,lp);}
-static void run_hud121(){
-    SetTimer(overlay,1,10,nullptr);
+static void run_hud121(HANDLE ready){
+    require(SetTimer(overlay,1,10,nullptr)!=0,"HUD timer failed");
+    if(ready)require(SetEvent(ready)!=FALSE,"Cannot announce HUD readiness");
+    PendingCardCatalog cards;
+    try{cards.start();}catch(...){/* Stock art remains available if optional indexing cannot start. */}
     Handle timer(CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
         TIMER_MODIFY_STATE|SYNCHRONIZE));
     bool usable=timer.h!=nullptr;
     for(;;){
+        if(cards.scan.valid()&&cards.scan.wait_for(std::chrono::milliseconds(0))==std::future_status::ready){
+            try{cards217=cards.scan.get();card_preload={};}catch(...){}
+        }
         if(usable&&wheel_active121!=fast_tick121){
             LARGE_INTEGER due{};due.QuadPart=-80000; // Relative 8 ms.
             if(wheel_active121){
@@ -389,13 +411,13 @@ static void run_hud121(){
                 fast_tick121=false;
             }
         }
-        const DWORD wake=MsgWaitForMultipleObjectsEx(fast_tick121?1:0,fast_tick121?&timer.h:nullptr,
-            INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        const DWORD wake=hud161::wait_for_update(process,fast_tick121?timer.h:nullptr);
+        if(wake==WAIT_OBJECT_0){DestroyWindow(overlay);return;}
         if(wake==WAIT_FAILED){
             // Keep the ordinary HUD path when a compatibility layer cannot wait on the timer.
-            if(!fast_tick121)return;
+            if(!fast_tick121)throw std::runtime_error("HUD owner wait failed");
             CancelWaitableTimer(timer.h);fast_tick121=usable=false;
-        }else if(fast_tick121&&wake==WAIT_OBJECT_0)tick_hud121(overlay);
+        }else if(fast_tick121&&wake==WAIT_OBJECT_0+1)tick_hud121();
         MSG msg{};
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
             if(msg.message==WM_QUIT)return;
@@ -461,11 +483,19 @@ int wmain(int argc,wchar_t** argv){Gdiplus::GdiplusStartupInput input;ULONG_PTR 
         require(assets.load(GetModuleHandleW(nullptr)),"Embedded assets unavailable");
         if(argc>1&&!wcscmp(argv[1],L"--render"))result=preview(argc,argv);
         else{
-            require(argc==1||argc==2&&!wcscmp(argv[1],L"--probe"),"Use no arguments, --probe, or --render");
-            pid=find_process(0);hudlayout108::deck_ui192=device192::enabled(pid);Module engine=find_module(pid);base=engine.base;require(engine.size==0x1d88000,"Unsupported engine address layout");(void)engine172::admit(engine.path,hash_file(engine.path));
+            const bool owned=argc==4&&!wcscmp(argv[1],L"--owner");
+            const bool probe=argc==2&&!wcscmp(argv[1],L"--probe");
+            require(argc==1||owned||probe,"Invalid HUD launch arguments");
+            pid=find_process(owned?hud161::read_pid(argv[2]):0);
+            Handle handle(OpenProcess(PROCESS_VM_READ|PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,pid));
+            process=handle.h;require(process!=nullptr,"Cannot read game");
+            const auto owner=hud161::identify(process);
+            require(!owned||std::to_wstring(owner.created)==argv[3],"HUD owner process changed");
+            Handle ready(owned?OpenEventW(EVENT_MODIFY_STATE,FALSE,owner.name(L"ready").c_str()):nullptr);
+            require(!owned||ready.h,"HUD coordinator no longer waiting");
+            hudlayout108::deck_ui192=device192::enabled(pid);Module engine=find_module(pid);base=engine.base;require(engine.size==0x1d88000,"Unsupported engine address layout");(void)engine172::admit(engine.path,hash_file(engine.path));
             cards217=card217::Catalog{};
-            Handle handle(OpenProcess(PROCESS_VM_READ|PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,pid));process=handle.h;require(process!=nullptr,"Cannot read game");
-            try{configure_cards();}catch(...){}
+            if(probe)try{const auto folder=card_game_folder();if(!folder.empty())cards217.configure(folder);}catch(...){}
             wchar_t name[80];mapping_name(name,pid);Handle mapping(OpenFileMappingW(FILE_MAP_READ,FALSE,name));require(mapping.h!=nullptr,"Possession not loaded");
             shared=static_cast<Status*>(MapViewOfFile(mapping.h,FILE_MAP_READ,0,0,sizeof(Status)));require(shared!=nullptr,"HUD mapping failed");
             wchar_t equipment_name[96];equipment_mapping_name81(equipment_name,pid);Handle equipment_map(OpenFileMappingW(FILE_MAP_READ,FALSE,equipment_name));
@@ -478,11 +508,15 @@ int wmain(int argc,wchar_t** argv){Gdiplus::GdiplusStartupInput input;ULONG_PTR 
             if(accuracy_map90.h)accuracy_shared90=static_cast<accuracy90::Status*>(MapViewOfFile(accuracy_map90.h,FILE_MAP_READ,0,0,sizeof(accuracy90::Status)));
             wchar_t climb_name97[96];climb97::mapping_name(climb_name97,pid);Handle climb_map97(OpenFileMappingW(FILE_MAP_READ,FALSE,climb_name97));
             if(climb_map97.h)climb_shared97=static_cast<climb97::Status*>(MapViewOfFile(climb_map97.h,FILE_MAP_READ,0,0,sizeof(climb97::Status)));
-            if(argc==2){bool ok=measure();std::wcout<<L"active="<<ok<<L" unit="<<(display.unit?display.unit->name:L"unavailable")<<L" faction="<<display.faction<<L" mon="<<display.mon<<L" men="<<display.men<<L" morale="<<display.morale<<L" fatigue="<<display.fatigue<<L"\n";result=ok?0:2;}
-            else{Handle singleton(CreateMutexW(nullptr,FALSE,L"Local\\Shogun2PossessionHUD46"));if(GetLastError()==ERROR_ALREADY_EXISTS)result=0;
+            if(probe){bool ok=measure();std::wcout<<L"active="<<ok<<L" unit="<<(display.unit?display.unit->name:L"unavailable")<<L" faction="<<display.faction<<L" mon="<<display.mon<<L" men="<<display.men<<L" morale="<<display.morale<<L" fatigue="<<display.fatigue<<L"\n";result=ok?0:2;}
+            else{Handle singleton(CreateMutexW(nullptr,FALSE,owner.name(L"singleton").c_str()));
+                const bool duplicate=GetLastError()==ERROR_ALREADY_EXISTS;
+                require(singleton.h!=nullptr,"Cannot create game HUD singleton");
+                if(duplicate){require(!owned,"Another HUD is already attached to this game");result=0;}
                 else{game=gamewindow105::find(pid);SetProcessDPIAware();WNDCLASSW cls{};cls.lpfnWndProc=proc;cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"ShogunAuthenticHUD80";require(RegisterClassW(&cls)!=0,"HUD class failed");
                     overlay=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,cls.lpszClassName,L"Shogun 2 Unit Possession HUD",WS_POPUP,0,0,0,0,nullptr,nullptr,cls.hInstance,nullptr);require(overlay!=nullptr,"HUD window failed");
-                    run_hud121();result=0;}}
+                     require(shared->magic==POC_MAGIC&&shared->version==46&&shared->size==sizeof(Status)&&shared->pid==pid,"HUD possession mapping identity changed");
+                     run_hud121(ready.h);result=0;}}
             if(visibility_shared148)UnmapViewOfFile(visibility_shared148);if(visibility_mapping148)CloseHandle(visibility_mapping148);
             if(commands_shared100)UnmapViewOfFile(commands_shared100);if(commands_map100)CloseHandle(commands_map100);
             if(climb_shared97)UnmapViewOfFile(climb_shared97);if(accuracy_shared90)UnmapViewOfFile(accuracy_shared90);if(ammunition_shared83)UnmapViewOfFile(ammunition_shared83);if(equipment_shared)UnmapViewOfFile(equipment_shared);UnmapViewOfFile(shared);

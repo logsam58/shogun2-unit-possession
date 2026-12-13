@@ -42,7 +42,7 @@ static bool __cdecl keyboard_poll84(){
         if(owned154||mount_key_held154)current[0x32]=previous[0x32]=0;
         mount_key_held154=down154&&(owned154||mount_key_held154);
     }
-    if(valid&&commander76::pc_wheel)current[0x38]=previous[0x38]=0;
+    if(valid&&commander76::pc_wheel)current[0xb8]=previous[0xb8]=0;
     view_key152(current,previous,keyboard_fps84(),valid);
     command_keyboard_filter100.apply(current,previous,keyboard_fps84(),valid);
     deck181::native_keys(current,valid,base);

@@ -3,7 +3,20 @@
 #include "verify_native_commands100.cpp"
 #undef main
 #include "native_group_fixture148.h"
+// Explicit player-order fixtures only. The runtime must never construct these on exit.
+struct ReformPoint70 {float position[3];uintptr_t surface;unsigned surface_id;};
+struct ReformDestination70 {
+    uintptr_t unit_reference;
+    ReformPoint70 point;
+    unsigned short facing, reserved;
+    float width;
+};
+struct ReformList70 {unsigned capacity,count;const ReformDestination70* entries;};
+static_assert(sizeof(ReformPoint70)==20&&sizeof(ReformDestination70)==32&&sizeof(ReformList70)==12);
+
 static void __fastcall wall_release_matrix157(void*,void*,const void*) {}
+static unsigned wall_native_ticks162;
+static void __fastcall wall_tick162(void*,void*){++wall_native_ticks162;}
 static uintptr_t general_role_definition;
 static unsigned ring_draw_calls, ring_flags;
 static void* ring_renderer;
@@ -495,7 +508,7 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
  require(followed(possessed,true),"Regular soldier fixture restoration");
  state->lease_generation=possession_lease.generation;
  std::cout<<"PASS combat68: original actor update requests its native officer slot after both near and separated release.\n";
- // Real 4668f0, 187000, 19fac0, and the native move order constructor run.
+ // Explicit moves use the real 4668f0, 187000, 19fac0 and move constructor.
  // Only the unit-reference resolver is supplied by this fixture. There is
  // no UI/event-bus provider, so a player-facing move would fail this test.
  const auto pose=P::ptr(width),common=P::ptr(f.common);
@@ -601,23 +614,235 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
              FlushInstructionCache(GetCurrentProcess(),f.image,0x1580000);
          }
      }
+     sync_members130(unit);
+     require(field<unsigned>(unit,0x9ec)==unsigned(busy)&&field<unsigned>(common,0x54)==counter,
+             "Release issued a whole-unit order or replaced an existing one");
      if(!scenario){
-         const auto order=unit+0x454;
-         require(field<unsigned>(unit,0x9ec)==1&&field<unsigned>(common,0x54)==counter+1&&
-             field<uintptr_t>(order,0)==base+0x15bb460&&
-             !memcmp(reinterpret_cast<const void*>(order+0x24),&saved_position,sizeof saved_position)&&
-             field<unsigned short>(order,0x4e)==0x7f90&&field<float>(order,0x54)==27.625f&&
-             field<unsigned char>(order,0x58)==1&&!field<unsigned char>(order,0x59)&&
-             field<unsigned char>(order,0x5a)==1,
-             "Reform failed to enqueue one native walk with the exact current formation");
-         sync_members130(unit);
-         require(field<unsigned>(unit,0x9ec)==1&&field<unsigned>(common,0x54)==counter+1,
-                 "A completed release queued another reform");
-     }else{
-         require(field<unsigned>(unit,0x9ec)==unsigned(busy)&&field<unsigned>(common,0x54)==counter,
-                 "Reform issued for a protected wall, distant soldier, stale proximity or occupied queue");
+         require(!field<unsigned char>(possessed,0x664)&&!field<unsigned char>(possessed,0x665),
+                 "Near ground return failed to rearm the soldier's own slot");
+         require(VirtualProtect(f.image,0x1580000,PAGE_EXECUTE_READWRITE,&code_protection)!=0,"Ground slot probe");
+         for(unsigned i=0;i<3;++i)f.jump(providers[i],handlers[i]);
+         FlushInstructionCache(GetCurrentProcess(),f.image,0x1580000);
+         const auto requests=officer_path_requests68;
+         require(native_slot_probe68(possessed)&&officer_path_requests68==requests+1&&!native_slot_surface156&&
+             officer_slot_path68[0]==field<float>(possessed,0x648)&&officer_slot_path68[2]==field<float>(possessed,0x650),
+             "Native ground soldier update did not request the assigned personal slot");
+         for(unsigned i=0;i<3;++i)memcpy(reinterpret_cast<void*>(base+providers[i]),provider_bytes[i],5);
+         require(VirtualProtect(f.image,0x1580000,code_protection,&code_protection)!=0,"Restore ground probe");
+         FlushInstructionCache(GetCurrentProcess(),f.image,0x1580000);
      }
  }
+ // Check a wall soldier whose own native squad differs from the unit's main squad.
+ // The ordinary native factory, transfer and order queue run on the stock engine image.
+ std::vector<unsigned char> secondary_storage(0x2800);
+ field<uintptr_t>(P::ptr(f.phase),0x2c)=P::ptr(secondary_storage);
+ auto section=reinterpret_cast<Factory>(base+0x166d60)(reinterpret_cast<void*>(unit),0);
+ require(section==P::ptr(secondary_storage)&&section!=formation,"Secondary wall squad setup failed");
+ field<uintptr_t>(P::ptr(f.phase),0x2c)=ip;
+ field<uintptr_t>(unit,0xb9c)=formation;
+ auto issue_player_move=[&](uintptr_t guard,uintptr_t env){
+     ReformDestination70 goal{};
+     goal.unit_reference=guard+0xc;
+     goal.point=saved_position; goal.point.position[0]+=12.f;
+     goal.width=27.625f; goal.facing=0x7f90;
+     const ReformList70 groups{},single{1,1,&goal};
+     using ApplyMove=void(__stdcall*)(uintptr_t,unsigned,unsigned,const ReformList70*,const ReformList70*,unsigned);
+     reinterpret_cast<ApplyMove>(base+0x4668f0)(env,0,1,&groups,&single,1);
+ };
+ bool wall_cases_ok=true;
+ std::vector<unsigned char> hostile162=f.peer,enemy_unit162(0x1800),witness162(0x100);
+ const auto hostile=P::ptr(hostile162),encounter=P::ptr(witness162);
+ field<uintptr_t>(hostile,0x214)=P::ptr(enemy_unit162);field<unsigned>(hostile,0x44)=7;
+ field<uintptr_t>(hostile,0x688)=encounter;field<uintptr_t>(encounter,4)=environment;
+ field<unsigned char>(encounter,0xc)=field<unsigned char>(encounter,0xd1)=1;
+ field<unsigned>(encounter,0x38)=2;field<uintptr_t>(encounter,0x34)=hostile;
+ unsigned fire_clip162[2]{126,0};
+ const auto secondary_count162=field<unsigned>(unit,0x2bc),secondary_list162=field<uintptr_t>(unit,0x2c0);
+ std::vector<unsigned char> guard_a162=f.peer,guard_b162=f.peer;
+ const uintptr_t guard_a=P::ptr(guard_a162),guard_b=P::ptr(guard_b162);
+ const uintptr_t roster162[]={possessed,P::ptr(f.peer),guard_a,guard_b};
+ for(bool deck_exit:{false,true})for(unsigned scenario=0;scenario<21;++scenario){
+     const bool alternate=scenario<2;
+     const bool large=scenario>=9,combined=scenario==15||scenario==16;
+     const bool peer_melee=scenario==9||combined,peer_firing=scenario==10,engaged_entry=scenario==11;
+     const bool distant_wall=scenario==12,alternate_roster=scenario==13,aimed_wall=scenario==14;
+     const bool leaving_far=scenario==17;
+     const bool late_post=scenario>=18,late_pair=scenario==19,late_aim=scenario==20;
+     const bool peer_section=(scenario>=5&&scenario<=7)||engaged_entry||aimed_wall||leaving_far;
+     const bool order_off_wall=scenario==6||scenario==7||leaving_far;
+     const bool explicit_before=scenario==7||scenario==16||leaving_far;
+     const bool fading_peer=scenario==8;
+     const bool assign_at_release=scenario==1;
+     const bool actor_surface=scenario==2;
+     const bool peer_surface=scenario==3||peer_section||fading_peer||distant_wall||alternate_roster||combined;
+     width=saved_pose;
+     field<unsigned char>(unit,0xfac)=alternate;
+     field<unsigned>(unit,0xfb4)=alternate;
+     field<unsigned>(unit,0x9ec)=field<unsigned>(unit,0x9f0)=field<unsigned>(unit,0x9f4)=0;
+     auto peer=P::ptr(f.peer);
+     const auto peer_anim162=field<uintptr_t>(peer,0x474),peer_mode162=field<unsigned>(peer,0x1f0),peer_clip162=field<unsigned>(peer,0x1d4);
+     field<unsigned>(unit,0x384)=alternate_roster?1:(large?4:2);
+     field<uintptr_t>(unit,0x388)=reinterpret_cast<uintptr_t>(large?roster162:physical);
+     field<unsigned>(unit,0x2bc)=large?4:2;field<uintptr_t>(unit,0x2c0)=reinterpret_cast<uintptr_t>(large?roster162:physical);
+     if(large){
+         for(unsigned i=2;i<4;++i){
+             auto guard=roster162[i];field<uintptr_t>(guard,0x3b4)=0;
+             field<unsigned>(guard,0x1c8)=20+i;field<float>(guard,0x648)=61.f+float(i);
+             field<uintptr_t>(guard,0x654)=0;
+             add(reinterpret_cast<void*>(i==2?section:formation),guard,0);
+         }
+     }
+     const auto surf=reinterpret_cast<uintptr_t>(&wall_surface);
+     field<uintptr_t>(possessed,0x654)=actor_surface||alternate?surf:0;
+     field<uintptr_t>(peer,0x654)=peer_surface||alternate?surf:0;
+     field<uintptr_t>(possessed,0x658)=field<uintptr_t>(peer,0x658)=0;
+     field<uintptr_t>(pose,0x1c)=alternate?surf:0;
+     field<unsigned char>(possessed,0x384)=0;
+     auto transfer=reinterpret_cast<MemberInsert130>(base+0x1b33f0);
+     auto into=[&](uintptr_t dst){transfer(reinterpret_cast<void*>(dst),possessed,0);};
+     into((alternate&&!assign_at_release)||peer_section?section:formation);
+     state->mode=POSSESSED;state->release=0;
+     require(followed(possessed,true),"Secondary wall fixture failed to possess");
+     state->lease_generation=possession_lease.generation;
+     if(engaged_entry||peer_melee){
+         auto participant=engaged_entry?possessed:peer;
+         field<uintptr_t>(participant,0x688)=encounter;field<uintptr_t>(encounter,0x30)=participant;
+     }
+     if(peer_firing){field<unsigned>(peer,0x1f0)=14;field<unsigned>(peer,0x1d4)=126;field<uintptr_t>(peer,0x474)=reinterpret_cast<uintptr_t>(fire_clip162);}
+     if(aimed_wall||combined||late_aim){state->aiming=1;state->aim_pose=1;}
+     set_distance(distant_wall?24.f:2.f);
+     bool correct_before=field<uintptr_t>(possessed,0x3b4)==((alternate&&!assign_at_release)||peer_section?section:formation);
+     // A transient native posting between unit callbacks must not make
+     // relinquishing control a formation order after the evidence clears.
+     if(late_post){
+         field<unsigned char>(unit,0xfac)=1;field<unsigned>(unit,0xfb4)=1;
+         if(late_pair){
+             field<uintptr_t>(possessed,0x688)=encounter;
+             field<uintptr_t>(encounter,0x30)=possessed;
+         }
+     }
+     if(assign_at_release)into(section);
+     if(explicit_before)issue_player_move(unit,environment);
+     if(fading_peer||combined)field<uintptr_t>(peer,0x654)=0;
+     if(order_off_wall){
+         // Native reassignment while possessed after the last defender leaves the wall.
+         field<uintptr_t>(peer,0x654)=0;
+         into(formation);
+     }
+     bool separated=true;
+     if(leaving_far){
+         set_distance(24.f);
+         separated=field<uintptr_t>(possessed,0x3b4)==ip&&field<uintptr_t>(unit,0xb9c)==formation;
+     }
+     const auto order_x_before=field<float>(unit+0x454,0x24);
+     auto peer_group=field<uintptr_t>(peer,0x3b4);
+     auto peer_task=field<unsigned>(peer,0x674);
+     auto count_start=field<unsigned>(common,0x54);
+     auto actor=possessed,guard=unit,env=environment;auto saved_matrix=original_matrix;
+     struct Peer162 {uintptr_t squad;unsigned task;std::array<unsigned char,20> slot;};
+     auto saved_peer=[&](uintptr_t member){
+         Peer162 result{field<uintptr_t>(member,0x3b4),field<unsigned>(member,0x674),{}};
+         memcpy(result.slot.data(),reinterpret_cast<void*>(member+0x648),result.slot.size());return result;
+     };
+     std::array<Peer162,3> expected_peers{};
+     const unsigned n_peers=large?3:1;
+     for(unsigned i=0;i<n_peers;++i)expected_peers[i]=saved_peer(roster162[i+1]);
+     original_matrix=reinterpret_cast<Matrix>(&wall_release_matrix157);
+     input_window=release_window157;native_window_proc=&DefWindowProcW;
+     deck181::Controls controls;
+     deck174::Frame frame{};
+     deck175::ContextProof owner{};owner.focused=owner.owner_thread=owner.possessed=true;
+     const bool hold_aim=deck_exit&&(late_aim||aimed_wall||peer_melee||alternate_roster||engaged_entry);
+     if(deck_exit){
+         frame.source=deck174::Source::Simulation;
+         frame.capabilities=deck174::Triggers;
+         frame.connected=frame.focused=frame.native_bindings=true;
+         frame.active_buttons=deck174::all_buttons;frame.epoch=1;frame.sequence=1;
+         frame.sample_us=deck175::clock_us();
+         controls.sample(frame,deck174::Context::Possession,frame.sample_us);
+         if(hold_aim){
+             ++frame.sequence;frame.sample_us=deck175::clock_us();frame.left_trigger=1.f;
+             auto aim=controls.sample(frame,deck174::Context::Possession,frame.sample_us);
+             require(aim.accepted&&aim.held(deck181::Aim),"LT failed to produce possession aim");
+             deck175::controller181::dispatch({frame,aim,state->lease_generation,state->actor_id,state->unit_id},owner);
+         }
+         ++frame.sequence;frame.sample_us=deck175::clock_us();
+         frame.buttons=deck174::bit(deck174::Button::Y);
+         auto release=controls.sample(frame,deck174::Context::Possession,frame.sample_us);
+         require(release.accepted&&release.held(deck181::F10)&&(!hold_aim||release.held(deck181::Aim)),"Deck Y/LT did not request the expected release");
+         deck175::controller181::dispatch({frame,release,state->lease_generation,state->actor_id,state->unit_id},owner);
+     }else{
+         weapon_window_proc(release_window157,WM_KEYDOWN,VK_F10,0);
+     }
+     require(state->release&&possession_lease.active,"Input failed to request release");
+     sync_members130(guard);
+     if(late_post){
+         require(proximity_find147(actor)!=nullptr,"Wall handoff retired before camera release");
+         field<unsigned char>(guard,0xfac)=0;field<unsigned>(guard,0xfb4)=0;
+     }
+     camera_matrix(f.camera.data(),nullptr,nullptr);
+     if(hold_aim){
+         owner.possessed=false;
+         for(bool held:{true,false}){
+             frame.buttons=0;frame.left_trigger=held?1.f:0.f;++frame.sequence;frame.sample_us=deck175::clock_us();
+             auto out=controls.sample(frame,deck174::Context::RTS,frame.sample_us);
+             deck175::controller181::dispatch({frame,out,0,0,0},owner);
+         }
+     }
+     // Run both boundaries of the real unit hook after the input handoff.
+     // The complete battlefield AI tick is outside this isolated fixture.
+     const auto saved_tick=original_unit_tick130;
+     const auto ticks_before=wall_native_ticks162;
+     original_unit_tick130=reinterpret_cast<UnitTick130>(&wall_tick162);
+     unit_tick130(reinterpret_cast<void*>(guard),nullptr);unit_tick130(reinterpret_cast<void*>(guard),nullptr);
+     original_unit_tick130=saved_tick;
+     require(wall_native_ticks162==ticks_before+2,"The later unit callbacks did not run");
+     if(engaged_entry||late_pair){
+         field<uintptr_t>(actor,0x688)=0;
+         sync_members130(guard);
+     }
+     original_matrix=saved_matrix;input_window=nullptr;native_window_proc=nullptr;
+     unit=guard;possessed=actor;environment=env;
+     require(state->mode==IDLE&&!state->release&&!possession_lease.active,"Camera failed to release possession");
+     bool correct_after=field<uintptr_t>(actor,0x3b4)==(alternate||(peer_section&&!order_off_wall)?section:formation);
+     unsigned orders=field<unsigned>(guard,0x9ec);
+     bool peers_ok=true;
+     for(unsigned i=0;i<n_peers;++i){auto got=saved_peer(roster162[i+1]);const auto& before=expected_peers[i];
+         peers_ok&=got.squad==before.squad&&got.task==before.task&&got.slot==before.slot&&
+             squad_matches130(got.squad,roster162[i+1])==1;}
+     bool explicit_kept=!explicit_before||(order_x_before==saved_position.position[0]+12.f&&field<float>(guard+0x454,0x24)==order_x_before);
+     bool passed=separated&&peers_ok&&correct_before&&correct_after&&explicit_kept&&orders==unsigned(explicit_before)&&
+         field<unsigned>(common,0x54)==count_start&&
+         field<uintptr_t>(peer,0x3b4)==peer_group&&field<unsigned>(peer,0x674)==peer_task&&
+         !proximity_count147&&!detached_count130;
+     const char* names[]={"wall secondary squad","native reassignment before exit","actor surface only","peer surface only","ordinary ground","secondary squad with peer-only wall slot","native reassignment off peer-only wall","queued move off peer-only wall before exit","peer-only posting clears before exit","ground peer in active melee","ground peer in ranged firing cycle","possess already-engaged wall section defender","peer-only wall guard 24m away","wall slot on second native roster only","aimed wall release","wall evidence disappears during aim and peer melee","explicit order during aim and peer melee","explicit ground move clears posting and permits 24m separation","transient wall posting","transient wall posting with delayed melee end","transient wall posting during aim"};
+     std::cout<<(hold_aim?"Deck LT+Y":deck_exit?"Deck Y":"PC F10")<<" | "<<names[scenario]<<" | whole-unit orders="<<orders;
+     if(orders)std::cout<<" destination X="<<field<float>(guard+0x454,0x24);
+     std::cout<<" | kept squad before="<<correct_before<<" after="<<correct_after<<" | "<<n_peers<<" peer memberships/slots/tasks intact="<<peers_ok<<" | "<<(passed?"PASS":"FAIL")<<std::endl;
+     wall_cases_ok&=passed;
+     if((peer_section||late_post)&& !explicit_before){
+         // Issue the same decoded engine move used by the normal order fixture.
+         // Queue creation and the next sync are tested; pathfinding is outside this harness.
+         issue_player_move(guard,env);
+         const auto queued=field<unsigned>(guard,0x9ec);
+         sync_members130(guard);
+         const bool order_kept=queued==orders+1&&field<unsigned>(guard,0x9ec)==queued&&
+             field<unsigned>(common,0x54)==count_start+orders+1;
+         std::cout<<"Post-release explicit native move queued and preserved: "<<(order_kept?"PASS":"FAIL")<<std::endl;
+         wall_cases_ok&=order_kept;
+     }
+     if(field<uintptr_t>(actor,0x3b4)!=formation)into(formation);
+     if(large)for(unsigned i=2;i<4;++i)
+         reinterpret_cast<MemberRemove130>(base+0x1a80a0)(reinterpret_cast<void*>(field<uintptr_t>(roster162[i],0x3b4)),roster162[i]);
+     field<uintptr_t>(peer,0x688)=0;field<uintptr_t>(peer,0x474)=peer_anim162;
+     field<unsigned>(peer,0x1f0)=peer_mode162;field<unsigned>(peer,0x1d4)=peer_clip162;
+     field<unsigned>(unit,0x384)=2;field<uintptr_t>(unit,0x388)=reinterpret_cast<uintptr_t>(physical);
+     field<unsigned>(unit,0x2bc)=secondary_count162;field<uintptr_t>(unit,0x2c0)=secondary_list162;
+ }
+ require(wall_cases_ok,"Occupied-wall release regression");
+ field<uintptr_t>(P::ptr(f.peer),0x654)=0;
+ require(reinterpret_cast<Retire>(base+0x169130)(reinterpret_cast<void*>(unit+0xb80),section),"Secondary squad cleanup failed");
+ field<uintptr_t>(P::ptr(f.phase),0x2c)=ip;
  DestroyWindow(release_window157);
  width=saved_pose;
  field<unsigned char>(unit,0xfac)=0;
@@ -627,7 +852,7 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
  field<uintptr_t>(unit,0xc)=field<uintptr_t>(unit,0x444)=0;
  state->mode=POSSESSED;require(followed(possessed,true),"Restore pre-reform fixture lease");
  state->lease_generation=possession_lease.generation;
- std::cout<<"PASS reform70: native silent walk on near ground release only; wall assignment, manual orders, native pose and soldier-only slot preserved.\n";
+ std::cout<<"PASS release170: no implicit unit orders on ground or walls; wall assignment, manual orders, native pose and soldier-only slot preserved.\n";
 
  // If every other soldier dies, native main-group selection can adopt the
  // independent player group. Exit must create a normal formation before

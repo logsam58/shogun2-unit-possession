@@ -24,6 +24,33 @@ static void begin_weapon(const uint32_t*,uintptr_t);
 static volatile LONG fire_busy;
 static uint32_t ticket_actor,ticket_unit,ticket_index;
 static uintptr_t ticket_environment;
+// One packet is in flight at a time. Keep its identity after canceling its
+// gameplay effect, until native dispatch consumes it or its battle ends.
+static SRWLOCK ticket_lock161=SRWLOCK_INIT;
+static uintptr_t ticket_subject161,ticket_common161,ticket_queue161;
+static unsigned ticket_tick161,ticket_lease161;
+static float ticket_origin161[3],ticket_speed161;
+static constexpr float personal_packet_angle161=3.141592654f;
+enum { ShotPending161=1, ShotCanceled161=2, ShotDelivering161=3 };
+static void cancel_queued_shot161(){
+    if(!state||(!state->fire_ticket&&!fire_busy))return;
+    AcquireSRWLockExclusive(&ticket_lock161);
+    InterlockedCompareExchange(&state->fire_ticket,ShotCanceled161,ShotPending161);
+    ReleaseSRWLockExclusive(&ticket_lock161);
+}
+static void enter_shot_battle161(){
+    if(state->fire_ticket!=ShotCanceled161)return;
+    const auto common=possession_lease.identity.common;
+    const auto queue=field<uintptr_t>(environment,0x28048);
+    if(!common||!queue)return;
+    const unsigned tick=field<unsigned>(common,0x50),confirmed_tick=field<unsigned>(common,0x50);
+    AcquireSRWLockExclusive(&ticket_lock161);
+    if(state->fire_ticket==ShotCanceled161&&
+       (environment!=ticket_environment||common!=ticket_common161||queue!=ticket_queue161||
+        (tick<ticket_tick161&&confirmed_tick<ticket_tick161)))
+        InterlockedExchange(&state->fire_ticket,0);
+    ReleaseSRWLockExclusive(&ticket_lock161);
+}
 struct AimFrame {ViewRay ray;uintptr_t actor,env;uint64_t tick;unsigned lease101{},serial101{},unit101{};};
 static AimFrame aim_frame;
 static volatile LONG aim_sequence;
@@ -181,15 +208,33 @@ static void manual_bow_apply(const uint32_t* payload,uintptr_t context){
         state->ammo_after=field<float>(unit,0xf78);++state->shots_spawned;state->shot_error=0;
     }__except(EXCEPTION_EXECUTE_HANDLER){state->shot_error=75;InterlockedExchange(&state->release,1);}
 }
-static bool is_ticket(const uint32_t* payload){
-    __try {return state->fire_ticket&&payload[0]==ticket_index&&payload[11]&&field<unsigned>(payload[11],0x1c8)==ticket_actor
-        &&field<unsigned>(field<uintptr_t>(payload[11],0x214),4)==ticket_unit;}
+static bool is_ticket(const uint32_t* payload,void* context){
+    // The native vector writer (285970 -> b90390) copies these 12 bytes
+    // verbatim. The dispatch routine 2ac0b0 reads the same vector at word 2.
+    // An ordinary shot from the same soldier must reach its own handler.
+    __try {return context&&field<uintptr_t>(reinterpret_cast<uintptr_t>(context),0)==ticket_environment&&
+        payload[0]==ticket_index&&payload[11]==ticket_subject161&&
+        !memcmp(payload+1,&personal_packet_angle161,sizeof(float))&&
+        !memcmp(payload+2,ticket_origin161,sizeof(ticket_origin161))&&
+        !memcmp(payload+12,&ticket_speed161,sizeof(float));}
     __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static void __cdecl bow_dispatch(const uint32_t* payload,void* context){
-    if(is_ticket(payload)){
-        begin_weapon(payload,reinterpret_cast<uintptr_t>(context));
-        InterlockedExchange(&state->fire_ticket,0);return;
+    if(state&&state->fire_ticket){
+        bool owned=false,deliver=false;
+        AcquireSRWLockExclusive(&ticket_lock161);
+        if((state->fire_ticket==ShotPending161||state->fire_ticket==ShotCanceled161)&&is_ticket(payload,context)){
+            owned=true;
+            const LONG prior=InterlockedExchange(&state->fire_ticket,ShotDelivering161);
+            deliver=prior==ShotPending161&&state->lease_generation==ticket_lease161;
+        }
+        ReleaseSRWLockExclusive(&ticket_lock161);
+        if(owned){
+            if(deliver)begin_weapon(payload,reinterpret_cast<uintptr_t>(context));
+            else ++state->shots_canceled;
+            InterlockedExchange(&state->fire_ticket,0);
+            return;
+        }
     }
     original_bow_dispatch(payload,context);
 }
@@ -213,41 +258,69 @@ static bool queue_bow(uintptr_t){
         if(!native_queue||!descriptor_flags(key,flags)){state->shot_error=82;return false;}
         reinterpret_cast<ContextConstructor>(base+0x1cc200)(context,packet,key,flags);
         reinterpret_cast<WriteUInt>(base+0x285a00)(context,index);
-        reinterpret_cast<WriteFloat>(base+0x285a20)(context,3.141592654f);
+        reinterpret_cast<WriteFloat>(base+0x285a20)(context,personal_packet_angle161);
         reinterpret_cast<WriteObject>(base+0x285970)(context,origin);
         reinterpret_cast<WriteObject>(base+0x361a10)(context,goal);
         reinterpret_cast<WriteObject>(base+0x285b30)(context,reinterpret_cast<void*>(possessed));
-        reinterpret_cast<WriteFloat>(base+0x285a20)(context,field<float>(record,0x6c));
+        const float packet_speed=field<float>(record,0x6c);
+        reinterpret_cast<WriteFloat>(base+0x285a20)(context,packet_speed);
         reinterpret_cast<NativeCleanup>(base+0x1d0d40)(context);
         uint32_t size=field<uint32_t>(reinterpret_cast<uintptr_t>(packet),QUEUE_CAPACITY);
         auto& used=field<uint32_t>(native_queue+4,QUEUE_CAPACITY);
         if(!valid_packet(packet,size,key)||used>QUEUE_CAPACITY||size>QUEUE_CAPACITY-used){state->shot_error=83;return false;}
-        ticket_actor=field<uint32_t>(possessed,0x1c8);ticket_unit=field<uint32_t>(unit,4);ticket_index=index;ticket_environment=environment;
+        const auto common=possession_lease.identity.common;
+        if(!common)return false;
+        const auto actor_id=field<uint32_t>(possessed,0x1c8),unit_id=field<uint32_t>(unit,4);
+        const auto tick=field<unsigned>(common,0x50),lease=possession_lease.generation;
+        AcquireSRWLockExclusive(&ticket_lock161);
+        bool published=false,appended=false;
+        __try {
+        if(state->fire_ticket||state->mode!=POSSESSED||state->release||!possession_lease.active||
+           state->lease_generation!=lease||possession_lease.identity.actor!=possessed)return false;
+        ticket_actor=actor_id;ticket_unit=unit_id;ticket_index=index;ticket_environment=environment;
+        ticket_subject161=possessed;ticket_common161=common;ticket_queue161=native_queue;
+        ticket_tick161=tick;ticket_lease161=lease;ticket_speed161=packet_speed;
+        memcpy(ticket_origin161,origin,sizeof(ticket_origin161));
         state->shot_actor=ticket_actor;state->shot_unit=ticket_unit;state->shot_index=index;state->shot_packet_size=size;
         for(unsigned i=0;i<3;++i)state->shot_target[i]=aim[i];
-        MemoryBarrier();InterlockedExchange(&state->fire_ticket,1);
-        if(!append_packet(reinterpret_cast<unsigned char*>(native_queue+4),used,packet,size,key)){InterlockedExchange(&state->fire_ticket,0);state->shot_error=83;return false;}
+        InterlockedExchange(&state->fire_ticket,ShotPending161);
+        published=true;
+        appended=append_packet(reinterpret_cast<unsigned char*>(native_queue+4),used,packet,size,key);
+        }__finally{
+            if(published&&!appended)InterlockedExchange(&state->fire_ticket,0);
+            ReleaseSRWLockExclusive(&ticket_lock161);
+        }
+        if(!appended){state->shot_error=83;return false;}
         ++state->shots_queued;state->shot_origin_thread=GetCurrentThreadId();state->shot_error=0;return true;
     }__except(EXCEPTION_EXECUTE_HANDLER){state->shot_error=85;InterlockedExchange(&state->release,1);return false;}
 }
+static bool foot_fire_ready171(uintptr_t actor);
 static void process_bow(uintptr_t camera){
     if(!enabled||state->stop||state->release||state->mode!=POSSESSED||!state->fire_request)return;
-    if(!weapon_ready_held()){InterlockedExchange(&state->fire_request,0);++state->shots_blocked;return;}
+    const auto pending=pending_release171();
+    if(!weapon_ready_held()){take_request171(pending);++state->shots_blocked;return;}
     if(!camera_owned(camera)||GetCurrentThreadId()!=state->window_thread)return;
     // Paused battles have no actor motion frames. A paused click is discarded.
-    if(GetTickCount64()-state->last_motion_tick>250){InterlockedExchange(&state->fire_request,0);return;}
-    if(state->fire_ticket||state->weapon_phase||field<float>(possessed,0x390)>0){InterlockedExchange(&state->fire_request,0);return;}
+    if(GetTickCount64()-state->last_motion_tick>250){take_request171(pending);return;}
+    if(state->fire_ticket||state->weapon_phase||field<float>(possessed,0x390)>0){take_request171(pending);return;}
     // Keep an early LMB click pending until RMB's native draw transition ends.
     // Releasing RMB above cancels it without consuming ammo or spawning an arrow.
     uintptr_t record=bow_record(unit);
     bool from_type=false;
     const auto kind=native_personal_kind(record,&from_type);
-    if((weapon_mounted()||kind==PersonalWeaponKind::Bow||from_type)&&state->aim_pose!=1)return;
+    if(pending.serial&&kind!=PersonalWeaponKind::Bow){take_request171(pending);return;}
+    if(!weapon_mounted()&&kind==PersonalWeaponKind::Firearm&&!revolver_record65(record)){
+        if(!foot_fire_ready171(possessed)){
+            // Preserve an early click through a raise, never across a sprint
+            // or a lost hold. The held-input and reload checks above still apply.
+            if(state->aim_pose==1||((state->input&RUN)&&!equipment_crouched81()))take_request171(pending);
+            return;
+        }
+    }else if((weapon_mounted()||kind==PersonalWeaponKind::Bow||from_type)&&state->aim_pose!=1)return;
     if(InterlockedCompareExchange(&fire_busy,1,0))return;
     __try {
-        InterlockedExchange(&state->fire_request,0);
-        if(followed(possessed,false)&&selected_possessed_group()){
-            if(bow_bind142(record,weapon_mounted()))queue_bow(camera);
+        if(take_request171(pending)&&followed(possessed,false)&&selected_possessed_group()){
+            if(bow_bind142(record,weapon_mounted(),pending))queue_bow(camera);
             else {state->shot_error=106;++state->shots_canceled;} // No unbound full-power bow shot.
         }
     }__except(EXCEPTION_EXECUTE_HANDLER){state->shot_error=85;InterlockedExchange(&state->release,1);}

@@ -66,14 +66,16 @@ static void ability_process141(uintptr_t camera){
  if(!enabled||!state||state->stop||state->release||state->mode!=POSSESSED||dead_view()||!camera_owned(camera)||!followed(possessed,false)||GetCurrentThreadId()!=state->window_thread)return;
  __try {
   auto now=GetTickCount64();AbilityRequest141 request;
-  AcquireSRWLockExclusive(&ability_input_lock141);request=ability_request141;ability_request141.steps=0;ability_request141.use=false;ReleaseSRWLockExclusive(&ability_input_lock141);
+  AcquireSRWLockExclusive(&ability_input_lock141);request=ability_request141;ability_request141={};ReleaseSRWLockExclusive(&ability_input_lock141);
   if(ability_lease141!=state->lease_generation){ability_lease141=state->lease_generation;ability_selected141=~0u;ability_next141=0;ability_pending_until141=0;ability_error141=0;}
-  if(now<ability_next141&&!request.steps&&!request.use)return;ability_next141=now+100;
+  if(now<ability_next141&&!request.count)return;ability_next141=now+100;
   ability141::Status sample{};sample.lease=state->lease_generation;sample.actor=state->actor_id;sample.unit=state->unit_id;sample.tick=now;
   if(!ability_collect141(sample)){ability_error141=1;return;}
   unsigned selected=0;for(unsigned i=0;i<sample.count;++i)if(sample.items[i].id==ability_selected141)selected=i;
-  if(request.lease==state->lease_generation&&sample.count){selected=(selected+request.steps)%sample.count;
-   if(request.use&&now>=ability_pending_until141)ability_error141=ability_send141(sample,selected)?0u:2u;
+  if(request.lease==state->lease_generation&&sample.count){for(unsigned i=0;i<request.count;++i){
+    if(request.events[i]==1)selected=(selected+1)%sample.count;
+    else if(now>=ability_pending_until141)ability_error141=ability_send141(sample,selected)?0u:2u;
+   }
   }
   if(sample.count)ability_selected141=sample.items[selected].id;sample.selected=selected;sample.pending=now<ability_pending_until141;sample.error=ability_error141;
   if(ability_shared141){InterlockedIncrement(&ability_shared141->sequence);MemoryBarrier();

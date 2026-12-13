@@ -1,7 +1,7 @@
 #pragma once
 #include "ability_protocol141.h"
 #include "ability_catalog141.h"
-struct AbilityRequest141 {unsigned lease{},steps{};bool use{};};
+struct AbilityRequest141 {unsigned lease{},count{};unsigned char events[64]{};};
 static SRWLOCK ability_input_lock141=SRWLOCK_INIT;
 static AbilityRequest141 ability_request141;
 static unsigned ability_previous141;
@@ -19,8 +19,9 @@ static void ability_sample141(bool focus){
  bool active=focus&&state&&state->mode==POSSESSED&&!state->release&&!state->stop&&!dead_view();
  AcquireSRWLockExclusive(&ability_input_lock141);
  if(active){if(ability_request141.lease!=state->lease_generation)ability_request141={state->lease_generation};
-  if(edges&1)ability_request141.steps=std::min(ability_request141.steps+1,64u);
-  if(edges&2)ability_request141.use=true;
+  for(unsigned char edge:{1,2})
+   if((edges&edge)&&ability_request141.count<std::size(ability_request141.events))
+    ability_request141.events[ability_request141.count++]=edge;
  }else ability_request141={};
  ReleaseSRWLockExclusive(&ability_input_lock141);
 }

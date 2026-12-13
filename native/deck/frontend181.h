@@ -253,7 +253,9 @@ static DWORD WINAPI worker(void*){
         });
     };
     uint64_t next_attempt{},next_glyph{};unsigned glyph_attempts{};bool prior_campaign=false;deck174::Normalizer campaign_edges;deck183::CampaignButtons campaign_buttons183;deck188::HelpInput help188;deck188::HelpRenderer guide188;deck194::CursorRenderer cursor194;LONG button_epoch_seen183=button_epoch183;
-    const HANDLE waits[]{stop_event,host.streaming?remote155::channel().wake():nullptr};
+    auto& transport=remote155::channel();
+    transport.owner_probe.store(frontend177::backend.recovery_probe169());
+    const HANDLE waits[]{stop_event,transport.wake()};
     try{for(;;){
         const DWORD event=waits[1]?WaitForMultipleObjects(2,waits,FALSE,8):WaitForSingleObject(stop_event,8);
         if(event!=WAIT_TIMEOUT&&event!=WAIT_OBJECT_0+1)break;
@@ -266,13 +268,14 @@ static DWORD WINAPI worker(void*){
             if(frontend177::lease.handle){
                 AcquireSRWLockExclusive(&lock);shortcut_click184.cancel(host);ReleaseSRWLockExclusive(&lock);
                 policy.release(host);pointer_policy.release(host);
-                if(!host.streaming)frontend177::backend.close();
+                // Hand off the keyboard and UI lease, not Steam Input. A
+                // second initialization would resubmit the same manifest
+                // under a different path just as deployment is loading.
                 deck181::Sample blank;controller_channel.publish(blank);frontend177::lease.release();
             }
             AcquireSRWLockExclusive(&lock);campaign_motion.clear();snapshot={};ReleaseSRWLockExclusive(&lock);
             deck181::trace_input(0,unsigned(frontend177::backend.state()),0,host.window,0,0,0);campaign_edges.reset();campaign_buttons183.reset();help188.reset();InterlockedExchange(&campaign_actions183,0);
-            if(host.streaming&&!deck222::startup().active()&&deck177::battle_request().active()&&deck177::busy(deck177::Owner::Battle)){
-                auto& transport=remote155::channel();
+            if(!deck222::startup().active()&&deck177::battle_request().active()&&deck177::busy(deck177::Owner::Battle)){
                 remote155::Channel::Request request;
                 if(transport.request(request)){
                     DWORD pid{};
@@ -293,7 +296,7 @@ static DWORD WINAPI worker(void*){
             }
             continue;
         }
-        if(host.streaming)remote155::channel().clear();
+        transport.clear();
         if(!deck177::claim_frontend(frontend177::lease)){cursor194.reset();continue;}
         // A request can arrive after claiming. The next worker turn drains
         // keyboard/input and clears old samples before releasing the lease.
@@ -403,7 +406,7 @@ static DWORD WINAPI worker(void*){
         // frame alone is not an initialization error; report real errors only.
         if(error&&!notified&&host.focused()){policy.release(host);pointer_policy.release(host);notify();policy.normalizer.reset();}
     }}catch(const std::exception& e){remember(e.what(),strlen(e.what()));if(host.focused())notify();}
-    if(host.streaming)remote155::channel().clear();
+    transport.clear();
     AcquireSRWLockExclusive(&lock);shortcut_click184.cancel(host);ReleaseSRWLockExclusive(&lock);
     if(!keyboard_stop185()){remember("Campaign input poll could not stop",sizeof("Campaign input poll could not stop")-1);return 0;}
     policy.release(host);pointer_policy.release(host);if(frontend177::lease.handle){deck181::Sample blank;controller_channel.publish(blank);}frontend177::stop();
@@ -664,6 +667,7 @@ VIEWPORT181_FIXTURE(invalid,-1,800,0)
 #endif
 
 extern "C" __declspec(dllexport) const deck181::InputTrace* __cdecl S2UPDeckInputProbe181(){return &deck181::input_trace;}
+extern "C" __declspec(dllexport) const deck174::RecoveryTrace169* __cdecl S2UPDeckRecoveryProbe169(){return frontend177::backend.recovery_probe169();}
 extern "C" __declspec(dllexport) const deck185::UiTrace187* __cdecl S2UPDeckUiProbe187(){return &deck185::trace187;}
 
 // Explicitly owner-approved game-window route for original campaign buttons.

@@ -239,8 +239,9 @@ static bool charge_formation_target149(uintptr_t actor,Charge139& result){
     const auto targets=field<uintptr_t>(target_unit,roster_offset+4);
     const auto target_count=field<unsigned>(target_unit,roster_offset);
     if(!targets||!target_count||target_count>2000)return false;
-    float nearest=FLT_MAX;
-    uintptr_t target=0;
+    struct Candidate {float distance; unsigned index; uintptr_t actor;};
+    Candidate candidates[2000];
+    unsigned eligible_count=0;
     for(unsigned i=0;i<target_count;++i){
         const auto rider=field<uintptr_t>(targets,i*4);
         if(!rider||!actor152::human(base,field<uintptr_t>(rider,0))||
@@ -256,16 +257,25 @@ static bool charge_formation_target149(uintptr_t actor,Charge139& result){
         if(!(std::abs(dy)<height))continue;
         const float dx=field<float>(physical,0x48)-center_x,dz=field<float>(physical,0x50)-center_z;
         const float distance=std::hypot(dx,dz);
-        if(!std::isfinite(distance)||distance<=0||distance>=nearest||
+        if(!std::isfinite(distance)||distance<=0||
            dx*forward_x+dz*forward_z<distance*forward_cutoff)continue;
-        target=physical;
-        nearest=distance;
+        if(distance<=separation)return false;
+        candidates[eligible_count++]={distance,i,physical};
     }
-    if(!target||nearest<=separation||!charge_bind_target139(result,target,target_unit)||
-       !reinterpret_cast<ChargeEligible148>(base+0x3e53d0)(reinterpret_cast<void*>(manager),actor,target))return false;
-    result.forward_x=(field<float>(target,0x48)-center_x)/nearest;
-    result.forward_z=(field<float>(target,0x50)-center_z)/nearest;
-    return true;
+    std::sort(candidates,candidates+eligible_count,[](const Candidate& a,const Candidate& b){
+        return a.distance!=b.distance?a.distance<b.distance:a.index<b.index;
+    });
+    for(unsigned i=0;i<eligible_count;++i){
+        const auto& c=candidates[i];
+        Charge139 candidate{};
+        if(!charge_bind_target139(candidate,c.actor,target_unit,nullptr,c.index)||
+           !reinterpret_cast<ChargeEligible148>(base+0x3e53d0)(reinterpret_cast<void*>(manager),actor,c.actor))continue;
+        candidate.forward_x=(field<float>(c.actor,0x48)-center_x)/c.distance;
+        candidate.forward_z=(field<float>(c.actor,0x50)-center_z)/c.distance;
+        result=candidate;
+        return true;
+    }
+    return false;
 }
 static bool charge_held149(){
     const auto input=unsigned(InterlockedCompareExchange(&charge_physical_input148,0,0));

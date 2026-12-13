@@ -4,6 +4,8 @@
 #include "card_image217.h"
 #include "../deck/proton_paths174.h"
 #include "../../tools/workshop/ui_compat168.h"
+#include "../../tools/installer/localization167.h"
+#include <atomic>
 #include <set>
 #include <unordered_map>
 #include <cwctype>
@@ -273,12 +275,27 @@ class Catalog {
  struct Cached {CardKey key;std::shared_ptr<Picture> picture;};
  std::vector<Cached> cache_;
  size_t pixel_bytes_{};
- void add(const fs::path& p){try{auto entries=index(p);if(cards_.size()+entries.size()>50000)return;for(const auto& pair:entries){if(resource(pair.first))cards_[pair.first].add(pair.second);
+ enum class Labels { Override, Fallback, Skip };
+ void add(const fs::path& p,Labels labels=Labels::Override){try{
+  auto entries=index(p);
+  for(const auto& pair:entries){
+   if(resource(pair.first)){
+    auto existing=cards_.find(pair.first);
+    if(existing!=cards_.end())existing->second.add(pair.second);
+    else if(cards_.size()<50000)cards_[pair.first].add(pair.second);
+   }
   else if(loc_file(pair.first)||pair.first.rfind("db/factions_tables/",0)==0){
   try{
-   const bool loc=loc_file(pair.first);auto bytes=payload(pair.second,16*1024*1024);
+   const bool loc=loc_file(pair.first);
+   if(loc&&labels==Labels::Skip)continue;
+   auto bytes=payload(pair.second,16*1024*1024);
    auto rows=loc?names(bytes):faction_flags(bytes);auto& target=loc?names_:flags_;
-   for(auto& row:rows)if(target.size()<25000||target.count(row.first))target[row.first]=std::move(row.second);
+   for(auto& row:rows){
+    auto existing=target.find(row.first);
+    if(existing==target.end()){
+     if(target.size()<25000)target.emplace(row.first,std::move(row.second));
+    }else if(!loc||labels!=Labels::Fallback)existing->second=std::move(row.second);
+   }
   }catch(...){}
  }
  else try{auto rows=uniforms(payload(pair.second,8*1024*1024));for(auto& row:rows){
@@ -289,7 +306,8 @@ class Catalog {
    if(uniforms_.size()<20000||uniforms_.count(key))uniforms_[std::move(key)]=std::move(row);
   }}catch(...){} }}catch(...){} }
 public:
- void configure(fs::path game){if(initialized_)return;initialized_=true;game_=std::move(game);
+ void configure(fs::path game,const std::atomic_bool* canceled=nullptr){if(initialized_)return;initialized_=true;game_=std::move(game);
+  auto stopped=[&]{return canceled&&canceled->load(std::memory_order_relaxed);};
   try{
    std::vector<fs::path> folders{(game_/L"data").lexically_normal()},active;
    std::set<std::wstring> folder_paths{folders.front().native()};
@@ -316,11 +334,35 @@ public:
     }
    }catch(...){} // Keep base and automatic packs when the launcher list is unreadable.
    std::vector<std::pair<unsigned,fs::path>> automatic;
-   for(const auto& folder:folders)try{unsigned count=0;for(const auto& q:fs::directory_iterator(folder)){if(++count>4096)break;if(!q.is_regular_file()||workshop168::lower(q.path().extension().wstring())!=L".pack")continue;
+   for(const auto& folder:folders)try{unsigned count=0;for(const auto& q:fs::directory_iterator(folder)){if(stopped())return;if(++count>4096)break;if(!q.is_regular_file()||workshop168::lower(q.path().extension().wstring())!=L".pack")continue;
      try{deck174::paths::read_file(q.path());std::ifstream in(q.path(),std::ios::binary);unsigned char h[8]{};if(in.read(reinterpret_cast<char*>(h),8)&&(!memcmp(h,"PFH2",4)||!memcmp(h,"PFH3",4))){unsigned type=u32(h+4)&15;if(type<=2||type==4)automatic.emplace_back(type,q.path());}}catch(...){}
    }}catch(...){}
    std::sort(automatic.begin(),automatic.end(),[](const auto& a,const auto& b){return a.first!=b.first?a.first<b.first:workshop168::lower(a.second.wstring())<workshop168::lower(b.second.wstring());});
-   for(auto& p:automatic)if(p.first<4)add(p.second);for(auto& p:active)add(p);for(auto& p:automatic)if(p.first==4)add(p.second);
+   // Only stock local_xx archives compete for the game language. Explicit
+   // overhaul and translation packs keep their normal precedence.
+   const auto stock_language=[&](const fs::path& path){
+    const auto name=workshop168::lower(path.filename().wstring());
+    if(path.parent_path()!=folders.front()||name.size()!=13||name.rfind(L"local_",0)!=0||
+       name.substr(8)!=L".pack"||name[6]<L'a'||name[6]>L'z'||name[7]<L'a'||name[7]>L'z')return std::wstring{};
+    return name.substr(6,2);
+   };
+   std::set<std::wstring> languages;
+   for(const auto& p:automatic)if(p.first<4){
+    const auto code=stock_language(p.second);
+    if(!code.empty())languages.insert(code);
+   }
+   auto language=locale167::active_language(folders.front());
+   if(!languages.count(language)&&!languages.empty())
+    language=languages.count(L"en")?L"en":*languages.begin();
+   for(const auto& p:automatic)if(p.first<4){
+    if(stopped())return;
+    const auto code=stock_language(p.second);
+    auto labels=Labels::Override;
+    if(!code.empty()&&code!=language)labels=code==L"en"?Labels::Fallback:Labels::Skip;
+    add(p.second,labels);
+   }
+   for(const auto& path:active){if(stopped())return;add(path);}
+   for(const auto& p:automatic)if(p.first==4){if(stopped())return;add(p.second);}
   }catch(...){} // Optional artwork must never stop possession or the HUD.
  }
  std::wstring title(const wchar_t* prefix,const std::wstring& key)const{

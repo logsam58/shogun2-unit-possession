@@ -3,6 +3,14 @@
 // constructors, serializers, scene-query glue and skin cache code. Geometry,
 // allocation/vector primitives and event providers are isolated fixture stubs.
 #include "adapter.cpp"
+// Synthetic releases in verify_input143 and verify_bow_draw142 use the
+// same atomic consumption as the camera, including the duplicate case.
+static bool bind_fixture171(uintptr_t record,bool mounted){
+ const auto release=pending_release171();
+ if(release.serial)state->fire_request=1;
+ if(!take_request171(release))return bow_bind142(record,mounted,{});
+ return bow_bind142(record,mounted,release);
+}
 #include <thread>
 struct Packet100 {unsigned key{},integer_count{},byte_count{},short_count{},float_count{};unsigned integers[8]{},bytes[8]{},shorts[4]{};float floats[4]{};MovePoint100 point{};bool has_point{};};
 struct Writer100 {unsigned char* packet;unsigned size,key,index;};
@@ -88,7 +96,10 @@ struct NativeFixture100 {
     static uintptr_t ptr(std::vector<unsigned char>& v){return reinterpret_cast<uintptr_t>(v.data());}
     void jump(unsigned address,void* destination){auto code=reinterpret_cast<unsigned char*>(base+address);code[0]=0xe9;unsigned delta=unsigned(reinterpret_cast<uintptr_t>(destination)-base-address-5);memcpy(code+1,&delta,4);}
     NativeFixture100(){
-        const std::wstring path=fixture_paths::engine();require(hash_file(path)==EXPECTED_HASH,"Exact engine required");
+        const std::wstring path=fixture_paths::engine();
+        const auto fixture_hash=hash_file(path);
+        require(fixture_hash==engine170::stock_sha || fixture_hash==engine170::bugfix_sha,
+                "Exact supported fixture engine required");
         std::ifstream file(path,std::ios::binary);std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(file)),{});
         auto dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(bytes.data());auto nt=reinterpret_cast<const IMAGE_NT_HEADERS32*>(bytes.data()+dos->e_lfanew);
         image=VirtualAlloc(nullptr,nt->OptionalHeader.SizeOfImage,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);require(image!=nullptr,"Private native fixture allocation");base=reinterpret_cast<uintptr_t>(image);
@@ -174,7 +185,7 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
         if(deck)require(command_window_fire62(command100::Input::Skirmish),"Possession L5 order refused");
         else {
             require(command_window100(nullptr,WM_KEYDOWN,'R',0),"Skirmish press refused");
-            command_fire_press_tick62=GetTickCount64()-400;
+            command_fire_press_tick62=DWORD(GetMessageTime())-400;
             require(command_window100(nullptr,WM_KEYDOWN,'R',1L<<30)&&!command_write100,"Skirmish repeated while held");
             require(command_window100(nullptr,WM_KEYUP,'R',0),"Skirmish release refused");
         }
@@ -190,7 +201,7 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     process_orders(P::ptr(fixture.camera));
     fixture.clear_queue();field<unsigned char>(unit,0x179)=0;
     require(command_window100(nullptr,WM_KEYDOWN,'R',0),"R press refused");
-    command_fire_press_tick62=GetTickCount64()-400;
+    command_fire_press_tick62=DWORD(GetMessageTime())-400;
     command_window100(nullptr,WM_KEYUP,'R',0);process_orders(P::ptr(fixture.camera));
     require(packets100.empty(),"Ineligible unit received Skirmish");
     command_input_reset100();
@@ -326,6 +337,24 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     require(command_window100(window,WM_KEYDOWN,'Q',0),"Second Q press");auto release_count=command_native_releases100;
     require(!command_window100(window,WM_KILLFOCUS,0,0)&&!command_placing100&&command_native_releases100==release_count&&field<unsigned char>(cursor,0x5b)==0&&field<unsigned char>(base,0x17acf95)==0,"Focus loss committed or retained native RMB gesture");
     require(command_native_presses100==2&&command_native_moves100==1&&command_native_releases100==1&&command_native_cancels100==1&&native_cursor_frees100==2,"Native Q lifecycle count differs");
+    {
+        namespace deck=deck175::controller181;
+        const auto before_cancel=command_native_releases100;
+        for(int i=0;i<2;++i){
+            deck::placement_key171(true);
+            require(command_placing100&&deck_owns_q171,"L1 first press lost after cancel");
+            deck::cancel_window();
+            require(!command_placing100&&!deck_owns_q171&&!(command_key_held100&command100::key_bit('Q'))&&
+                    command_native_releases100==before_cancel&&packets100.size()==packets_before,"Canceled L1 committed or remained held");
+        }
+        command_window100(window,WM_KEYDOWN,'Q',0);
+        deck::placement_key171(true);deck::placement_key171(false);deck::cancel_window();
+        require(command_placing100&&!deck_owns_q171&&(command_key_held100&command100::key_bit('Q')),
+                "Deck released a physical keyboard placement");
+        command_native_cancel100();command_window100(window,WM_KEYUP,'Q',0);
+        native_messages100.clear();native_events100.clear();
+        std::cout<<"PASS 171 L1 cancellation, immediate retry and physical Q ownership.\n";
+    }
     require(command_window100(window,WM_KEYDOWN,'Q',0),"Third Q press after focus cleanup");state->release=1;command_native_cancel100();require(!command_placing100&&field<unsigned char>(cursor,0x5b)==0,"Ownership release retained native placement");state->release=0;command_key_held100=0;
     require(command_window100(window,WM_KEYDOWN,'Q',0),"Q before asynchronous release");auto messages_before=native_messages100.size();
     std::thread release_worker([]{command_native_cancel100();});release_worker.join();

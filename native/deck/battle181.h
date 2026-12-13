@@ -6,7 +6,6 @@
 namespace controller181 {
 static deck181::Controls controls;
 static deck181::Channel channel;
-static deck182::Presentation glyphs;
 static deck181::Output previous;
 static formation218::FormationPad fine218;
 static void cancel_formation(){fine218.cancel();}
@@ -40,12 +39,16 @@ static deck181::Output sample(const deck174::Frame& frame,deck174::Context mode)
  for(unsigned i=0;i<8;++i)value.keys[i]=output.keys[i];channel.publish(value);
  deck188::presentation188.publish(unsigned(output.context),output.help_open,output.help_page,hud_stage188);return output;
 }
-static void present(){
- if(!channel.shared||backend.state()!=deck174::BackendState::Ready)return;
- glyphs.poll(GetTickCount64(),[&](unsigned slot){deck181::Glyph value;return channel.glyph(slot,value);},[&](unsigned slot){
-  int origin=slot<24?deck174::steam006::digital[slot].origin:deck174::steam006::analog_origin[slot==24?4:slot==25?5:slot-26];
-  try{deck181::copy_glyph(channel,backend,slot,origin);}catch(...){}
- });
+static void placement_key171(bool down){
+ const auto bit=command100::key_bit('Q');
+ if(down){
+  if(command_key_held100&bit)return;
+  weapon_window_proc(input_window,WM_KEYDOWN,'Q',0);
+  deck_owns_q171=(command_key_held100&bit)!=0;
+ }else if(deck_owns_q171){
+  weapon_window_proc(input_window,WM_KEYUP,'Q',0);
+  command_key_up171('Q');
+ }
 }
 static void cancel_window(){
  end_deck_arrow_watch107();
@@ -53,7 +56,10 @@ static void cancel_window(){
  InterlockedExchange(&commander76::deck_sector,-1);
  commander76::deck_pointer.store({});
  fine218.cancel();
- if(previous.held(deck181::Q))command_native_cancel100();
+ if(deck_owns_q171){
+  // WM_KEYUP would commit a placement. Abort it and drain only our key.
+  command_native_cancel100();command_key_up171('Q');
+ }
  if(state&&previous.context==deck174::Context::Possession){InterlockedExchange(&state->aiming,0);}
  deck181::native_shortcuts183.clear();previous={};wheel=0;orbit_button154(false);look201.clear();look202.clear();
 }
@@ -212,6 +218,7 @@ static void dispatch(const deck181::Queued& queued,const ContextProof& proof){
  else if(output.held('R')&&!previous.held('R'))command_window_fire62(command100::Input::Fire);
  const unsigned commands[]={'Q','E','Z','C','F',VK_LBUTTON,VK_RBUTTON};
  for(unsigned key:commands)if(output.held(key)!=previous.held(key)){
+  if(key=='Q'){placement_key171(output.held(key));continue;}
   UINT message=key==VK_LBUTTON?(output.held(key)?WM_LBUTTONDOWN:WM_LBUTTONUP):key==VK_RBUTTON?(output.held(key)?WM_RBUTTONDOWN:WM_RBUTTONUP):(output.held(key)?WM_KEYDOWN:WM_KEYUP);
   weapon_window_proc(input_window,message,key==VK_LBUTTON||key==VK_RBUTTON?0:key,0);
  }

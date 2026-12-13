@@ -34,10 +34,11 @@ struct Installed {
     std::wstring active;
     std::vector<std::filesystem::path> packs;
 };
-inline Installed installed(const std::filesystem::path& data) {
-    Installed result;
+inline std::wstring active_language(const std::filesystem::path& data) {
+    std::wstring active;
     const auto language = data / L"language.txt";
-    if (std::filesystem::is_regular_file(language)) {
+    std::error_code error;
+    if (std::filesystem::is_regular_file(language, error)) {
         try {
             deck174::paths::read_file(language);
             std::ifstream input(language, std::ios::binary);
@@ -50,15 +51,20 @@ inline Installed installed(const std::filesystem::path& data) {
                 if (end != code.npos && end == 1) {
                     for (unsigned char c : code.substr(0, 2)) {
                         if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-                        if (c >= 'a' && c <= 'z') result.active.push_back(c);
+                        if (c >= 'a' && c <= 'z') active.push_back(c);
                     }
-                    if (result.active.size() != 2) result.active.clear();
+                    if (active.size() != 2) active.clear();
                 }
             }
         } catch (const std::exception&) {
             // A missing or unreadable selection leaves the default pack order.
         }
     }
+    return active;
+}
+inline Installed installed(const std::filesystem::path& data) {
+    Installed result;
+    result.active = active_language(data);
     const std::wstring preferred = L"local_" + result.active + L".pack";
     for (const auto& entry : std::filesystem::directory_iterator(data)) {
         const auto path = entry.path();

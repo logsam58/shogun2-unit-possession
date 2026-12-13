@@ -78,39 +78,41 @@
  original_reload_tick=old_reload203;
  state->input=FORWARD;
  std::cout<<"PASS ADS gait: native ADS release, stationary and unrelated-clip guards, and normal walk/run after release\n";
- combat_presence73={GetTickCount64(),possession_lease.generation,true};
- field<unsigned>(a,0x1f0)=0;state->input=FORWARD;fixture_vx203=2;
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)==10&&field<unsigned>(a,0x1d0)==20,"Walking near a hostile missed the native combat gait");
- field<unsigned>(a,0x490)=99;
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)==10&&field<unsigned>(a,0x490)==99,"Combat walking restarted its blend each update");
- state->input=FORWARD|RUN;
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)<=7&&field<unsigned>(a,0x244)==1&&
-     (field<unsigned>(a,0x1d0)==13||field<unsigned>(a,0x1d0)==14),"Sprint stayed in the combat shuffle");
- state->input=FORWARD;
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)==10,"Walking again beside the enemy did not resume combat gait");
- combat_presence73={GetTickCount64(),possession_lease.generation,false};
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)<=7&&
-     (field<unsigned>(a,0x1d0)==8||field<unsigned>(a,0x1d0)==9),"Walking away retained combat gait");
- combat_presence73={GetTickCount64(),possession_lease.generation+1,true};
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)<=7,"Another possession lease affected walking gait");
- combat_presence73={GetTickCount64(),possession_lease.generation,true};
- const auto ready_clip=clips[109];
- clips[109]=0;
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)<=7,"Missing combat clip blocked ordinary walking");
- clips[109]=ready_clip;
- auto& ready_metadata=field<unsigned>(P::ptr(metadata),109*0x18+0x14);
- const auto saved_ready_metadata=ready_metadata;
- ready_metadata=0;
- tick203(reinterpret_cast<void*>(a));
- require(field<unsigned>(a,0x1f0)<=7,"Missing combat rig metadata blocked ordinary walking");
- ready_metadata=saved_ready_metadata;
+ // Combat footwork now runs before manual movement. Give its forward
+ // step a real root track and exercise the same entry point as the adapter.
+ {
+  const auto saved_clip=clip,saved_asset=asset;
+  const auto old_step=clips[110];
+  const auto old_play=original_play;
+  const auto old_stop=original_animation_stop82;
+  original_play=reinterpret_cast<PlayAnimation>(base+0x3e8b50);
+  original_animation_stop82=reinterpret_cast<RangedAction>(base+0x3ca920);
+  std::vector<unsigned char> track(0x40),frames(3*0x1c);
+  field<uintptr_t>(P::ptr(clip),8)=P::ptr(track);
+  field<uintptr_t>(P::ptr(track),0x34)=P::ptr(frames);
+  field<unsigned>(P::ptr(asset),0x64)=3;
+  field<unsigned>(P::ptr(clip),0)=110;
+  clips[110]=P::ptr(clip);
+  field<float>(P::ptr(frames),0x18)=.18f;
+  field<unsigned>(a,0x1f0)=0;field<uintptr_t>(a,0x474)=0;
+  combat_presence73={GetTickCount64(),possession_lease.generation,true};
+  require(prepare_combat_footwork(a,FORWARD)&&field<unsigned>(a,0x1d4)==110,"Forward footwork missed authored step");
+  field<unsigned>(a,0x1d8)=1;
+  require(prepare_combat_footwork(a,FORWARD)&&field<unsigned>(a,0x1d8)==1,"Held footwork restarted the clip");
+  require(!prepare_combat_footwork(a,FORWARD|RUN)&&!field<uintptr_t>(a,0x474),"Sprint retained combat step");
+  require(prepare_combat_footwork(a,FORWARD),"Returning to walk did not resume combat step");
+  combat_presence73={GetTickCount64(),possession_lease.generation,false};
+  require(!prepare_combat_footwork(a,FORWARD),"Combat step persisted away from enemies");
+  combat_presence73={GetTickCount64(),possession_lease.generation+1,true};
+  require(!prepare_combat_footwork(a,FORWARD),"Another possession lease supplied a combat step");
+  combat_presence73={GetTickCount64(),possession_lease.generation,true};
+  clips[110]=0;
+  require(!prepare_combat_footwork(a,FORWARD),"Missing authored step blocked ordinary walking");
+  clips[110]=P::ptr(clip);field<float>(P::ptr(frames),0x18)=0;
+  require(!prepare_combat_footwork(a,FORWARD),"Stationary clip accepted as combat travel");
+  clips[110]=old_step;memcpy(clip.data(),saved_clip.data(),clip.size());memcpy(asset.data(),saved_asset.data(),asset.size());
+  original_play=old_play;original_animation_stop82=old_stop;
+ }
  combat_presence73={};
  std::cout<<"PASS combat gait73: native close combat shuffle, unchanged blend, sprint, leaving range, lease and rig guards.\n";
  for(unsigned mode:{8u,9u,11u,29u,30u,44u}){field<unsigned>(a,0x1f0)=mode;field<unsigned>(a,0x1d0)=99;tick203(reinterpret_cast<void*>(a));require(field<unsigned>(a,0x1d0)==99,"Combat/mount pose forced");}

@@ -2,7 +2,7 @@
 {
  unsigned idle_cases204=0;auto peer204=f.peer;auto savedclip204=clip;auto savedclips204=clips;
  auto expect204=[&](unsigned id,bool moving,bool cancel){
-  state->input=FORWARD;state->heartbeat=GetTickCount64();field<unsigned>(a,0x1f0)=4;
+  state->input=moving?FORWARD:0;state->heartbeat=GetTickCount64();field<unsigned>(a,0x1f0)=4;
   field<unsigned>(P::ptr(clip),0)=id;field<unsigned>(a,0x1d4)=id;
   clips[id]=P::ptr(clip);field<uintptr_t>(a,0x474)=P::ptr(clip);field<unsigned>(a,0x1d0)=33;
   field<unsigned>(a,0x1d8)=27;fixture_vx203=moving?2.f:0.f;fixture_vz203=0;

@@ -139,10 +139,10 @@ def main():
         lines = [
             '@echo off',
             'call ' + command([args.vcvars.resolve()]),
-            'if errorlevel 1 exit /b %errorlevel%',
+            'if not "%errorlevel%"=="0" exit /b %errorlevel%',
         ]
         for values in commands:
-            lines += [command(values), 'if errorlevel 1 exit /b %errorlevel%']
+            lines += [command(values), 'if not "%errorlevel%"=="0" exit /b %errorlevel%']
         batch.write_text('\r\n'.join(lines) + '\r\n')
         print('Running ' + label, flush=True)
         started = time.monotonic()

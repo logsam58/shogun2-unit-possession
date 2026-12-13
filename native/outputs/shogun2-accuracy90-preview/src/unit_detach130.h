@@ -73,8 +73,19 @@ static bool unit_wall_assigned156(uintptr_t native_unit){
     // 180570. 14aef0 sets it when the engine registers an assigned wall.
     return field<unsigned char>(native_unit,0xfac)!=0;
 }
+static bool surface_slot159(uintptr_t actor){
+    return actor&&actor152::human(base,field<uintptr_t>(actor,0))&&
+        (field<uintptr_t>(actor,0x654)||field<uintptr_t>(actor,0x658));
+}
+static bool protected_formation159(uintptr_t native_unit,uintptr_t actor){
+    if(unit_wall_assigned156(native_unit)||surface_slot159(actor))return true;
+    const auto pose=field<uintptr_t>(native_unit,0x440);
+    return pose&&(field<uintptr_t>(pose,0x1c)||field<uintptr_t>(pose,0x20));
+}
+static bool engaged_wall_squad162(uintptr_t actor);
 static bool keep_wall_member157(uintptr_t actor){
-    return unit&&actor&&field<uintptr_t>(actor,0x214)==unit&&unit_wall_assigned156(unit)&&
+    return unit&&actor&&field<uintptr_t>(actor,0x214)==unit&&
+        (protected_formation159(unit,actor)||engaged_wall_squad162(actor))&&
         !climb_independent200(actor);
 }
 static bool deny_member_insert130(uintptr_t squad,uintptr_t actor){
@@ -117,8 +128,9 @@ static void forget_member130(Detached130& r){InterlockedDecrement(&detached_buck
 // request. 14bc50 only restores membership and clears the old task. The
 // actor's native update consumes +648 only when its +665 flag is clear.
 static void reissue_formation_slot68(uintptr_t actor,uintptr_t squad,uintptr_t native_unit,uintptr_t env,
-    uintptr_t wall_surface=0){
-    if((!wall_surface&&field<uintptr_t>(actor,0)!=base+0x15dbfb4)||field<uintptr_t>(actor,0x210)||
+    uintptr_t wall_surface=0,bool near_ground=false){
+    const auto type=field<uintptr_t>(actor,0);
+    if((!wall_surface&&type!=base+0x15dbfb4&&!(near_ground&&actor152::human(base,type)))||field<uintptr_t>(actor,0x210)||
        field<uintptr_t>(actor,0x18)||field<uintptr_t>(actor,0x688)||
        native_recovery103(actor)||wall_subject97(actor)||native_airborne_subject99(actor)||
        field<uintptr_t>(actor,0x28)!=env||native_routing(native_unit)||
@@ -128,7 +140,7 @@ static void reissue_formation_slot68(uintptr_t actor,uintptr_t squad,uintptr_t n
     // 3dbd70 stores the slot's native location at +648, including its
     // surface (+654) and coordinate frame (+658). Only re-arm a wall slot
     // on the current formation surface, and compare only world coordinates.
-    if(field<uintptr_t>(actor,0x658)||(wall_surface&&field<uintptr_t>(actor,0x654)!=wall_surface))return;
+    if(field<uintptr_t>(actor,0x658)||field<uintptr_t>(actor,0x654)!=wall_surface)return;
     const float x=field<float>(actor,0x648),y=field<float>(actor,0x64c),z=field<float>(actor,0x650);
     const float dx=x-field<float>(squad,0x644),dz=z-field<float>(squad,0x648);
     const float radius=field<float>(squad,0x670);
@@ -148,7 +160,7 @@ static bool restore_member130(const Detached130& r,uintptr_t current_unit){
     auto actor=r.actor;
     if(field<unsigned>(actor,0x1c8)!=r.actor_id||field<uintptr_t>(actor,0x20c)!=r.config||
        field<uintptr_t>(actor,0x214)!=current_unit||field<unsigned char>(actor,0xf0)!=1)return true;
-    const bool on_wall=unit_wall_assigned156(current_unit);
+    const bool on_wall=protected_formation159(current_unit,actor);
     auto charge_target=charge_squad147(actor);if(!charge_target)charge_target=proximity_squad147(actor);
     // A native mounted rider can start with no primary membership. Recording
     // that state must not invent a rider slot in the horse formation on exit.
