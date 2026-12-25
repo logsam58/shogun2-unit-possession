@@ -66,7 +66,7 @@
  require(field<uintptr_t>(h,0x474)==clips[40]&&horse_root_owns_motion95(h,BACKWARD|RUN),
      "Gallop to reverse skipped the native braking clip");
  require(!horse_root_owns_motion95(h,FORWARD),"Braking cannot yield to resumed forward motion");
- require(personal_travel_input91(BACKWARD|RUN,true,false,true)==BACKWARD,
+ require(personal_travel_input91(BACKWARD|RUN,false,true)==BACKWARD,
      "Mounted backstep accepted sprint or Follow Me speed");
  field<unsigned>(h,0x1d8)=1;tick206(reinterpret_cast<void*>(h));
  require(field<uintptr_t>(h,0x474)==clips[40]&&field<unsigned>(h,0x1d8)==1,

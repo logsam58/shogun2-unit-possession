@@ -3,12 +3,13 @@
 // Called from the existing owned context-camera update after its normal aim
 // ray has been captured. Shogun's camera object and manager never change.
 enum class ArrowSample122 {Unreadable, Missing, Flying, Impact};
-static ArrowSample122 read_arrow_flight107(const arrowcam107::Shot& shot,arrowcam107::Flight& flight,unsigned& slot){
+static ArrowSample122 read_arrow_flight_for182(const arrowcam107::Shot& shot,arrowcam107::Flight& flight,unsigned& slot,
+                                               uintptr_t battle,const uintptr_t& current_actor){
     __try {
-        if(!environment||!possessed||!shot.context||!shot.pool||
-           field<uintptr_t>(shot.context,0)!=environment||field<uintptr_t>(shot.context,0xe8)!=shot.pool||
+        if(!battle||!current_actor||!shot.context||!shot.pool||
+           field<uintptr_t>(shot.context,0)!=battle||field<uintptr_t>(shot.context,0xe8)!=shot.pool||
            state->lease_generation!=shot.lease)return ArrowSample122::Unreadable;
-        const auto actor=possessed;
+        const auto actor=current_actor;
         const auto array=field<uintptr_t>(shot.pool,0x14);
         const unsigned count=field<unsigned>(shot.pool,0x10);
         if(count>16384||(!array&&count))return ArrowSample122::Unreadable;
@@ -40,16 +41,19 @@ static ArrowSample122 read_arrow_flight107(const arrowcam107::Shot& shot,arrowca
                field<uintptr_t>(shot.pool,0x14)==array&&field<unsigned>(shot.pool,0x10)==count&&
                field<uintptr_t>(array,index*sizeof(uintptr_t))==projectile&&
                field<unsigned>(projectile,4)==shot.id&&field<uintptr_t>(projectile,0x1c)==actor&&
-               possessed==actor&&state->lease_generation==shot.lease){
+               current_actor==actor&&state->lease_generation==shot.lease){
                 slot=index;
                 return stopped?ArrowSample122::Impact:ArrowSample122::Flying;
             }
         }else if(field<uintptr_t>(shot.pool,0x14)==array&&field<unsigned>(shot.pool,0x10)==count&&
-                 possessed==actor&&state->lease_generation==shot.lease){
+                 current_actor==actor&&state->lease_generation==shot.lease){
             return ArrowSample122::Missing;
         }
     }__except(EXCEPTION_EXECUTE_HANDLER){}
     return ArrowSample122::Unreadable;
+}
+static ArrowSample122 read_arrow_flight107(const arrowcam107::Shot& shot,arrowcam107::Flight& flight,unsigned& slot){
+    return read_arrow_flight_for182(shot,flight,slot,environment,possessed);
 }
 static void end_deck_arrow_watch107(){
     if(InterlockedExchange(&deck_arrow_watch107,0)&&!arrow_watch107)equipment_arrow_camera123(false);

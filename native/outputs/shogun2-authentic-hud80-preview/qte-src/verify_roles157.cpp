@@ -3,9 +3,11 @@
 #endif
 #include <windows.h>
 #include <cstdint>
+static uintptr_t deny_address175;
+static bool deny_network_read175;
 static bool sparse157;static unsigned reads157;
 static BOOL WINAPI read157(HANDLE p,LPCVOID a,LPVOID out,SIZE_T size,SIZE_T* got){
-    ++reads157;if(sparse157&&(size==0x218||size==0x68c)){if(got)*got=0;return FALSE;}
+    ++reads157;if((deny_network_read175&&size==4&&uintptr_t(a)==deny_address175)||(sparse157&&(size==0x50||size==0x218||size==0x68c))){if(got)*got=0;return FALSE;}
     return ReadProcessMemory(p,a,out,size,got);
 }
 #define ReadProcessMemory read157
@@ -34,6 +36,15 @@ int main(){void* memory=nullptr;try{
             require(scoped(ptr(held))&&!scoped(ptr(other)),"Role QTE witness scope changed");
             NativeActor own{};require(combat_identity(reader(),a,engine,own)&&own.kind==Human,"Role combat identity rejected");
             float position[3]{};require(refresh_committed_pose(own,position),"Role native pose refresh rejected");
+            put(ptr(env)+0x28248,ptr(env));
+            require(!fps_camera_actor()&&!scoped(ptr(held)),"Solo combat admitted a network battle");
+            put(ptr(env)+0x28248,0u);
+            if(sparse){
+                deny_address175=ptr(env)+0x28248;deny_network_read175=true;
+                require(!fps_camera_actor(),"Unreadable network state admitted solo combat");
+                deny_network_read175=false;
+            }
+            require(fps_camera_actor()==a,"Solo camera failed after network exclusion");
             put(a+0x1c8,12u);require(!fps_camera_actor()&&!refresh_committed_pose(own,position),"Stale role serial accepted");put(a+0x1c8,11u);
             put(u+4,8u);require(!fps_camera_actor(),"Foreign unit identity accepted");put(u+4,7u);
             put(a+0xf0,uint8_t(0));require(fps_camera_actor()==a&&!combat_identity(reader(),a,engine,own),"Confirmed death camera or live-combat guard changed");put(a+0xf0,uint8_t(1));

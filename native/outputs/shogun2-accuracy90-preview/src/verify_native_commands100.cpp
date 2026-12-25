@@ -2,7 +2,13 @@
 // Executes production adapter guards/handlers with bounded original native
 // constructors, serializers, scene-query glue and skin cache code. Geometry,
 // allocation/vector primitives and event providers are isolated fixture stubs.
+// Simulate foreground ownership only for the hidden Commander handoff fixture.
+static HWND foreground178;
+static HWND WINAPI fixture_foreground178(){return foreground178?foreground178:GetForegroundWindow();}
+#define GetForegroundWindow fixture_foreground178
 #include "adapter.cpp"
+#undef GetForegroundWindow
+#include "native_palettes89.generated.h"
 // Synthetic releases in verify_input143 and verify_bow_draw142 use the
 // same atomic consumption as the camera, including the duplicate case.
 static bool bind_fixture171(uintptr_t record,bool mounted){
@@ -39,6 +45,7 @@ static LRESULT CALLBACK stock_window100(HWND window,UINT message,WPARAM flags,LP
     return 0;
 }
 
+static HCURSOR WINAPI fixture_cursor184(HCURSOR cursor){return cursor;}
 static LRESULT CALLBACK modal_window214(HWND,UINT message,WPARAM,LPARAM){native_messages100.push_back(message);return 0;}
 static void __fastcall modal_visible214(void* widget,void*,unsigned visible){field<unsigned char>(reinterpret_cast<uintptr_t>(widget),0xf5)=static_cast<unsigned char>(visible);}
 static float scene_origin102[3]{};
@@ -85,9 +92,10 @@ static void __fastcall release100(void* task,void*){
     if(release_stage100==1)bytes[0x6c]=1;
     else if(release_stage100==2)bytes[0x6d]=bytes[0x6e]=1;
 }
+static void __fastcall spriteRefresh200(void*,void*);
 struct NativeFixture100 {
     void* image{};Status status{};
-    std::vector<unsigned char> root=std::vector<unsigned char>(0x1800),env=std::vector<unsigned char>(0x28300),common=std::vector<unsigned char>(0x200),phase=std::vector<unsigned char>(0x2900),
+    std::vector<unsigned char> root=std::vector<unsigned char>(0x1800),env=std::vector<unsigned char>(0x28400),common=std::vector<unsigned char>(0x200),phase=std::vector<unsigned char>(0x2900),
         manager=std::vector<unsigned char>(0x910),point_manager=std::vector<unsigned char>(0x100),camera=std::vector<unsigned char>(0x200),view=std::vector<unsigned char>(0x40),
         holder=std::vector<unsigned char>(0x210),peer_holder=std::vector<unsigned char>(0x210),selected=std::vector<unsigned char>(0x500),owner=std::vector<unsigned char>(0x200),
         config=std::vector<unsigned char>(0x100),actor=std::vector<unsigned char>(0x700),peer=std::vector<unsigned char>(0x700),actor_unit=std::vector<unsigned char>(0x1800),
@@ -95,11 +103,12 @@ struct NativeFixture100 {
     std::array<uintptr_t,2> holders{};std::array<uintptr_t,1> units{};unsigned char descriptors[7*28]{};
     static uintptr_t ptr(std::vector<unsigned char>& v){return reinterpret_cast<uintptr_t>(v.data());}
     void jump(unsigned address,void* destination){auto code=reinterpret_cast<unsigned char*>(base+address);code[0]=0xe9;unsigned delta=unsigned(reinterpret_cast<uintptr_t>(destination)-base-address-5);memcpy(code+1,&delta,4);}
-    NativeFixture100(){
+    explicit NativeFixture100(const char* engine_hash=nullptr,bool actor_orders_native=false){
         const std::wstring path=fixture_paths::engine();
         const auto fixture_hash=hash_file(path);
         require(fixture_hash==engine170::stock_sha || fixture_hash==engine170::bugfix_sha,
                 "Exact supported fixture engine required");
+        if(engine_hash)require(fixture_hash==engine_hash,"Exact engine required");
         std::ifstream file(path,std::ios::binary);std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(file)),{});
         auto dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(bytes.data());auto nt=reinterpret_cast<const IMAGE_NT_HEADERS32*>(bytes.data()+dos->e_lfanew);
         image=VirtualAlloc(nullptr,nt->OptionalHeader.SizeOfImage,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);require(image!=nullptr,"Private native fixture allocation");base=reinterpret_cast<uintptr_t>(image);
@@ -114,13 +123,27 @@ struct NativeFixture100 {
         // Validate pristine mapped native ranges before this fixture replaces
         // serializer/terrain endpoints with explicit providers.
         require(native214::admit(base),"Pristine QoL native dependencies differ in fixture");
+#ifndef S2_PERSONAL_PACE185
         jump(0x15cb80,reinterpret_cast<void*>(&native_run102));
+#endif
+#ifndef S2_NAVAL_INTERFACE183
+        jump(0x10ff210,reinterpret_cast<void*>(&spriteRefresh200));
         jump(0x10f1060,reinterpret_cast<void*>(&native_ui151)); // Native UI tree is an explicit provider.
+#endif
         field<float>(base,0x18d1c80+0x5c)=1;field<float>(base,0x18d1ce0+0x5c)=1;
-        jump(0x10ac90,reinterpret_cast<void*>(&copy_vector100));jump(0x1cc200,reinterpret_cast<void*>(&context100));jump(0x1d0d40,reinterpret_cast<void*>(&destroy_context100));jump(0x1d10f0,reinterpret_cast<void*>(&destroy_group100));
-        jump(0x342930,reinterpret_cast<void*>(&write_group100));jump(0x285990,reinterpret_cast<void*>(&write_point100));jump(0x2859e0,reinterpret_cast<void*>(&write_uint100));jump(0x285a00,reinterpret_cast<void*>(&write_uint100));
+        jump(0x10ac90,reinterpret_cast<void*>(&copy_vector100));
+        if(!actor_orders_native){
+            jump(0x1cc200,reinterpret_cast<void*>(&context100));jump(0x1d0d40,reinterpret_cast<void*>(&destroy_context100));
+            jump(0x285990,reinterpret_cast<void*>(&write_point100));
+        }
+        jump(0x1d10f0,reinterpret_cast<void*>(&destroy_group100));
+        jump(0x342930,reinterpret_cast<void*>(&write_group100));jump(0x2859e0,reinterpret_cast<void*>(&write_uint100));jump(0x285a00,reinterpret_cast<void*>(&write_uint100));
         jump(0x285d00,reinterpret_cast<void*>(&write_byte100));jump(0x285ce0,reinterpret_cast<void*>(&write_short100));jump(0x285a20,reinterpret_cast<void*>(&write_float100));
-        jump(0x3f6290,reinterpret_cast<void*>(&cell100));jump(0x3ea8a0,reinterpret_cast<void*>(&ground100));jump(0x36e8f0,reinterpret_cast<void*>(&world_one100));jump(0x36e7b0,reinterpret_cast<void*>(&world_two100));jump(0x101a80,reinterpret_cast<void*>(&sort100));jump(0xf04d0,reinterpret_cast<void*>(&free100));
+        jump(0x3f6290,reinterpret_cast<void*>(&cell100));jump(0x3ea8a0,reinterpret_cast<void*>(&ground100));jump(0x36e8f0,reinterpret_cast<void*>(&world_one100));jump(0x36e7b0,reinterpret_cast<void*>(&world_two100));
+#ifndef S2_NAVAL_SIGHT183
+        jump(0x101a80,reinterpret_cast<void*>(&sort100));
+#endif
+        jump(0xf04d0,reinterpret_cast<void*>(&free100));
         jump(0x1101da0,reinterpret_cast<void*>(&cursor_preview100));jump(0x335260,reinterpret_cast<void*>(&cursor_refresh100));jump(0xf7440,reinterpret_cast<void*>(&cursor_alloc100));jump(0x252bf0,reinterpret_cast<void*>(&cursor_copy100));jump(0x14fbc77,reinterpret_cast<void*>(&cursor_free100));
         field<unsigned>(reinterpret_cast<uintptr_t>(native_cursor_hit100),4)=1;field<unsigned char>(base,0x1b3116b)=1;
         const unsigned char routing[]={0x31,0xc0,0xc3};memcpy(reinterpret_cast<void*>(base+0x1821e0),routing,sizeof routing);
@@ -129,6 +152,7 @@ struct NativeFixture100 {
         field<uintptr_t>(ptr(root),0)=base+0x170d284;field<uintptr_t>(ptr(root),0x18)=base+0x170d290;field<uintptr_t>(ptr(root),0x10c)=base+0x170d304;
         field<uintptr_t>(base,0x1bc8180)=ptr(root);field<uintptr_t>(ptr(root),0x110)=environment;field<uintptr_t>(environment,8)=ptr(common);
         field<uintptr_t>(ptr(common),0xb4)=ptr(phase);field<uintptr_t>(ptr(phase),0)=environment;field<unsigned>(ptr(phase),0x14)=6;
+        field<uintptr_t>(ptr(manager),0)=base+0x15d26fc;
         field<uintptr_t>(environment,0x281fc)=ptr(manager);field<uintptr_t>(ptr(manager),0x8e0)=ptr(camera);field<uintptr_t>(ptr(manager),0x8fc)=possessed;
         field<uintptr_t>(ptr(common),0xb8)=ptr(point_manager);field<uintptr_t>(ptr(point_manager),0)=environment;
         field<uintptr_t>(ptr(common),0xc0)=ptr(world_one);field<uintptr_t>(ptr(common),0xc4)=ptr(world_two);fixture_world_one100=ptr(world_one);fixture_world_two100=ptr(world_two);
@@ -150,11 +174,108 @@ struct NativeFixture100 {
     void clear_queue(){field<unsigned>(ptr(queue)+4,QUEUE_CAPACITY)=0;packets100.clear();}
 };
 
+// Synthetic component tree, original Shogun absolute move and position
+// routines. Only visibility dispatch is provided by the test.
+static unsigned refreshes200;
+static instruments199::Point lastRadar200;
+static void __fastcall spriteRefresh200(void* self,void*){
+    auto widget=field<uintptr_t>(uintptr_t(self),0x1c);
+    require(instruments199::point(widget,lastRadar200),"Sprite geometry unavailable");
+    ++refreshes200;
+}
+static void verify_instruments199(){
+    using namespace instruments199;
+    struct Widget {
+        unsigned char node[0x340]{},current[0x100]{};
+        uintptr_t children[10]{};
+        uintptr_t ptr(){return uintptr_t(node);}
+        Widget(Widget* parent,const char* id,float x=0,float y=0,float width=1){
+            const auto p=ptr();
+            field<uintptr_t>(p,0)=base+0x16e2aac;
+            field<uintptr_t>(p,0x90)=uintptr_t(id);
+            field<unsigned>(p,0x88)=field<unsigned>(p,0x8c)=unsigned(std::strlen(id));
+            field<uintptr_t>(p,0xa0)=uintptr_t(children);
+            field<float>(p,0xa4)=x;field<float>(p,0xa8)=y;
+            field<uintptr_t>(p,0xb8)=uintptr_t(current);field<float>(uintptr_t(current),0x28)=width;
+            field<unsigned char>(p,0xf5)=1;
+            if(parent){
+                parent->children[field<unsigned>(parent->ptr(),0x9c)++]=p;
+                field<uintptr_t>(p,0x94)=parent->ptr();
+            }
+        }
+        unsigned shown(){return field<unsigned char>(ptr(),0xf5);}
+    };
+    Widget root(nullptr,"root"),layout(&root,"layout",0,794),cards(&layout,"cards_panel"),
+        strip(&layout,"speed_timer_strip",922,-794),holder(&strip,"radar_holder",357,25),
+        group(&holder,"radar_group",-299,0),radar(&group,"radar"),border(&group,"radar_border"),
+        buttons(&group,"radar_sub_parent"),meter(&strip,"kill_ratio_PH",234,4,122),
+        green(&meter,"fill_player",3,2,57),red(&meter,"fill_enemy",3,2,114),time(&strip,"speed_controls");
+    auto prior=original_ui_visible;original_ui_visible=reinterpret_cast<UIVisible>(&modal_visible214);
+    interface_root=root.ptr();saved_widget_count=1;saved_widgets[0]={layout.ptr(),1,0,true};
+    const auto before=local(group.ptr()),bar=local(meter.ptr());
+    const auto oldBattle=field<uintptr_t>(base,0x1bc8180),oldEnv=interface_environment;
+    auto* oldShared=hud_visibility_shared148;hudvisibility148::Shared shared{};
+    hud_visibility_shared148=&shared;
+    unsigned char scene[0xe00]{},controller[0x80]{};
+    auto battle=uintptr_t(scene),ctx=battle+0xb7c;
+    field<uintptr_t>(base,0x1bc8180)=battle;
+    interface_environment=field<uintptr_t>(battle,0x110)=field<uintptr_t>(ctx,0x14)=environment;
+    field<uintptr_t>(ctx,0)=base+0x170d278;
+    field<uintptr_t>(ctx,0x1c)=field<uintptr_t>(battle,0xd1c)=radar.ptr();
+    field<uintptr_t>(radar.ptr(),0x318)=uintptr_t(controller);
+    field<uintptr_t>(uintptr_t(controller),4)=radar.ptr();
+    field<uintptr_t>(uintptr_t(controller),0x30)=group.ptr();
+    const float cases[][3]={{1280,720,1820},{1280,800,1638},{1280,800,1310},{1920,1080,1920},{3840,2160,3840}};
+    for(auto& dims:cases){
+        const float width=dims[0];
+        field<float>(uintptr_t(root.current),0x28)=dims[2];
+        const auto countBefore=refreshes200;
+        instruments199::sync(false,width);
+        const auto now=refreshes200;
+        instruments199::sync(false,width);
+        require(now&&now==refreshes200&&now<=countBefore+1,"Sprite refresh missing or repeated");
+        require(shared.balance200==5000,"Balance sample did not match native fill");
+        field<float>(uintptr_t(green.current),0x28)=28.5f;
+        instruments199::sync(false,width);
+        require(shared.balance200==2500,"Changing native balance was not followed");
+        field<float>(uintptr_t(green.current),0x28)=57;
+        for(unsigned stage:{0u,1u,2u,0u}){
+            hudcycle198::commit(root.ptr(),1,stage);
+            instruments199::sync(hudcycle198::hidden(root.ptr(),1,true,stage!=0)!=0,width);
+            require(intact()&&layout.shown()==unsigned(stage!=2),"K cycle lost native instruments");
+            Point map_at{},meter_at{};
+            require(point(group.ptr(),map_at)&&equal(map_at,{16,56})&&equal(lastRadar200,map_at)&&point(meter.ptr(),meter_at)&&
+                equal(meter_at,{std::round(dims[2]*.5f-61),-128}),"Native map or meter position");
+            require(!time.shown()&&!buttons.shown()&&!cards.shown()&&radar.shown()==unsigned(stage!=2)&&border.shown()&&
+                holder.shown()&&strip.shown()&&meter.shown()&&green.shown()&&red.shown(),"Leaked an RTS panel or suppressed battle data");
+        }
+    }
+    unsigned visible199=0;
+    require(instruments199::request(time.ptr(),0,visible199)&&!visible199,"Native request escaped HUD mask");
+    instruments199::release();
+    require(!panel.root&&equal(before,local(group.ptr()))&&equal(bar,local(meter.ptr()))&&
+        !time.shown()&&cards.shown()&&buttons.shown(),"Original UI state did not return");
+    Point restored{};
+    require(point(radar.ptr(),restored)&&equal(restored,lastRadar200)&&shared.balance200==-1,"RTS marker reset");
+    field<uintptr_t>(ctx,0x1c)=0;
+    const auto oldCount=refreshes200;
+    instruments199::sync(false,1280);
+    require(oldCount==refreshes200&&equal(before,local(group.ptr())),"Stale sprite renderer was used");
+    field<unsigned>(holder.ptr(),0x9c)=0;
+    instruments199::sync(false,1280);
+    require(!panel.root&&equal(bar,local(meter.ptr()))&&cards.shown(),"Stale radar prevented safe release");
+    field<uintptr_t>(base,0x1bc8180)=oldBattle;interface_environment=oldEnv;
+    hud_visibility_shared148=oldShared;
+    hudcycle198::observe(root.ptr(),1,false,0);
+    original_ui_visible=prior;saved_widget_count=0;interface_root=0;
+    std::cout<<"PASS native radar and battle balance positions, HUD cycle, RTS restoration and detached radar\n";
+}
 static LONG WINAPI fault100(EXCEPTION_POINTERS* exception){std::cerr<<"Fixture fault code="<<std::hex<<exception->ExceptionRecord->ExceptionCode<<" rva="<<(reinterpret_cast<uintptr_t>(exception->ExceptionRecord->ExceptionAddress)-base)<<'\n';return EXCEPTION_EXECUTE_HANDLER;}
 int main(){SetUnhandledExceptionFilter(&fault100);try{
     NativeFixture100 fixture;using P=NativeFixture100;
     require(followed(possessed,false)&&selected_possessed_group()==fixture_group100,"Actual production ownership/group guard failed");
     require(command_native_signatures100(base),"Exact native command signatures differ");
+    verify_instruments199();
     MovePoint100 destination{{10,3,20},0,0};unsigned before{},after{},calls=0;
     for(unsigned facing:{0u,16384u,32768u,65535u})for(float width:{0.f,1.f,25.f,80.f})for(unsigned repeat=0;repeat<100;++repeat){
         fixture.clear_queue();__asm mov before,esp
@@ -210,6 +331,42 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     require(command_pop100(fire62)&&fire62.input==command100::Input::Fire&&!command_pop100(fire62),"R tap did not enqueue exactly one fire order");
     command_window100(nullptr,WM_KEYDOWN,'R',0);command_window100(nullptr,WM_KILLFOCUS,0,0);command_window100(nullptr,WM_KEYUP,'R',0);
     require(!command_pop100(fire62),"Focus loss committed an R order");
+    // Drive the actual co-op order service, with the native roster and
+    // outgoing command queue. The command writer fixtures capture payloads.
+    {
+        const auto camera=P::ptr(fixture.camera);
+        field<uintptr_t>(environment,0x28248)=environment;
+        command_reset100();
+        field<unsigned char>(unit,0xeb0)=1;
+        field<unsigned char>(unit,0x179)=1;
+        field<unsigned char>(unit,0xeb2)=0;
+        network_actor_unit_actions(camera);
+        fixture.clear_queue();
+        command_enqueue100(command100::Input::Skirmish);
+        network_actor_unit_actions(camera);
+        require(packets100.size()==1&&packets100[0].key==0x10203007&&packets100[0].bytes[0]==1,
+                "Online Skirmish did not use the normal queued order");
+        fixture.clear_queue();
+        command_enqueue100(command100::Input::Hold,command100::Pace::Run);
+        network_actor_unit_actions(camera);
+        require(packets100.size()==2&&packets100[0].bytes[0]==1&&command_mode100==command100::MoveMode::Hold,
+                "Online Hold lost the move/guard transaction");
+        fixture.clear_queue();
+        command_enqueue100(command100::Input::Follow);
+        network_actor_unit_actions(camera);
+        require(packets100.size()==1&&state->follow&&command_mode100==command100::MoveMode::Follow,
+                "Online Follow Me did not issue a native formation order");
+        fixture.clear_queue();
+        command_enqueue100(command100::Input::Stop);
+        network_actor_unit_actions(camera);
+        require(packets100.size()==1&&packets100[0].key==0x10203002&&!state->follow,
+                "Online Halt did not cancel Follow and send the native stop");
+        field<uintptr_t>(environment,0x28248)=0;
+        command_reset100();
+        state->follow=0;
+        field<unsigned char>(unit,0x179)=0;
+    }
+    std::cout<<"PASS multiplayer formation commands: skirmish, running hold, follow and halt use the native queue.\n";
     std::cout<<"PASS possession62: R tap/hold, two native skirmish packets and cancellation\n";
     std::cout<<"PASS possession63: both Skirmish acknowledgements preserve the HUD sample\n";
     std::cout<<"PASS possession64: Deck Skirmish uses the native on/off packets and HUD acknowledgements\n";
@@ -230,6 +387,9 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     command_fire_mode100=LONG(command100::FireMode::OnCommand);command_volley100.reset();memset(command_permits100,0,sizeof command_permits100);
     unsigned char task[0x90]{};field<uintptr_t>(reinterpret_cast<uintptr_t>(task),4)=P::ptr(fixture.peer);field<unsigned>(reinterpret_cast<uintptr_t>(task),0x78)=100;field<unsigned>(reinterpret_cast<uintptr_t>(task),0x88)=130;
     command100::ActorKey peer_key{};require(command_peer100(P::ptr(fixture.peer),peer_key),"Valid peer did not pass full production ownership proof");
+    field<uintptr_t>(environment,0x28248)=environment;
+    require(!command_peer100(P::ptr(fixture.peer),peer_key),"A local volley gate affected an online peer");
+    field<uintptr_t>(environment,0x28248)=0;
     command_draw_started100(task);require(!weapon_draw_gate(task,nullptr),"Peer was ready before a successful player shot");command_on_shot100();require(weapon_draw_gate(task,nullptr),"Player shot did not release native draw wait");
     release_stage100=0;unsigned native_before=native_releases100;require(command_release_managed100(task)&&native_releases100==native_before+1,"Pre-marker native release not forwarded");
     require(command_volley100.available(peer_key),"Permission consumed before native release marker");
@@ -276,11 +436,96 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     // Native skin calls for another actor still see their original full model.
     field<uintptr_t>(P::ptr(fixture.peer_holder),0x1e4)=P::ptr(binding);field<uintptr_t>(P::ptr(fixture.peer_holder),0x14)=P::ptr(render_object);
     skin_ready_hook(fixture.peer_holder.data(),nullptr,result.data());require(!memcmp(palette,raw,sizeof raw),"Foreign model was hidden");
+    {
+        // Exercise the production skin callback with the full human rig. Movement
+        // may continue through a static action or across fresh native poses.
+        const auto saved_status=*state;
+        const auto saved_mode=field<unsigned>(possessed,0x1f0),saved_action=field<unsigned>(possessed,0x1d0),
+            saved_frame=field<unsigned>(possessed,0x1d8);
+        std::vector<unsigned char> human(48*20);
+        for(unsigned i=0;i<48;++i){
+            auto node=P::ptr(human)+20*i;
+            field<unsigned>(node,0)=unsigned(wcslen(rig89::human[i].name));
+            field<uintptr_t>(node,12)=reinterpret_cast<uintptr_t>(rig89::human[i].name);
+            field<int32_t>(node,16)=rig89::human[i].parent;
+        }
+        const unsigned sockets[]={21,17,15,18,1,2,3};
+        for(unsigned i=0;i<7;++i)field<unsigned>(P::ptr(bones),i*8+4)=sockets[i];
+        float body[48*12],once[48*12];
+        field<uintptr_t>(P::ptr(asset),0x40)=P::ptr(human);
+        field<unsigned>(P::ptr(asset),0x3c)=field<unsigned>(P::ptr(result),4)=48;
+        field<uintptr_t>(P::ptr(result),8)=reinterpret_cast<uintptr_t>(body);
+        state->heartbeat=GetTickCount64();
+        state->input=FORWARD;
+        state->before[0]=state->after[0]=0;
+        auto skin=[&](){skin_ready_hook(fixture.holder.data(),nullptr,result.data());};
+        const unsigned legs[]={5,6,9,10,12,13,16,19};
+        for(auto bone:legs)require(memcmp(NATIVE_PALETTES89[0]+12*bone,NATIVE_PALETTES89[2]+12*bone,48)!=0,
+            "Fixture needs distinct native leg samples");
+        for(bool third:{true,false})for(unsigned mode:{14u,16u,17u,8u,0u}){
+            third_person152=third;
+            state->aim_pose=state->aiming=mode==14;
+            state->weapon_phase=(mode==16||mode==17)?WEAPON_RELOAD:WEAPON_IDLE;
+            field<unsigned>(possessed,0x1f0)=mode;
+            field<unsigned>(possessed,0x1d0)=mode?33:8;
+            state->after[2]=0;
+            for(unsigned sample:{0u,0u,2u,4u}){
+                const auto& native=NATIVE_PALETTES89[sample];
+                memcpy(body,native,sizeof body);
+                state->before[2]=state->after[2];state->after[2]+=.1f;
+                field<unsigned>(possessed,0x1d8)=37+sample;
+                skin();
+                for(auto bone:legs)require(!memcmp(body+12*bone,native+12*bone,48),"Movement replaced a native leg matrix");
+                if(third)require(!memcmp(body,native,sizeof body),"Third person changed the native pose");
+                else require(memcmp(body+21*12,native+21*12,48)!=0,"First person did not exercise head hiding");
+                memcpy(once,body,sizeof body);skin();
+                require(!memcmp(once,body,sizeof body),"Repeated render changed the presented pose");
+                require(field<unsigned>(possessed,0x1d8)==37+sample&&field<unsigned>(possessed,0x1f0)==mode,
+                    "Movement presentation changed the native action clock or mode");
+            }
+            restore_soldier_pose();
+            require(!memcmp(body,NATIVE_PALETTES89[4],sizeof body),"Exit did not restore the latest native pose");
+        }
+        *state=saved_status;third_person152=0;
+        field<unsigned>(possessed,0x1f0)=saved_mode;
+        field<unsigned>(possessed,0x1d0)=saved_action;
+        field<unsigned>(possessed,0x1d8)=saved_frame;
+        field<uintptr_t>(P::ptr(result),8)=reinterpret_cast<uintptr_t>(palette);
+        field<uintptr_t>(P::ptr(asset),0x40)=P::ptr(hierarchy);
+        field<unsigned>(P::ptr(asset),0x3c)=field<unsigned>(P::ptr(result),4)=8;
+        for(unsigned i=0;i<7;++i)field<unsigned>(P::ptr(bones),i*8+4)=indices[i];
+        std::cout<<"PASS 174: native static and changing legs during travel, both views, repeated draws and exact restoration.\n";
+    }
     // Q is the stock RMB message path. Run the actual native mouse decoder and
     // cursor press/release cleanup; the window host, world refresh, allocator and
     // snapshot-copy primitives are fixture substitutions. No custom Q packet.
     HWND window=CreateWindowExW(0,L"STATIC",L"Command100 fixture",WS_POPUP,0,0,1280,720,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);require(window!=nullptr,"Hidden input fixture window");
     input_window=window;native_window_proc=&stock_window100;state->heartbeat=GetTickCount64();
+    // Simulate a surviving possession record during a return to the campaign.
+    // No OS cursor call is made. The adapter's real hooks use fixture providers.
+    {
+        foreground178=window;auto saved_cursor184=original_set_cursor;original_set_cursor=&fixture_cursor184;
+        const auto arrow=reinterpret_cast<HCURSOR>(uintptr_t(3));
+        require(possession_pointer184(window)&&!set_cursor_hook(arrow),"Live player camera lost cursor control");
+        auto prior=native_window_proc;native_window_proc=&modal_window214;
+        const auto manager=P::ptr(fixture.manager),phase=P::ptr(fixture.phase);
+        const auto active=field<uintptr_t>(manager,0x8e0),scene=field<uintptr_t>(base,0x1bc8180);
+        const auto battle=field<unsigned>(phase,0x14);
+        auto yielded=[&](){
+            require(!possession_pointer184(window)&&set_cursor_hook(arrow)==arrow,"Stale camera kept or hid pointer");
+            native_messages100.clear();
+            for(UINT m:{WM_SETCURSOR,WM_INPUT,WM_MOUSEMOVE,WM_LBUTTONDOWN,WM_LBUTTONUP})
+                weapon_window_proc(window,m,0,0);
+            require(native_messages100.size()==5,"Native window lost pointer input after leaving battle");
+        };
+        field<uintptr_t>(manager,0x8e0)=0;yielded();field<uintptr_t>(manager,0x8e0)=active;
+        field<unsigned>(phase,0x14)=3;yielded();field<unsigned>(phase,0x14)=battle;
+        field<uintptr_t>(base,0x1bc8180)=0;yielded();field<uintptr_t>(base,0x1bc8180)=scene;
+        foreground178=reinterpret_cast<HWND>(uintptr_t(1));yielded();foreground178=window;
+        require(possession_pointer184(window)&&!state->release,"Temporary loss retired the active possession");
+        foreground178=nullptr;original_set_cursor=saved_cursor184;native_window_proc=prior;native_messages100.clear();
+        std::cout<<"PASS 184: current camera, native pointer handoff, campaign return and focus recovery.\n";
+    }
     // Reproduce blanket possession UI suppression, then native modal ownership.
     require(native214::admit(base),"QoL native dependencies differ in fixture");
     {unsigned char manager214[0x60]{},widget214[0x328]{};auto manager_at214=reinterpret_cast<uintptr_t>(manager214),widget_at214=reinterpret_cast<uintptr_t>(widget214);
@@ -353,6 +598,49 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
                 "Deck released a physical keyboard placement");
         command_native_cancel100();command_window100(window,WM_KEYUP,'Q',0);
         native_messages100.clear();native_events100.clear();
+        foreground178=window;
+        auto& exchange=commander76::exchange;
+        exchange.enter({environment,P::ptr(fixture.common),P::ptr(fixture.phase),unit,state->unit_id});
+        auto assigned=exchange.state();
+        assigned.available=assigned.formation=assigned.returning=true;
+        auto handback=[&](){
+            auto changes=exchange.receive(assigned.generation);
+            require(changes.after.contains({unit,state->unit_id}),"L1 did not reclaim the delegated unit");
+            auto manual=assigned;manual.formation=manual.returning=false;
+            exchange.publish(manual);commander_wake76(window);
+        };
+        for(bool early:{false,true}){
+            exchange.publish(assigned);
+            auto before=command_native_releases100;
+            deck::placement_key171(true);
+            require(!command_placing100&&commander_input76.count,"AI-owned L1 ran before handback");
+            if(early)deck::placement_key171(false);
+            handback();
+            if(!early){
+                require(command_placing100&&deck_owns_q171,"Delayed L1 lost ownership after Commander handback");
+                deck::placement_key171(false);
+            }
+            require(command_native_releases100==before+1&&!command_placing100&&!deck_owns_q171&&
+                !(command_key_held100&command100::key_bit('Q')),"Delayed L1 failed to release exactly once");
+        }
+        exchange.publish(assigned);
+        auto rapid=command_native_releases100;
+        for(int tap=0;tap<2;++tap){deck::placement_key171(true);deck::placement_key171(false);}
+        handback();
+        require(command_native_releases100==rapid+2&&!command_placing100&&!deck_owns_q171,
+                "Rapid deferred L1 taps merged or left placement active");
+        exchange.publish(assigned);
+        deck::placement_key171(true);deck::cancel_window();handback();
+        require(!command_placing100&&!deck_owns_q171&&!(command_key_held100&command100::key_bit('Q')),
+                "Canceled deferred L1 resurfaced after handback");
+        exchange.publish(assigned);
+        weapon_window_proc(window,WM_KEYDOWN,'Q',0);
+        deck::placement_key171(true);deck::placement_key171(false);deck::cancel_window();handback();
+        require(command_placing100&&!deck_owns_q171,"Deferred physical Q lost to L1 cancellation");
+        weapon_window_proc(window,WM_KEYUP,'Q',0);
+        exchange.leave();foreground178=nullptr;
+        native_messages100.clear();native_events100.clear();
+        std::cout<<"PASS 178: Commander handback, early and late L1 release, cancellation and physical Q.\n";
         std::cout<<"PASS 171 L1 cancellation, immediate retry and physical Q ownership.\n";
     }
     require(command_window100(window,WM_KEYDOWN,'Q',0),"Third Q press after focus cleanup");state->release=1;command_native_cancel100();require(!command_placing100&&field<unsigned char>(cursor,0x5b)==0,"Ownership release retained native placement");state->release=0;command_key_held100=0;
@@ -384,16 +672,22 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     auto service102=[&](){command_follow100.next=0;state->heartbeat=GetTickCount64();process_orders(P::ptr(fixture.camera));};
     field<float>(P::ptr(fixture.peer),0x48)=11;field<float>(P::ptr(fixture.peer),0x50)=20;
     state->follow=1;command_pace102.reset();fixture.clear_queue();state->input=FORWARD;service102();
-    require(packets100.size()==1&&packets100.back().bytes[0]==1,"Follow Me did not default to the native running order");
-    state->input=FORWARD|RUN;service102();require(packets100.size()==1,"Holding sprint restarted the same Follow Me run");
-    for(unsigned i=0;i<600;++i){state->yaw=float(i);service102();require(packets100.size()==1,"Stationary gaze churned running formation");}
+    require(packets100.size()==1&&packets100.back().bytes[0]==0,"Follow Me forced a walking leader to run");
+    state->input=FORWARD|RUN;service102();
+    require(packets100.size()==2&&packets100.back().bytes[0]==1,"Held Shift did not start the formation running");
+    for(unsigned i=0;i<600;++i){state->yaw=float(i);service102();require(packets100.size()==2,"Stationary gaze churned running formation");}
+    state->input=FORWARD;service102();
+    require(packets100.size()==3&&packets100.back().bytes[0]==0,"Releasing Shift did not restore formation walking");
+    fixture.clear_queue();state->input=FORWARD|RUN;service102();
+    require(packets100.size()==1&&packets100.back().bytes[0]==1,"Second Shift press failed to restore sprint");
     run_allowed102=false;service102();require(packets100.size()==2&&packets100.back().bytes[0]==0,"Native denied player run was not matched");run_allowed102=true;
-    state->input=FORWARD;service102();require(packets100.size()==3&&packets100.back().bytes[0]==1,"Restored run eligibility did not restore Follow Me running");
+    service102();require(packets100.size()==3&&packets100.back().bytes[0]==1,"Restored run eligibility did not restore held sprint");
     state->input=0;
     field<float>(P::ptr(fixture.peer),0x48)=1;service102();require(packets100.size()==3&&command_pace102.catchup,"Lagging formation did not keep running to catch up");
     field<float>(P::ptr(fixture.peer),0x48)=8;service102();require(packets100.size()==3,"Catch-up hysteresis restarted order inside band");
     field<float>(P::ptr(fixture.peer),0x48)=10;service102();require(packets100.size()==4&&packets100.back().bytes[0]==0&&!command_pace102.catchup,"Arrived formation failed to stop running");
-    state->input=FORWARD;service102();require(packets100.size()==5&&packets100.back().bytes[0]==1,"Follow Me did not resume running when the leader moved");
+    state->input=FORWARD;service102();require(packets100.size()==4,"Walking leader restarted the formation running after catch-up");
+    state->input=FORWARD|RUN;service102();require(packets100.size()==5&&packets100.back().bytes[0]==1,"Follow Me did not match a sprint after catch-up");
     state->input=RUN;service102();require(packets100.size()==6&&packets100.back().bytes[0]==0,"Standing with Shift triggered running");
     state->input=FORWARD|BACKWARD|RUN;service102();require(packets100.size()==6,"Opposed movement inputs requested run");
     state->input=LEFT|RIGHT|RUN;service102();require(packets100.size()==6,"Opposed strafe inputs requested run");
@@ -405,7 +699,7 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
     field<float>(P::ptr(fixture.peer),0x48)=field<float>(possessed,0x48);
     field<float>(P::ptr(fixture.peer),0x50)=field<float>(possessed,0x50);
     fixture.clear_queue();state->follow=1;state->input=FORWARD|WALK_OVERRIDE;service102();
-    require(packets100.size()==1&&packets100.back().bytes[0]==0,"Explicit Deck walk did not override Follow Me run");
+    require(packets100.size()==1&&packets100.back().bytes[0]==0,"Explicit walk did not reach the formation");
     state->input=FORWARD|RUN;service102();
     require(packets100.size()==2&&packets100.back().bytes[0]==1,"Toggling sprint back on did not update the native Follow Me order");
     state->follow=0;state->input=0;command_follow100.reset();command_pace102.reset();
@@ -440,8 +734,8 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
                 "Wheel acknowledgement lost the committed Hold Here pace");
         fixture.clear_queue();service102();state->input=FORWARD;
         command_window_wheel101({0,run});process_orders(P::ptr(fixture.camera));
-        require(packets100.size()==1&&packets100[0].bytes[0]==1&&commander_input76.feedback.issued[0],
-                "Wheel Follow Me did not use the native automatic pace");
+        require(packets100.size()==1&&packets100[0].bytes[0]==0&&commander_input76.feedback.issued[0],
+                "Wheel Follow Me forced sprint on a walking leader");
     }
     state->follow=0;state->input=0;command_follow100.reset();command_pace102.reset();
     std::array<unsigned char,32> controller101{},crosshair101{};

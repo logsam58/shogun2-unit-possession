@@ -59,9 +59,13 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
         require(entry_input125(0,true)==unsigned(state->input),"Unpressed keys cancelled carried movement");
         state->aiming=1;
         require(entry_input125(0,true)==FORWARD,"Aim inherited a running gait");
-        require(entry_input125(RUN,true)==(FORWARD|RUN),"Aim erased explicit input");
+        require(entry_input125(RUN,true)==FORWARD,"Physical sprint overrode carried aim walk");
         state->aiming=0;
         require(entry_input125(0,true)==unsigned(state->input),"Aim release lost carried movement");
+        state->aiming=1;
+        require(entry_input125(LEFT|RUN,true)==LEFT&&!entry_movement125,"Aim lost strafe or retained sprint");
+        state->aiming=0;
+        require(entry_input125(LEFT|RUN,true)==(LEFT|RUN),"Aim release lost physical sprint");
         require(entry_input125(BACKWARD,true)==BACKWARD&&!entry_movement125,"Manual movement did not take over");
         InterlockedExchange(&entry_movement125,FORWARD|RUN);require(!entry_input125(0,false)&&!entry_movement125,"Exit/focus loss retained auto-move");
     }

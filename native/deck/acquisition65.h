@@ -12,7 +12,24 @@ static bool ranged_builder65(uintptr_t caller){
     return false;
 }
 static void append_ranged_group65(uintptr_t group,void* vector){
-    if(!unit||!possessed||!group||!vector)return;
+    if(!group||!vector)return;
+#ifdef S2_NETWORK_MEMBERS181
+    // The native enumeration supplies its own target. Resolve this exact
+    // group's parent and avoid taking the solo detachment lock in a peer call.
+    if(acquisition_shared203()){
+        __try{
+            const auto target=field<uintptr_t>(group,0x510);
+            if(!target||!network_members181::possible(target)||field<uintptr_t>(target,0xb9c)!=group)return;
+            uintptr_t actor{},battle{};
+            const auto independent=network_members181::lookup(target,actor,battle);
+            if(independent&&independent!=group&&squad_registered130(group,target,battle)&&
+               squad_matches130(group,actor)==0&&field<unsigned>(independent,0x18)==1)
+                original_ranged_group65(reinterpret_cast<void*>(independent),vector);
+        }__except(EXCEPTION_EXECUTE_HANDLER){}
+        return;
+    }
+#endif
+    if(!unit||!possessed)return;
     const bool take_lock=!member_sync_active130;
     if(take_lock)AcquireSRWLockShared(&member_lock130);
     __try{
@@ -31,7 +48,7 @@ static void __fastcall ranged_group65(void* group,void*,void* vector){
     InterlockedIncrement(&motion_callback_depth);
     __try{
         original_ranged_group65(group,vector);
-        if(unit&&vector&&ranged_builder65(caller))
+        if((acquisition_shared203()||unit)&&vector&&ranged_builder65(caller))
             append_ranged_group65(reinterpret_cast<uintptr_t>(group),vector);
     }__finally{InterlockedDecrement(&motion_callback_depth);}
 }

@@ -36,8 +36,8 @@ public:
   auto now=GetTickCount64();bool changed=header!=last_header||state.context!=last_context||state.page!=last_page||width!=last_w||height!=last_h;
   const bool refresh=now>=next||changed||!visible;if(refresh){bytes.assign(size_t(width)*height*4,0);Gdiplus::Bitmap surface(width,height,width*4,PixelFormat32bppPARGB,bytes.data());Gdiplus::Graphics g(&surface);g.ScaleTransform(scale,scale);
    if(header){
-    if(!deck186::draw_header(g,glyph,[&](const wchar_t* text,Gdiplus::RectF bounds,float size){auto shadow=bounds;shadow.X+=1;shadow.Y+=1;fonts.paint(g,text,shadow,size,Gdiplus::Color(220,25,21,18));fonts.paint(g,text,bounds,size,Gdiplus::Color(255,242,233,207));},true)){hide();return;}
-   }else if(!draw_help188(g,deck174::Context(state.context),state.page,glyph,[&](const wchar_t* text,Gdiplus::RectF bounds,float size,bool muted){fonts.paint(g,text,bounds,size,muted?Gdiplus::Color(255,118,62,36):Gdiplus::Color(255,53,42,29));})){hide();return;}
+    if(!deck186::draw_header(g,glyph,[&](const wchar_t* text,Gdiplus::RectF bounds,float size){auto shadow=bounds;shadow.X+=1;shadow.Y+=1;fonts.paint_caption(g,text,shadow,size,Gdiplus::Color(220,25,21,18));fonts.paint_caption(g,text,bounds,size,Gdiplus::Color(255,242,233,207));},true)){hide();return;}
+   }else if(!draw_help188(g,deck174::Context(state.context),state.page,glyph,[&](const wchar_t* text,Gdiplus::RectF bounds,float size,bool muted){fonts.paint_caption(g,text,bounds,size,muted?Gdiplus::Color(255,118,62,36):Gdiplus::Color(255,53,42,29));})){hide();return;}
    last_header=header;last_context=state.context;last_page=state.page;last_w=width;last_h=height;next=now+200;
   }
   const int x=header?int(deck186::header_left(float(client.right))):(client.right-int(width))/2,y=header?deck186::header_top:(client.bottom-int(height))/2;

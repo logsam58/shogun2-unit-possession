@@ -29,8 +29,12 @@ struct BridgeCalls {
     uint32_t(*retarget)(void*,uint32_t,const NativeVerdict&,const NativePlan*){};
     bool(*effective_pair)(void*,uint32_t,uint32_t,float&,float&){};
     bool(*retain_selected_pair)(void*,uint32_t,const NativeActor&,const NativeActor&){};
-    uint32_t(*routed152)(void*,uint32_t,const NativeActor&,const NativeActor&,const NativeVerdict&,const NativePlan*){};
+    uint32_t(*stock_prepare)(void*,uint32_t,const NativeActor&,const NativeActor&,const NativeVerdict&,const NativePlan*){};
     bool(*reserve_pair)(void*,const WitnessKey&,const NativeActor&,const NativeActor&){};
+    // Zero peeks the target and returns its token. Supplying that token
+    // consumes only the same tap and exact physical actor. Standalone pair
+    // fixtures without this port can still exercise both sides of PairGate.
+    uint32_t(*attack_target)(void*,const Owner&,uint32_t,NativeActor&){};
 };
 // Native callback coordinator. A witness migrates between engine workers;
 // the adapter serializes owned state and scopes replay to the current callback.
@@ -39,10 +43,18 @@ enum class CancelReason92:uint32_t {External=1,Owner=2,NativeIdentity=3,NativeRe
 struct CancellationStats92 {uint32_t total{},reason{};uint64_t serial{};};
 struct RegistrationStats92 {uint32_t ready{},waiting{},rejected{},reason_mask{};};
 class NativeBridge {
+    friend struct OrderedBridge181;
     Reader reader_;SelectionCalls selection_;BridgeCalls calls_;uint32_t engine_{};
     PairGate gate_{};SelectorReplay replay_{};InputEdges edges_{};
     WitnessKey key_{};SelectionInput input_{};NativeVerdict native_{};
-    NativeActor player_{},enemy_{};
+    NativeActor player_{},enemy_{},target_rider_{};
+    // The selected physical actor may be a horse. Keep the exact rider
+    // through registration, the prompt and the eventual response.
+    bool target_rider_matches(const NativeActor& enemy)const{
+        NativeActor rider{};
+        return !target_rider_.address||
+            (horse_rider(reader_,engine_,enemy,rider)&&same_actor(rider,target_rider_));
+    }
     UnitState own_facts_{},enemy_facts_{};
     bool paused_{},left_{},right_{},aligning_{};
     bool invalidate_{};
@@ -96,7 +108,7 @@ class NativeBridge {
                 reader_.get(expected.address+0x688,link)&&(link==0||link==key_.address);
         };
         if(!binding(player_,player)||!binding(enemy_,enemy)||
-           !same_actor(player,player_)||!same_actor(enemy,enemy_))mask|=128;
+           !same_actor(player,player_)||!same_actor(enemy,enemy_)||!target_rider_matches(enemy))mask|=128;
         if(!mask){player_=player;enemy_=enemy;} // Refresh native heights without changing actor identity.
         registration92_.reason_mask=mask;
         return mask?Registration92::Invalid:pending?Registration92::Waiting:Registration92::Ready;
@@ -159,7 +171,7 @@ class NativeBridge {
                 ((a==player_.address&&b==enemy_.address)||(a==enemy_.address&&b==player_.address))&&
                 actor_identity(reader_,player_.address,key_.address,engine_,player)&&
                 actor_identity(reader_,enemy_.address,key_.address,engine_,enemy)&&
-                same_actor(player,player_)&&same_actor(enemy,enemy_);
+                same_actor(player,player_)&&same_actor(enemy,enemy_)&&target_rider_matches(enemy);
         }
         NativeActor player,enemy;SelectionInput current;
         if(invalidate_||!selection_input(reader_,key_.address,engine_,current)||
@@ -173,7 +185,7 @@ class NativeBridge {
         if(!includes_player||!includes_enemy)return false;
         return actor_identity(reader_,player_.address,key_.address,engine_,player,true)&&
                actor_identity(reader_,enemy_.address,key_.address,engine_,enemy,true)&&
-               same_actor(player,player_)&&same_actor(enemy,enemy_);
+               same_actor(player,player_)&&same_actor(enemy,enemy_)&&target_rider_matches(enemy);
     }
     bool facts(const NativeActor& actor,UnitState& out)const{
         bool routing{};
@@ -200,6 +212,13 @@ public:
     bool occupied()const{return preparing92_||gate_.occupied();}
     bool take_routed152(uint32_t witness,uint64_t generation,uint32_t& answer){if(!routed_frame152_||witness!=key_.address||generation!=key_.generation)return false;routed_frame152_=false;answer=routed_answer152_;return true;}
     WitnessKey pending_key()const{return occupied()?key_:WitnessKey{};}
+    // While native alignment is pending, actor backlinks may still be
+    // empty. Revalidate the exact registered plan before continuing it.
+    bool waiting_pair175(uint32_t env,const NativeActor& player,const NativeActor& enemy){
+        return preparing92_&&!preparation_canceled92_&&!invalidate_&&env==input_.environment&&
+            same_actor(player,player_)&&same_actor(enemy,enemy_)&&
+            registration_state92(0)==Registration92::Waiting;
+    }
     bool owner_matches(const Owner& owner)const{
         return !occupied()||(owner.verified_melee&&owner.battle==key_.pair.battle&&
             owner.lease==key_.pair.lease&&owner.environment==input_.environment&&same_actor(owner.actor,player_));
@@ -242,7 +261,7 @@ public:
         }
         acquisition_stage_=1;
         bool route_candidate152=false;
-        if(!allow_prompt&&calls_.routed152&&owner.verified_melee&&calls_.routing){
+        if(!allow_prompt&&calls_.stock_prepare&&owner.verified_melee&&calls_.routing){
             SelectionInput route_input152;
             if(selection_input(reader_,witness,engine_,route_input152)&&route_input152.environment==owner.environment){
                 for(unsigned i=0;i<route_input152.count;++i){uint32_t a{};NativeActor candidate;bool routed=false;
@@ -262,13 +281,41 @@ public:
         acquisition_stage_=3;
         if(!actor_identity(reader_,owner.actor.address,witness,engine_,owned,true)||!same_actor(owned,owner.actor))
             return forward_or_reject(witness,owner.verified_melee);
-        bool participant=false;
+        const bool manual=strict_&&calls_.attack_target;
+        NativeActor requested{};
+        const uint32_t token=manual?calls_.attack_target(calls_.context,owner,0,requested):0;
+        bool participant=false,target_member=false,target_first=false;
         acquisition_stage_=4;
         for(uint32_t i=0;i<input.count;++i){uint32_t actor{};
             if(!reader_.get(input.begin+i*4,actor))return forward_or_reject(witness,owner.verified_melee);
             if(actor==owned.address)participant=true;
+            if(token&&actor==requested.address){target_member=true;target_first=!participant;}
         }
         if(!participant)return forward_or_reject(witness,owner.verified_melee);
+        // A tap names a physical enemy, never a formation. Prove membership
+        // in THIS unprepared native encounter before reading its identity.
+        // Missing targets leave the original group available for defence.
+        NativeActor target{};
+        uint32_t target_environment{},target_word{};
+        const bool targeted=target_member&&requested.address!=owned.address&&
+            actor_identity(reader_,requested.address,witness,engine_,target,true)&&same_actor(target,requested)&&
+            target.unit!=owned.unit&&target.side!=owned.side&&
+            reader_.get(target.address+0x28,target_environment)&&target_environment==owner.environment&&
+            reader_.get(target.address+0x21c,target_word)&&!target_word;
+        if(targeted&&prepared_mode_&&input.count>2){
+            // Let native sort, roles and RNG operate on the exact legal pair
+            // once. The retention port checks all backlinks and releases the
+            // other reservations. Rebuild the center and range after removal.
+            // Both bodies can be equally far from the pair center. Keep
+            // their original order for native tie-breaking and selector flags.
+            const auto& first=target_first?target:owned;
+            const auto& second=target_first?owned:target;
+            SelectionInput retained{};
+            if(!calls_.retain_selected_pair||!calls_.retain_selected_pair(calls_.context,witness,first,second)||
+               !selection_input(reader_,witness,engine_,retained)||retained.count!=2||
+               retained.environment!=input.environment||retained.context!=input.context)return 1;
+            input=retained;
+        }
         NativeVerdict selected;
         SelectionProgress progress;
         acquisition_stage_=5;
@@ -276,7 +323,6 @@ public:
             if(progress==SelectionProgress::Attempted){++replay_errors_;return 1;}
             return forward_or_reject(witness,owner.verified_melee);
         }
-        if(strict_)selected.outcome=0; // Initial registration is always a surviving exchange; QTE alone authorizes a casualty.
         // Committed native charges are forwarded before this QTE-only path.
         // A pose alone must never reorient the stock attacker or force a kill.
         const bool attacks=selected.attacker_address==owned.address;
@@ -293,9 +339,20 @@ public:
         uint32_t enemy_ranged{};
         if(!strict_&&prepared_mode_&&(!reader_.get(enemy.unit+0xf7c,enemy_ranged)||enemy_ranged))return reject_selected(input,selected);
         const bool charge=false;
+        // Check routing before sampling prompt difficulty. The native
+        // routing decision remains independent of the timing meter.
+        bool own_route=false,enemy_route=false;
+        if(!calls_.routing||!calls_.routing(calls_.context,owned.unit,own_route)||
+           !calls_.routing(calls_.context,enemy.unit,enemy_route))return reject_selected(input,selected);
+        const bool routed=calls_.stock_prepare&&(own_route||enemy_route);
+        // Native encounters can open either meter without an initiating tap.
+        // Only a pending crosshair pick restricts the outgoing opponent.
+        // Routing can reverse roles. Never spend a tap on incoming defence.
+        const bool outgoing=routed?!own_route:attacks;
+        const bool targeted_attack=outgoing&&token;
+        if(targeted_attack&&(!targeted||!same_actor(enemy,target)||(!routed&&!allow_prompt)))return 1;
         if(prepared_mode_&&input.count!=2){
-            // Select from the ORIGINAL native group exactly once, then retain
-            // its chosen pair. Never substitute a nearest enemy before selection.
+            // Untargeted native groups retain the originally selected pair.
             if(!calls_.retain_selected_pair||!calls_.retain_selected_pair(calls_.context,witness,owned,enemy))return reject_selected(input,selected);
             SelectionInput retained;uint32_t first{},selector_word{};
             if(!selection_input(reader_,witness,engine_,retained)||retained.count!=2||
@@ -304,22 +361,31 @@ public:
                bool(selector_word)!=bool(input.flags)){++replay_errors_;return 1;}
             retained.flags=input.flags;input=retained;
         }
-        UnitState own_facts,enemy_facts;
-        acquisition_stage_=8;
-        if(!facts(owned,own_facts))return reject_selected(input,selected);
-        acquisition_stage_=9;
-        if(!facts(enemy,enemy_facts))return reject_selected(input,selected);
-        if(calls_.routed152&&(own_facts.routing||enemy_facts.routing)){
+        if(routed){
             // User policy: an engaged broken/shattered player loses; otherwise
             // the engaged broken/shattered enemy loses. Native role/clip
             // selection consumes the original pair once, without a QTE event.
-            selected.outcome=5;selected.attacker_address=own_facts.routing?enemy.address:owned.address;
-            selected.defender_address=own_facts.routing?owned.address:enemy.address;
+            selected.outcome=5;selected.attacker_address=own_route?enemy.address:owned.address;
+            selected.defender_address=own_route?owned.address:enemy.address;
+            if(targeted_attack&&calls_.attack_target(calls_.context,owner,token,enemy)!=token)return 1;
             if(!replay_.arm(input,selected)){++replay_errors_;return 1;}
-            uint32_t returned=calls_.routed152(calls_.context,witness,owned,enemy,selected,nullptr);
-            if(!replay_.finish())++replay_errors_;return returned;
+            uint32_t returned=calls_.stock_prepare(calls_.context,witness,owned,enemy,selected,nullptr);
+            if(!replay_.finish()){
+                // Clean native removal can precede the selector (a lost
+                // actor or lease). Discard that attempt without stopping play.
+                if(!(returned&0xff))++replay_errors_;
+                return 1;
+            }
+            return returned;
         }
         if(!allow_prompt)return reject_selected(input,selected);
+        // Only a prompted pair needs a neutral preparation before its answer.
+        if(strict_)selected.outcome=0;
+        UnitState own_facts,enemy_facts;
+        acquisition_stage_=8;
+        if(!unit_context(reader_,owned.unit,owned.height,own_route,own_facts))return reject_selected(input,selected);
+        acquisition_stage_=9;
+        if(!unit_context(reader_,enemy.unit,enemy.height,enemy_route,enemy_facts))return reject_selected(input,selected);
         if(calls_.effective_pair){
             if(!calls_.effective_pair(calls_.context,owned.address,enemy.address,own_facts.combat_score,enemy_facts.combat_score))return reject_selected(input,selected);
             own_facts.known|=EffectiveCombat;enemy_facts.known|=EffectiveCombat;
@@ -328,6 +394,11 @@ public:
         Pair pair{owner.battle,owner.lease,owned.serial,enemy.serial,owned.unit_serial,enemy.unit_serial};
         WitnessKey key{witness,generation,pair};
         Verdict verdict{selected.outcome,attacks?owned.serial:enemy.serial,attacks?enemy.serial:owned.serial};
+        // Consume just the selecting tap. Both ordinary roles now register
+        // a neutral exchange and wait for a separate timed response.
+        target_rider_={};
+        if(manual&&attacks&&enemy.kind==Horse&&!horse_rider(reader_,engine_,enemy,target_rider_))return 1;
+        if(targeted_attack&&calls_.attack_target(calls_.context,owner,token,enemy)!=token)return 1;
         acquisition_stage_=10;
         if(prepared_mode_){
             // Reserve the exact selection internally before original prepare;
@@ -369,14 +440,17 @@ public:
     // dt is the simulation interval from the last processed sample to this
     // click, not the worker callback's wall delay. Stale prompts never advance
     // the current event or alter its armed button levels.
-    void input_sample(double dt,uint64_t serial,bool left,bool right,bool paused,bool focused,const Snapshot* visible93=nullptr){
+    void input_sample(double dt,uint64_t serial,bool left,bool right,bool paused,bool focused,const Snapshot* visible93=nullptr,Presses184 eligible={true,true}){
         if(!gate_.occupied()||serial!=gate_.snapshot().serial)return;
         if(!std::isfinite(dt)||dt<0){release(CancelReason92::InvalidInputDelta);return;}
         paused_=paused;left_=left;right_=right;
         gate_.update(key_,own_facts_,enemy_facts_,dt,paused);
         auto edge=edges_.sample(serial,left,right,!paused&&focused);
-        if(edge.left){if(visible93)gate_.press_visible93(key_,edge.serial,Button::Left,true,*visible93);else gate_.press(key_,edge.serial,Button::Left,true);}
-        if(edge.right){if(visible93)gate_.press_visible93(key_,edge.serial,Button::Right,true,*visible93);else gate_.press(key_,edge.serial,Button::Right,true);}
+        const Presses184 fresh{edge.left&&eligible.left,edge.right&&eligible.right};
+        if(!fresh.any())return;
+        const auto button=fresh.answer(gate_.snapshot().action);
+        if(visible93)gate_.press_visible93(key_,edge.serial,button,true,*visible93);
+        else gate_.press(key_,edge.serial,button,true);
     }
     void frame(const Owner& owner,double dt,bool paused,bool focused,
                uint64_t input_serial,bool left,bool right){
@@ -391,7 +465,7 @@ public:
         NativeActor player,enemy;UnitState own_facts,enemy_facts;
         if(!actor_identity(reader_,player_.address,key_.address,engine_,player,true)||
            !actor_identity(reader_,enemy_.address,key_.address,engine_,enemy,true)||
-           !same_actor(player,player_)||!same_actor(enemy,enemy_))return;
+           !same_actor(player,player_)||!same_actor(enemy,enemy_)||!target_rider_matches(enemy))return;
         // Once admitted, keep the original green window and the two native
         // participants. Unit morale/orders and transient score samples may
         // change while other soldiers are selecting encounters. Native life
@@ -404,11 +478,11 @@ public:
                 own_facts.known|=EffectiveCombat;enemy_facts.known|=EffectiveCombat;
             }
             own_facts_=own_facts;enemy_facts_=enemy_facts;
-            if(!paused&&focused&&calls_.routed152&&(own_facts.routing||enemy_facts.routing)){
+            if(!paused&&focused&&calls_.stock_prepare&&(own_facts.routing||enemy_facts.routing)){
                 NativeVerdict desired{5,own_facts.routing?enemy.address:player.address,own_facts.routing?player.address:enemy.address};
                 if(!replay_.arm(input_,desired)){release(CancelReason92::Facts);return;}
                 gate_.removed(key_.address,key_.generation);
-                routed_answer152_=calls_.routed152(calls_.context,key_.address,player,enemy,desired,prepared_mode_?plans_:nullptr);routed_frame152_=true;
+                routed_answer152_=calls_.stock_prepare(calls_.context,key_.address,player,enemy,desired,prepared_mode_?plans_:nullptr);routed_frame152_=true;
                 if(!replay_.finish())++replay_errors_;return;
             }
             // Routing still prevents a NEW encounter. An admitted encounter gets
@@ -417,9 +491,12 @@ public:
         }
         aligning_=calls_.facing_ready&&!calls_.facing_ready(calls_.context,player_.address,enemy_.address);
         gate_.update(key_,own_facts_,enemy_facts_,dt,paused);
+        // Serial zero is a level poll after the presented clicks drain.
+        // A raw down must neither settle the event nor eat a queued press.
+        if(!input_serial){edges_.observe_releases(left,right);return;}
         auto edge=edges_.sample(input_serial,left,right,!paused&&focused);
-        if(edge.left)gate_.press(key_,edge.serial,Button::Left,true);
-        if(edge.right)gate_.press(key_,edge.serial,Button::Right,true);
+        const Presses184 fresh{edge.left,edge.right};
+        if(fresh.any())gate_.press(key_,edge.serial,fresh.answer(gate_.snapshot().action),true);
     }
     void release(CancelReason92 reason=CancelReason92::External){canceled92(reason);if(preparing92_)preparation_canceled92_=true;gate_.release();}
     // Called while native hooks are still installed. Matching prepare/update

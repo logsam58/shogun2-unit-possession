@@ -76,6 +76,28 @@ inline void native_keys(unsigned char* keys,bool valid,uintptr_t image=0){
  merge_rts_keys194(keys,s,action?&chord:nullptr,image);owned_modifiers=true;
 }
 inline bool controller_held(const Sample& s,unsigned key){return key<256&&key!=VK_ESCAPE&&s.context==unsigned(deck174::Context::Possession)&&s.lease&&(s.keys[key/32]&(uint32_t(1)<<(key%32)));}
+// Treat RT and LT as one controller sample, including simultaneous presses.
+struct MouseButtons184 {bool left{},right{},seed_left{},seed_right{};};
+struct MouseHistory184 {
+ unsigned lease{},actor{},unit{};
+ MouseButtons184 sample(MouseButtons184 mouse,const Sample* pad){
+  if(!pad||!pad->lease||pad->context!=unsigned(deck174::Context::Possession)){
+   lease=0;return mouse;
+  }
+  // A missing frame is not a physical release. On reconnect or handoff,
+  // seed held triggers without masking a real mouse press on the same poll.
+  const bool seed=lease!=pad->lease||actor!=pad->actor||unit!=pad->unit;
+  lease=pad->lease;actor=pad->actor;unit=pad->unit;
+  const bool l=controller_held(*pad,VK_LBUTTON),r=controller_held(*pad,VK_RBUTTON);
+  return {mouse.left||l,mouse.right||r,seed&&l&&!mouse.left,seed&&r&&!mouse.right};
+ }
+};
+inline MouseButtons184 mouse_buttons184(){
+ static thread_local MouseHistory184 history;
+ MouseButtons184 mouse{(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0,(GetAsyncKeyState(VK_RBUTTON)&0x8000)!=0};
+ Sample pad;
+ return history.sample(mouse,read_sample(GetCurrentProcessId(),pad)?&pad:nullptr);
+}
 inline SHORT key_state(int key){
  SHORT physical=GetAsyncKeyState(key);if(key<0||key>=256)return physical;
  Sample s;if(read_sample(GetCurrentProcessId(),s)&&controller_held(s,unsigned(key)))physical=SHORT(physical|0x8000);

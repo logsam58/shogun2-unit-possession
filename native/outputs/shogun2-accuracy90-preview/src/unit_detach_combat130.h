@@ -13,6 +13,9 @@ static NativeNearby130 original_squad_nearby130;
 static void* original_heading_idle130;static void* original_heading_move130;
 static uintptr_t heading_idle_resume130,heading_move_resume130;
 static bool detached_actor_live130(uintptr_t actor){
+    // Replay detachments use their own epoch-bound registry. The live
+    // numeric buckets are empty while watching a battle.
+    if(replay_detached148(actor))return !field<uintptr_t>(actor,0x3b4);
     if(!actor||!detached_count130||!detached_buckets130[detached_bucket130(actor)])return false;
     InterlockedIncrement(&detached_proofs130);
     bool result=false,locked=!member_sync_active130;
@@ -22,7 +25,7 @@ static bool detached_actor_live130(uintptr_t actor){
             auto root=field<uintptr_t>(base,0x1bc8180),env=root?field<uintptr_t>(root,0x110):0;
             auto common=env?field<uintptr_t>(env,8):0,phase=common?field<uintptr_t>(common,0xb4):0;
             auto id=phase?field<unsigned>(phase,0x14):0;
-            result=env==r.environment&&phase==r.phase&&id>=5&&id<=8&&
+            result=env==r.environment&&!native_battle_has_network(env)&&phase==r.phase&&id>=5&&id<=8&&
                 field<uintptr_t>(actor,0x214)==r.unit&&field<unsigned>(r.unit,4)==r.unit_id&&
                 field<uintptr_t>(r.unit,0x14)==env&&unit_member130(r.unit,actor)&&
                 field<unsigned>(actor,0x1c8)==r.actor_id&&field<uintptr_t>(actor,0x20c)==r.config&&
@@ -37,7 +40,7 @@ static void personal_task130(void* task,UnitTick130 original){
     auto actor=field<uintptr_t>(reinterpret_cast<uintptr_t>(task),4);
     // A personal wall approach, traversal and landing own this soldier.
     // Formation idle/move tasks must not replace its goal with its old slot.
-    if(climb_independent200(actor))return;
+    if(climb_independent200(actor)||network_approach181::personal(actor))return;
     detached_task_actor130=detached_actor_live130(actor)?actor:0;
     __try{original(task);}__finally{detached_task_actor130=previous;}
 }

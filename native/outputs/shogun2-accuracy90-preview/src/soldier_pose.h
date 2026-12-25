@@ -36,6 +36,13 @@ static unsigned mounted_pose_sequence87;static uint64_t mounted_pose_audit_tick8
 static SRWLOCK pose_lock=SRWLOCK_INIT;
 static uintptr_t pose_actor,pose_environment;
 static uint32_t pose_actor_id,pose_unit_id;
+#ifdef S2_NETWORK_POSE181
+namespace network_pose181 {
+struct Rig { bool held{}, drawing{}, released{}, reloading{}, settled{}; unsigned draw{}; };
+static Rig render_pose(uintptr_t, unsigned);
+}
+static unsigned pose_generation181, pose_clip181;
+#endif
 static uintptr_t pose_unit,pose_config;
 static uint64_t pose_tick;
 static float pose_world[12],pose_pivot[3],pose_arrow_world[3];
@@ -128,7 +135,13 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
         if(field<unsigned char>(possessed,0xf0)!=1||field<uintptr_t>(holder,8)!=possessed||!followed(possessed,false)||
            (!mounted&&!climbing97&&field<unsigned>(possessed,0x1f0)>=18))return;
         pose_infantry_pitch101=false;
-        melee60::Request commitment;bool combat_pose96=melee_request(commitment);if(mounted&&combat_pose96){mounted_transition71.reset();return;} // Native paired animation owns the complete rig.
+        melee60::Request commitment;bool combat_pose96=melee_request(commitment);
+#ifdef S2_NETWORK_POSE181
+        const bool shared=network_actor_active();
+        if(shared)combat_pose96=network_in_exchange181()||field<uintptr_t>(possessed,0x688)!=0;
+        const auto rig=shared?network_pose181::render_pose(possessed,state->lease_generation):network_pose181::Rig{};
+#endif
+        if(mounted&&combat_pose96){mounted_transition71.reset();return;} // Native paired animation owns the complete rig.
         uintptr_t binding=field<uintptr_t>(holder,0x1e4);if(!binding)return;
         uintptr_t asset=field<uintptr_t>(binding,0x1c);if(!asset)return;
         unsigned n=field<unsigned>(result,4);uintptr_t array=field<uintptr_t>(result,8);
@@ -167,13 +180,23 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
             mounted_spine_index=7; // Profile proves Hips -> Spine and all named sockets.
         }
         memcpy(pose_before,reinterpret_cast<void*>(array),n*48);
-        if(mounted&&mounted_clock_held(possessed)){
-            heldpose::Key key{possessed,asset,binding,state->lease_generation,state->draws_started};
+        bool held=mounted&&mounted_clock_held(possessed);
+        unsigned draw=state->draws_started;
+        bool fired_or_reload=false;
+#ifdef S2_NETWORK_POSE181
+        if(shared){held=rig.held;draw=rig.draw;fired_or_reload=rig.released||rig.reloading;}
+#endif
+        if(mounted&&held){
+            heldpose::Key key{possessed,asset,binding,state->lease_generation,draw};
             if(mounted_bow_native_profile85(possessed)){
                 bool paused=field<float>(base,0x15b2448)<.001f;
+                bool settled=mounted_bow_blend_ready88();
+#ifdef S2_NETWORK_POSE181
+                if(shared)settled=rig.settled;
+#endif
                 auto result88=heldpose::apply_settled88(mounted_held_palette,mounted_acquisition88,key,
                     reinterpret_cast<float*>(array),n,parents,mounted_spine_index,indices+4,
-                    mounted_bow_blend_ready88(),mounted_blend_tick88(),paused);
+                    settled,mounted_blend_tick88(),paused);
                 if(result88==heldpose::SettleResult::Applied)InterlockedIncrement(&mounted_palette_holds);
                 else if(result88==heldpose::SettleResult::Waiting)InterlockedIncrement(&mounted_acquisition_waits88);
                 else InterlockedIncrement(&mounted_palette_failures);
@@ -186,7 +209,11 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
         for(unsigned k=0;k<3;++k)pose_pivot[k]=(field<float>(array,indices[0]*48+12+k*16)+field<float>(array,indices[1]*48+12+k*16))*0.5f;
         memcpy(pose_world,reinterpret_cast<void*>(holder+0x24),48);
         bool aiming=equipment_ranged_selected81()&&state->aiming&&(deck181::key_state(VK_RBUTTON)&0x8000)&&state->weapon_phase!=WEAPON_RELOAD;
-        if(carbine_profile&&aiming&&!mounted_carbine_pose_aim(possessed,aiming)){
+        bool lowered=carbine_profile&&aiming&&!mounted_carbine_pose_aim(possessed,aiming);
+#ifdef S2_NETWORK_POSE181
+        if(shared){aiming=aiming&&!fired_or_reload;lowered=carbine_profile&&aiming&&!rig.drawing;}
+#endif
+        if(lowered){
             aiming=false;InterlockedIncrement(&mounted_carbine_predraw_blocks72);
         }
         // Native lowering/reload still animates the arms. Keep the same look-space
@@ -238,7 +265,7 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
         if(carbine_profile&&aiming){
             ViewRay ray{};if(read_aim_frame(ray))align_mounted_carbine(reinterpret_cast<float*>(array),n,parents,indices[0],indices[1],indices+4,pose_world,ray.direction);
         }
-        if(mounted&&projectile&&!state->weapon_phase){
+        if(mounted&&projectile&&!state->weapon_phase&&!fired_or_reload){
             mountedge::Key key{possessed,holder,binding,asset,state->lease_generation};
             float step=field<float>(base,0x15b2448);
             if(mountedge::apply(mounted_transition71,key,reinterpret_cast<float*>(array),n,parents,0,indices[0],indices[1],indices+4,
@@ -252,7 +279,11 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
         // infantry and the holstered sword unchanged. Native release/reload
         // animation and collision handling remain native.
         if(mounted&&aiming&&is_bow_projectile(projectile)&&native_clip==MOUNTED_FORWARD_LEVEL&&
-           (mounted_clock_held(possessed)||state->weapon_phase==WEAPON_DRAW)){
+           (held||state->weapon_phase==WEAPON_DRAW
+#ifdef S2_NETWORK_POSE181
+             ||(shared&&rig.drawing)
+#endif
+           )){
             ViewRay ray{};float correction=0;
             if(read_aim_frame(ray))mountedshot87::align_bow(reinterpret_cast<float*>(array),n,parents,indices[0],indices[1],indices+4,pose_world,ray,correction);
         }
@@ -270,6 +301,9 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
         bool hide_arrow=is_bow_projectile(projectile)&&possessed==weapon_actor&&
             InterlockedCompareExchange(&manual_arrow_released,0,0)!=0&&
             (state->weapon_phase==WEAPON_FIRED||state->weapon_phase==WEAPON_RELOAD);
+#ifdef S2_NETWORK_POSE181
+        if(shared)hide_arrow=is_bow_projectile(projectile)&&rig.released;
+#endif
         state->arrow_visual_hidden=0;
         if(hide_arrow&&indices[4]==1&&indices[5]==2&&indices[6]==3&&parents[3]<0&&
            hide_display_arrow(reinterpret_cast<float*>(array),n,indices[6])){
@@ -289,6 +323,10 @@ static void apply_soldier_pose(uintptr_t holder,uintptr_t result){
         }
 
         pose_actor=possessed;pose_environment=environment;pose_tick=GetTickCount64();
+#ifdef S2_NETWORK_POSE181
+        pose_generation181=state->lease_generation;
+        pose_clip181=native_clip;
+#endif
         pose_actor_id=possession_lease.identity.actor_id;pose_unit=unit;pose_unit_id=possession_lease.identity.unit_id;
         pose_config=possession_lease.identity.config;pose_infantry_pitch101=infantry_look96;
         ++state->pose_updates;if(aiming)++state->pose_aim_updates;state->pose_pitch=(mounted||infantry_look96)?pitch:0;state->pose_bones=n;
@@ -313,7 +351,8 @@ static bool prepare_self_skin100(uintptr_t holder,uintptr_t result,SelfSkin100& 
            field<uintptr_t>(result,8)==pose_array&&pose_count>0&&pose_count<=256&&memcmp(reinterpret_cast<void*>(pose_array),pose_after,pose_count*48)==0){
             memcpy(reinterpret_cast<void*>(pose_array),pose_before,pose_count*48);pose_saved=false;InterlockedIncrement(&self_visibility_restores100);
         }
-        if(third_person152||!enabled||!state||state->stop||state->release||state->mode!=POSSESSED||!possession_lease.active||!possessed||
+        if(!enabled||!state||state->stop||state->release||state->mode!=POSSESSED||!possession_lease.active||!possessed||
+           (third_person152&&!shoulder_at_eye197(possession_lease.generation))||
            holder!=possession_lease.identity.holder||field<uintptr_t>(holder,8)!=possessed||!followed(possessed,false))return false;
         if(field<unsigned char>(possessed,0xf0)!=1)return false; // Native death rig remains unchanged.
         skin.lease=possession_lease.generation;skin.holder=holder;skin.result=result;skin.binding=field<uintptr_t>(holder,0x1e4);if(!skin.binding)return false;
@@ -364,9 +403,166 @@ static void native_skin_cache101(void* holder,void* result,const SelfSkin100& sk
     __finally{for(unsigned socket=0;socket<3;++socket)for(unsigned row=0;row<3;++row)
         reinterpret_cast<float*>(skin.array)[sockets[socket]*12+row*4+3]=presented[socket][row];}
 }
+#ifdef S2UP_REPLAY185_IO
+namespace replay185 {
+// A spectator has no possession lease. Keep this presentation independent
+// of live weapon poses, muzzle transforms and the native camera caches.
+// Skin callbacks never block waiting for the replay lock.
+struct SkinView185 {
+    uintptr_t env{},camera{},manager{};
+    unsigned session{};
+    Event frame{};
+    float eye[3]{};
+};
+static SkinView185 skin_view;
+static bool current_skin_view185(const SkinView185& v,Event& owner) noexcept;
+struct SkinPalette185 {
+    uintptr_t env{},holder{},table{},actor{},config{},formation{},binding{},asset{},tree{},render{},result{},array{};
+    unsigned serial{},unit_id{},session{};
+    bool applied{},reusable{};
+    float raw[48*12]{},shown[48*12]{};
+};
+static SkinPalette185 skin_palette;
+static bool same_skin185(const SkinPalette185& p){
+    const auto root=field<uintptr_t>(base,0x1bc8180);
+    return root&&field<uintptr_t>(root,0)==base+0x170d284&&field<uintptr_t>(root,0x110)==p.env&&
+        field<uintptr_t>(p.holder,0)==p.table&&field<uintptr_t>(p.holder,8)==p.actor&&
+        field<uintptr_t>(p.actor,0x28)==p.env&&
+        field<unsigned>(p.actor,0x1c8)==p.serial&&field<uintptr_t>(p.actor,0x20c)==p.config&&
+        field<uintptr_t>(p.actor,0x214)==p.formation&&field<unsigned>(p.formation,4)==p.unit_id&&
+        field<uintptr_t>(p.holder,0x1e4)==p.binding&&field<uintptr_t>(p.binding,0x1c)==p.asset&&
+        field<uintptr_t>(p.asset,0x40)==p.tree&&field<unsigned>(p.asset,0x3c)==48&&
+        field<uintptr_t>(p.holder,0x14)==p.render&&field<uintptr_t>(p.render,0x14)==p.result&&
+        field<unsigned>(p.result,4)==48&&field<uintptr_t>(p.result,8)==p.array;
+}
+static void write_head185(const SkinPalette185& p,const float* source){
+    // No stores to torso, neck, weapon or other untouched matrices.
+    for(unsigned i=0;i<48;++i)if(memcmp(p.raw+12*i,p.shown+12*i,48))
+        memcpy(reinterpret_cast<void*>(p.array+48*i),source+12*i,48);
+}
+static void retire_skin185(bool retain=false) noexcept {
+    auto& p=skin_palette;
+    if(!p.applied)return;
+    p.applied=p.reusable=false;
+    __try{
+        if(!same_skin185(p)||memcmp(reinterpret_cast<const void*>(p.array),p.shown,sizeof p.shown))return;
+        write_head185(p,p.raw);
+        p.reusable=retain;
+    }__except(EXCEPTION_EXECUTE_HANDLER){}
+}
+static void before_skin185(uintptr_t holder,uintptr_t result) noexcept {
+    auto& p=skin_palette;
+    if(!p.applied&&!p.reusable)return;
+    __try{
+        if(holder!=p.holder&&result!=p.result&&(!result||field<uintptr_t>(result,8)!=p.array))return;
+        // Native may supply the previous palette again or share a result
+        // with another holder. Its callback must see the original matrices.
+        retire_skin185();
+        p.reusable=false;
+    }__except(EXCEPTION_EXECUTE_HANDLER){}
+}
+static bool skin_person185(uintptr_t actor,uintptr_t formation,uintptr_t holder,const SkinView185& v){
+    Event owner{};
+    if(!current_skin_view185(v,owner))return false;
+    const auto& e=v.frame;
+    if(owner.kind!=Kind::owner185||owner.tick!=e.tick||owner.unit!=e.unit||owner.actor!=e.actor)return false;
+    uintptr_t rider{};
+    if(!replay147::member185(actor,formation,v.env,&rider))return false;
+    // A stale or ambiguous serial must not select both soldiers in a group.
+    for(const unsigned offset:{0x384u,0x2bcu}){
+        const auto n=field<unsigned>(formation,offset),rows=field<uintptr_t>(formation,offset+4);
+        if(n>2000||(!rows&&n))return false;
+        for(unsigned j=0;j<n;++j){
+            const auto peer=field<uintptr_t>(rows,j*4);
+            if(peer&&peer!=actor&&field<unsigned>(peer,0x1c8)==e.actor)return false;
+        }
+    }
+    if(!rider)return !owner.facing;
+    return rider==actor&&owner.facing&&field<unsigned>(field<uintptr_t>(actor,0x210),0x1c8)==owner.source;
+}
+static bool model_point(const float* p){
+ return std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2])&&
+        std::fabs(p[0])<3.f&&p[1]>-.65f&&p[1]<3.5f&&std::fabs(p[2])<3.f;
+}
+static void present_skin185(uintptr_t holder,uintptr_t result) noexcept {
+    const auto& v=skin_view;const auto& e=v.frame;
+    if(!v.env||!holder||!result||pose_saved||possession_lease.active||skin_palette.applied)return;
+    __try{
+        const auto actor=field<uintptr_t>(holder,8);
+        if(!actor||field<unsigned>(actor,0x1c8)!=e.actor||field<uintptr_t>(actor,0x28)!=v.env||
+           field<unsigned char>(actor,0xf0)!=1||!field<uintptr_t>(actor,0x20c))return;
+        if(e.kind!=Kind::land_eye185)return;
+        const auto formation=field<uintptr_t>(actor,0x214);
+        if(!formation||field<unsigned>(formation,4)!=e.unit)return;
+        const auto table=field<uintptr_t>(holder,0);
+        if(table<base||table>base+0x1d88000-16||field<uintptr_t>(table,12)!=base+0x4c56d0||
+           !skin_person185(actor,formation,holder,v))return;
+        const auto binding=field<uintptr_t>(holder,0x1e4),render=field<uintptr_t>(holder,0x14);
+        if(!binding||!render||field<uintptr_t>(render,0x14)!=result||field<unsigned>(result,4)!=48)return;
+        const auto asset=field<uintptr_t>(binding,0x1c),array=field<uintptr_t>(result,8);
+        if(!asset||!array||field<unsigned>(asset,0x3c)!=48)return;
+        const auto tree=field<uintptr_t>(asset,0x40);if(!tree)return;
+        rig89::Node nodes[48]{};int32_t parents[48]{};
+        for(unsigned i=0;i<48;++i){
+            const auto node=tree+20*i;
+            parents[i]=field<int32_t>(node,16);
+            nodes[i]={field<const wchar_t*>(node,12),field<unsigned>(node,0),parents[i]};
+        }
+        const unsigned offsets[]{0xa8,0xa4,0x9c,0xa0,0x90,0x94,0x98};unsigned bones[7]{};
+        for(unsigned i=0;i<7;++i){
+            const auto node=field<uintptr_t>(binding,offsets[i]);if(!node)return;
+            bones[i]=field<unsigned>(node,4);
+        }
+        if(!rig89::sockets(rig89::classify(nodes,48),bones))return;
+        // Camera and simulation can separate during a cut or a failed
+        // playback. Only the recorded person's own close view qualifies.
+        float eye[3]{},head[3]{},distance2{};
+        if(!firstperson101::eye_in_model(reinterpret_cast<const float*>(holder+0x24),v.eye,eye))return;
+        for(unsigned i=0;i<3;++i){
+            head[i]=field<float>(array,bones[2]*48+i*16+12);
+            if(head[i]!=field<float>(holder,0x1ac+i*4))return;
+            const float d=head[i]-eye[i];distance2+=d*d;
+        }
+        if(!model_point(head)||distance2>.36f)return;
+        auto& p=skin_palette;
+        p.env=v.env;p.holder=holder;p.table=table;p.actor=actor;p.config=field<uintptr_t>(actor,0x20c);
+        p.formation=formation;p.binding=binding;p.asset=asset;p.tree=tree;p.render=render;p.result=result;p.array=array;
+        p.serial=e.actor;p.unit_id=e.unit;p.session=v.session;p.reusable=false;
+        memcpy(p.raw,reinterpret_cast<const void*>(array),sizeof p.raw);
+        memcpy(p.shown,p.raw,sizeof p.shown);
+        if(!visibility100::hide(p.shown,p.raw,48,parents,bones[2],bones[3],bones[0],bones[1],bones+4)||
+           !same_skin185(p)||memcmp(reinterpret_cast<const void*>(p.array),p.raw,sizeof p.raw))return;
+        write_head185(p,p.shown);
+        p.applied=true;
+    }__except(EXCEPTION_EXECUTE_HANDLER){}
+}
+static void close_skin_view185() noexcept {
+    AcquireSRWLockExclusive(&pose_lock);
+    skin_view={};retire_skin185(true);
+    ReleaseSRWLockExclusive(&pose_lock);
+}
+static void open_skin_view185(const SkinView185& v) noexcept {
+    AcquireSRWLockExclusive(&pose_lock);
+    auto& p=skin_palette;
+    __try{
+        skin_view=v;
+        // Paused and distant actors may reuse their previous evaluation.
+        // Reapply only after proving both ownership and the untouched pose.
+        if(p.reusable&&v.session==p.session&&v.env==p.env&&v.frame.actor==p.serial&&
+           v.frame.unit==p.unit_id&&v.frame.kind==Kind::land_eye185&&same_skin185(p)&&
+           !memcmp(reinterpret_cast<const void*>(p.array),p.raw,sizeof p.raw))present_skin185(p.holder,p.result);
+    }__except(EXCEPTION_EXECUTE_HANDLER){}
+    p.reusable=false;
+    ReleaseSRWLockExclusive(&pose_lock);
+}
+}
+#endif
 static void __fastcall skin_ready_hook(void* holder,void*,void* result){
     AcquireSRWLockExclusive(&pose_lock);
     __try{
+#ifdef S2UP_REPLAY185_IO
+        replay185::before_skin185(uintptr_t(holder),uintptr_t(result));
+#endif
         SelfSkin100 skin{};bool owned=prepare_self_skin100(reinterpret_cast<uintptr_t>(holder),reinterpret_cast<uintptr_t>(result),skin);
         if(owned){pose_arrow_valid=false;pose_carbine_valid=false;pose_muzzle_transform_valid=false;pose_infantry_pitch101=false;}
         capture_model_eye(reinterpret_cast<uintptr_t>(holder),reinterpret_cast<uintptr_t>(result));
@@ -374,7 +570,12 @@ static void __fastcall skin_ready_hook(void* holder,void*,void* result){
         if(owned&&current_self_skin100(skin)){
             native_skin_cache101(holder,result,skin);
             finish_self_skin100(skin);
-        }else original_skin_ready(holder,result);
+        }else{
+            original_skin_ready(holder,result);
+#ifdef S2UP_REPLAY185_IO
+            if(!owned)replay185::present_skin185(uintptr_t(holder),uintptr_t(result));
+#endif
+        }
     }__finally{ReleaseSRWLockExclusive(&pose_lock);}
 }
 static void pose_manual_origin(float* origin){
@@ -382,6 +583,9 @@ static void pose_manual_origin(float* origin){
     AcquireSRWLockShared(&pose_lock);
     __try {
     if(pose_saved&&pose_actor==possessed&&pose_environment==environment&&pose_unit==unit&&
+#ifdef S2_NETWORK_POSE181
+       (!network_actor_active()||(pose_generation181==possession_lease.generation&&pose_clip181==field<unsigned>(possessed,0x1d4)))&&
+#endif
        pose_actor_id==possession_lease.identity.actor_id&&pose_unit_id==possession_lease.identity.unit_id&&
        GetTickCount64()-pose_tick<=250&&std::isfinite(state->pitch)&&followed(possessed,false)){
         uintptr_t record=bow_record(unit);
@@ -401,6 +605,10 @@ static bool posed_arrow_origin(float* origin){
     bool valid=false;AcquireSRWLockShared(&pose_lock);
     __try {
         if(pose_saved&&pose_arrow_valid&&pose_actor==possessed&&pose_environment==environment&&
+#ifdef S2_NETWORK_POSE181
+           (!network_actor_active()||(pose_unit==unit&&pose_generation181==possession_lease.generation&&
+                pose_clip181==field<unsigned>(possessed,0x1d4)))&&
+#endif
            pose_actor_id==possession_lease.identity.actor_id&&pose_unit_id==possession_lease.identity.unit_id&&
            GetTickCount64()-pose_tick<=250&&followed(possessed,false)){
             valid=true;

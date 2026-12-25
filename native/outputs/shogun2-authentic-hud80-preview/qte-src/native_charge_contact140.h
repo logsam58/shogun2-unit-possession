@@ -1,11 +1,16 @@
 #pragma once
 #include "../../shogun2-possession-cleanup-v46/src/charge_protocol146.h"
-// Included at the runtime's native identity boundary. Only a fresh owned
-// physical charge may retain its ORIGINAL encounter instead of acquiring a QTE.
+// Native charge contacts and routing exchanges
+// share the original preparation, alignment, playback and removal lifecycle.
 // One bounded lifetime record; no new selector roll, outcome, clip or damage.
 struct StockCharge140 {
     uint32_t address{},table{},environment{};uint64_t generation{},lease{},serial{};
     NativeActor player{};bool registered{};
+    // A selected pair may need several prepares before native registration.
+    NativeActor pending_enemy{};NativeVerdict pending_verdict{};
+    // Selected exchanges keep the opponent after registration. Native
+    // charge contacts have no pinned target and retain their own policy.
+    NativeActor selected_enemy{},selected_rider{};
 };
 static StockCharge140 stock_charge140;
 static __declspec(thread) uint32_t stock_charge_scope140;
@@ -55,6 +60,27 @@ static bool stock_charge_current140(uint32_t address,uint64_t generation){
         r.get(address+4,environment)&&environment==stock_charge140.environment&&
         r.get(actor+0x28,environment)&&environment==stock_charge140.environment;
 }
+static bool pending_player_pair172(){
+    const auto& s=stock_charge140;
+    const auto address=s.address;
+    uint32_t count{},a{},b{};
+    auto r=reader();
+    NativeVerdict verdict{};
+    if(!s.pending_enemy.address||!waiting_for_alignment(address)||
+       !r.get(address+0x38,count)||count!=2||!r.get(address+0x30,a)||!r.get(address+0x34,b)||
+       !((a==s.player.address&&b==s.pending_enemy.address)||(b==s.player.address&&a==s.pending_enemy.address))||
+       !r.get(address+0x80,verdict)||memcmp(&verdict,&s.pending_verdict,sizeof verdict))return false;
+    for(const auto& actor:{s.player,s.pending_enemy}){
+        NativeActor current,rider;
+        uint32_t env{},link{};
+        if(!combat_identity(r,actor.address,engine,current)||!same_actor(current,actor)||
+           (actor.kind==Horse&&!horse_rider(r,engine,current,rider))||
+           (actor.address==s.selected_enemy.address&&s.selected_rider.address&&!same_actor(rider,s.selected_rider))||
+           !r.get(actor.address+0x28,env)||env!=s.environment||
+           !r.get(actor.address+0x688,link)||(link&&link!=address))return false;
+    }
+    return true;
+}
 static bool stock_charge_pose140(){
     const auto& s=stock_charge140;auto r=reader();uint32_t count{},one{},two{},link{};uint8_t active{},playing{};
     if(!r.get(s.address+0xc,active)||active!=1||!r.get(s.address+0x38,count)||count!=2||
@@ -64,11 +90,13 @@ static bool stock_charge_pose140(){
     NativeActor p,e;auto other=one==s.player.address?two:one;
     if(!combat_identity(r,s.player.address,engine,p,false)||!same_actor(p,s.player)||
        !combat_identity(r,other,engine,e,false)||p.unit==e.unit||p.side==e.side||
+       (s.selected_enemy.address&&!same_actor(e,s.selected_enemy))||
        !r.get(p.address+0x688,link)||link!=s.address||!r.get(e.address+0x688,link)||link!=s.address)return false;
     for(auto participant:{p,e}){
         uint32_t environment{};NativeActor rider;
         if(!r.get(participant.address+0x28,environment)||environment!=s.environment||
-           (participant.kind==Horse&&!horse_rider(r,engine,participant,rider,false)))return false;
+           (participant.kind==Horse&&!horse_rider(r,engine,participant,rider,false))||
+           (participant.address==s.selected_enemy.address&&s.selected_rider.address&&!same_actor(rider,s.selected_rider)))return false;
     }
     melee60::Request next;next.pid=GetCurrentProcessId();next.lease=uint32_t(s.lease);next.serial=s.serial;
     next.player=p.serial;next.player_unit=p.unit_serial;next.player_kind=p.kind;
@@ -97,6 +125,7 @@ static bool stock_charge_target_scope140(uint32_t address){
 static bool stock_charge_dispatch140(uint32_t address,uint64_t generation,bool updating,uint32_t& answer){
     if(stock_charge140.address&&!stock_charge_current140(stock_charge140.address,stock_charge140.generation))stock_charge_clear140();
     if(stock_charge140.address&&stock_charge140.address!=address){
+        if(stock_charge140.pending_enemy.address){answer=1;return true;}
         // Do not start a QTE that steals this player's still-registered charge.
         if(stock_charge140.registered){
             uint64_t lease{};auto actor=owned_combat_actor(address,&lease);NativeActor identity;
@@ -124,7 +153,23 @@ static bool stock_charge_dispatch140(uint32_t address,uint64_t generation,bool u
     if(!stock_charge_current140(address,generation))return false;
     const auto previous=stock_charge_scope140;stock_charge_scope140=address;bool completed=false;
     __try{
-        if(updating){InterlockedIncrement(&stock_charge_updates140);answer=native_update(reinterpret_cast<void*>(address));}
+        // Native update alone cannot progress an unregistered +D0 pair.
+        // Continue the same prepare, which already has its native verdict.
+        if(stock_charge140.pending_enemy.address){
+            if(!pending_player_pair172())answer=1;
+            else{
+                answer=native_prepare(reinterpret_cast<void*>(address));
+                if(!(answer&0xff)){
+                    if(waiting_for_alignment(address)){
+                        if(!pending_player_pair172())answer=1;
+                    }else{
+                        if(!stock_charge_pose140()||!same_actor(committed_enemy,stock_charge140.pending_enemy))answer=1;
+                        stock_charge140.pending_enemy={};
+                    }
+                }
+            }
+        }else if(stock_charge140.selected_enemy.address&&!stock_charge_pose140())answer=1;
+        else if(updating){InterlockedIncrement(&stock_charge_updates140);answer=native_update(reinterpret_cast<void*>(address));}
         else {InterlockedIncrement(&stock_charge_prepares140);answer=native_prepare(reinterpret_cast<void*>(address));}
         if(answer&0xff)stock_charge_clear140();else stock_charge_heartbeat140();
         if(commitment.serial==stock_charge140.serial&&commitment.phase!=melee60::Off)publish_commitment();

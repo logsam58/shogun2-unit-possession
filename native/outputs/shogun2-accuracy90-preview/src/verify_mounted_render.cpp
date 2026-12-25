@@ -11,6 +11,8 @@ static Draw mounted_draw{};
 static bool held=true,mounted=true,live=true;
 static bool mounted_clock_held(uintptr_t actor){return held&&mounted&&live&&actor==possessed&&state->mode==2&&!state->release&&!state->stop&&!state->weapon_phase;}
 #include "mounted_render_clock.h"
+// This fixture has only a mounted archer. It never owns a foot step.
+namespace footclock188 { static bool owner(const Step&,unsigned){return false;} }
 static uintptr_t seen_asset,seen_args[4];static float seen_time;static unsigned calls;
 static uintptr_t other_holder;
 static SamplePose70 sample_entry;

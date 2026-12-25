@@ -83,6 +83,9 @@ inline bool player_encounter(const Reader& reader,uint32_t actor,uint32_t witnes
     // Only a verified unprepared participant may use that initial zero link.
     return !backlink&&!updating&&preparation_participant(reader,witness,engine,actor);
 }
+// A saved-battle observer may inspect this one native vote. It never
+// supplies a result or changes selection.
+inline thread_local NativeVerdict* recorded_vote185=nullptr;
 inline bool select_once(const Reader& reader,const SelectionCalls& calls,
                         SelectionInput& input,NativeVerdict& output,SelectionProgress* progress=nullptr){
     if(progress)*progress=SelectionProgress::NotStarted;
@@ -100,6 +103,7 @@ inline bool select_once(const Reader& reader,const SelectionCalls& calls,
     // at selector return-site3e5f7c during the original prepare invocation.
     if(progress)*progress=SelectionProgress::Attempted;
     bool ok=calls.select(calls.context,input.context,input.begin,input.end,input.flags,0,output);
+    if(ok&&recorded_vote185)*recorded_vote185=output;
     if(ok&&progress)*progress=SelectionProgress::Complete;
     return ok;
 }

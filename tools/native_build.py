@@ -161,6 +161,8 @@ def rc(source, name):
 
 def adapter(tests):
     minhook()
+    # Keep the optional timing observer out of main. Only the isolated
+    # phase tests opt in when exercising the experimental implementation.
     run(
         'adapter',
         [
@@ -184,9 +186,10 @@ def adapter(tests):
         ]
         for source in sources:
             target = TEST / (source.stem + '.exe')
-            commands.extend(
-                [compile_cpp(source, target, hooks, ADAPTER_LIBS), [target]]
-            )
+            opts = ["/DS2UP_TESTING191"] if source.stem.startswith('verify_phase') else []
+            if source.stem in ('verify_phase191', 'verify_phase_control191'):
+                opts.append('/fp:strict')
+            commands.extend([compile_cpp(source, target, hooks, ADAPTER_LIBS, opts), [target]])
         run('adapter-tests', commands)
         receipts[-1]['executables'] = len(sources)
 

@@ -103,10 +103,10 @@ static void remember(const char* data,size_t length){
 static void notify(){
     if(InterlockedCompareExchange(&notified,1,0))return;
     char detail[512]{};AcquireSRWLockShared(&lock);memcpy(detail,error_text,sizeof(detail));ReleaseSRWLockShared(&lock);
-    wchar_t message[1100]{};wcscpy_s(message,L"Private Steam Deck test181 - menu status\n\n");
+    wchar_t message[1100]{};wcscpy_s(message,L"Unit Possession - Steam Deck controls\n\n");
     wchar_t decoded[600]{};MultiByteToWideChar(CP_UTF8,0,detail,-1,decoded,600);wcscat_s(message,decoded);
-    wcscat_s(message,L"\n\nPlease photograph this message. This is a one-time failure report, not a recording or timed control test.");
-    MessageBoxW(game_window,message,L"Unit Possession - private Deck test181",MB_OK|MB_ICONWARNING);
+    wcscat_s(message,L"\n\nPlease save this message. If controls are unavailable, restart the game.");
+    MessageBoxW(game_window,message,L"Unit Possession - Steam Deck",MB_OK|MB_ICONWARNING);
 }
 static BOOL CALLBACK find_window(HWND window,LPARAM value){
     DWORD pid{};GetWindowThreadProcessId(window,&pid);RECT rect{};
@@ -184,6 +184,15 @@ struct Host {
         }buttons=modifiers183=0;wheel=0;reset_cursor();
     }
 };
+// Run on the pointer worker. A partially executed campaign shortcut also
+// owns a mouse-down. Cancel outside the client, never click the new panel.
+template<class H>static void cancel_panel_pointer184(deck178::Menu178& pointer,H& host){
+    AcquireSRWLockExclusive(&lock);
+    const bool shortcut_down=shortcut_click184.phase==3;
+    shortcut_click184={};campaign_motion.clear();
+    ReleaseSRWLockExclusive(&lock);
+    pointer.cancel_gesture(host,shortcut_down);host.clear_navigation();
+}
 template<class H>static bool menu_press181(bool campaign,bool fresh,const deck174::Edges& edges,H& host){
  if(!(edges.down&deck174::bit(deck174::Button::Menu)))return false;
  if(campaign){
@@ -242,6 +251,22 @@ static bool camera_apply181(){
  return false;
 #endif
 }
+// A fault must not orphan the battle channel when the Lua menu has gone.
+// Stay on the SDK owner thread, keep its manifest and rebuild only the policy
+// state. A signaled stop wins over recovery, including during backoff.
+template<class Run,class Reset,class Wait>
+static bool supervise177(Run run,Reset reset,Wait wait){
+    for(unsigned attempt=0;;++attempt){
+        try{run();return true;}
+        catch(const std::exception& error){
+            if(!reset())return false;
+            if(attempt==2){remember(error.what(),strlen(error.what()));return false;}
+            DWORD result=wait(attempt?250:50);
+            if(result==WAIT_OBJECT_0)return true;
+            if(result!=WAIT_TIMEOUT){remember(error.what(),strlen(error.what()));return false;}
+        }
+    }
+}
 static DWORD WINAPI worker(void*){
     frontend177::owner=GetCurrentThreadId();deck179::Menu179 policy;deck178::Menu178 pointer_policy;Host host;bool prior_pointer=false;
     host.streaming=device192::streaming();
@@ -256,9 +281,10 @@ static DWORD WINAPI worker(void*){
     auto& transport=remote155::channel();
     transport.owner_probe.store(frontend177::backend.recovery_probe169());
     const HANDLE waits[]{stop_event,transport.wake()};
-    try{for(;;){
+    const bool finished=supervise177([&]{for(;;){
         const DWORD event=waits[1]?WaitForMultipleObjects(2,waits,FALSE,8):WaitForSingleObject(stop_event,8);
-        if(event!=WAIT_TIMEOUT&&event!=WAIT_OBJECT_0+1)break;
+        if(event==WAIT_OBJECT_0)break;
+        if(event!=WAIT_TIMEOUT&&event!=WAIT_OBJECT_0+1)throw std::runtime_error("Deck input wait failed");
         auto engine=reinterpret_cast<uintptr_t>(GetModuleHandleW(L"Empire.Retail.dll"));
         HWND present188=GetForegroundWindow();DWORD present_pid188{};GetWindowThreadProcessId(present188,&present_pid188);
         guide188.tick(present_pid188==GetCurrentProcessId()?present188:nullptr,[&](unsigned slot,deck181::Glyph& glyph){return controller_channel.glyph(slot,glyph);});
@@ -313,6 +339,7 @@ static DWORD WINAPI worker(void*){
 
         auto now=GetTickCount64();auto& backend=frontend177::backend;
         host.speech=deck226::active_speech(engine);
+        const LONG camera_epoch=button_epoch183;
         const bool campaign=campaign_mode!=0&&!host.speech;const bool panel=campaign&&campaign_panel188!=0;
         // The existing startup barrier drains this frontend poll before the
         // battle adapter takes ownership. A phase-2 speech is earlier than RTS.
@@ -322,7 +349,11 @@ static DWORD WINAPI worker(void*){
         }else if(!keyboard_stop185())continue;
         InterlockedExchange(&keyboard_allowed185,campaign&&host.focused()&&native_input185.enabled?1:0);
         if(campaign!=prior_campaign){AcquireSRWLockExclusive(&lock);shortcut_click184.cancel(host);ReleaseSRWLockExclusive(&lock);policy.release(host);pointer_policy.release(host);campaign_edges.reset();campaign_buttons183.reset();help188.reset();InterlockedExchange(&campaign_actions183,0);prior_campaign=campaign;}
-        if(button_epoch_seen183!=button_epoch183){button_epoch_seen183=button_epoch183;campaign_edges.reset();campaign_buttons183.reset();help188.reset();InterlockedExchange(&campaign_actions183,0);}
+        if(button_epoch_seen183!=camera_epoch){
+            button_epoch_seen183=camera_epoch;
+            if(campaign)cancel_panel_pointer184(pointer_policy,host);
+            campaign_edges.reset();campaign_buttons183.reset();help188.reset();InterlockedExchange(&campaign_actions183,0);
+        }
         backend.select_context(campaign?deck174::Context::Campaign:deck174::Context::Menu);
         if(!backend.initialized()&&now>=next_attempt){next_attempt=now+2000;backend.open_existing(frontend177::utf8(frontend177::manifest).c_str(),true);}
         if(InterlockedExchange(&target_pending,0)){
@@ -341,31 +372,47 @@ static DWORD WINAPI worker(void*){
             // a missing Lua navigation acknowledgement must never gate A/click.
             menu_frame.left_stick={};menu_frame.buttons&=~(deck174::bit(deck174::Button::Up)|deck174::bit(deck174::Button::Down)|deck174::bit(deck174::Button::Left)|deck174::bit(deck174::Button::Right));
             deck174::Edges edges;bool armed=campaign_edges.accept(frame,sample_us,frontend177::config,edges);
-            const LONG camera_epoch=button_epoch183;
+            bool pointer_allowed=false;
+            if(campaign&&!armed)host.modifiers183=0;
             deck181::CampaignRate camera_rate;
-            AcquireSRWLockExclusive(&lock);
-            bool shortcut_owns184=shortcut_click184.phase!=0;
-            shortcut_click184.step(now,unsigned(ui_frames),host,campaign&&host.focused()&&armed&&frame.left_trigger<frontend177::config.trigger_press&&frame.right_trigger<frontend177::config.trigger_press);
-            ReleaseSRWLockExclusive(&lock);
             auto help_result188=armed?help188.sample(frame,edges,sample_us,false):deck188::HelpInput::Result{};
             deck188::presentation188.publish(unsigned(campaign?deck174::Context::Campaign:deck174::Context::Menu),help188.open,help188.page,0);
             if(help_result188.blocked){
                 campaign_buttons183.reset();
                 pointer_policy.release(host);policy.release(host);campaign_keys185.clear(true);InterlockedExchange(&campaign_actions183,0);InterlockedExchange(&back_pending,0);InterlockedExchange(&pause_pending,0);
-                AcquireSRWLockExclusive(&lock);campaign_motion.clear();ReleaseSRWLockExclusive(&lock);
+                cancel_panel_pointer184(pointer_policy,host);
                 if(!help188.open)campaign_edges.reset();
-            }else{
-            campaign_keys185.hold(campaign&&armed?unsigned(host.modifiers183):0,now,button_epoch183);
-            if(!shortcut_owns184)pointer_policy.sample(menu_frame,sample_us,frontend177::config,host,back);
-            if(back){if(DWORD(GetTickCount()-DWORD(ui_tick181))<250)InterlockedExchange(&back_pending,1);else host.escape();}
-            if(armed){
-                menu_press181(campaign,DWORD(GetTickCount()-DWORD(ui_tick181))<250,edges,host);
+            }else if(camera_epoch==button_epoch183){
+            const bool fresh=DWORD(GetTickCount()-DWORD(ui_tick181))<250;
+            const bool menu=armed&&(edges.down&deck174::bit(deck174::Button::Menu))&&(!campaign||fresh);
+            if(menu&&campaign){
+                cancel_panel_pointer184(pointer_policy,host);
+                campaign_keys185.clear(true);campaign_buttons183.reset();
+                InterlockedExchange(&campaign_actions183,0);InterlockedExchange(&back_pending,0);
+                InterlockedExchange(&next_pending,0);InterlockedExchange(&previous_pending,0);
+            }
+            AcquireSRWLockExclusive(&lock);
+            const bool shortcut_owns184=shortcut_click184.phase!=0;
+            if(!menu&&camera_epoch==button_epoch183)
+                shortcut_click184.step(now,unsigned(ui_frames),host,campaign&&host.focused()&&armed&&
+                    frame.left_trigger<frontend177::config.trigger_press&&frame.right_trigger<frontend177::config.trigger_press);
+            ReleaseSRWLockExclusive(&lock);
+            campaign_keys185.hold(campaign&&armed&&!menu?unsigned(host.modifiers183):0,now,camera_epoch);
+            if(!shortcut_owns184&&camera_epoch==button_epoch183)
+                pointer_allowed=pointer_policy.sample(menu_frame,sample_us,frontend177::config,host,back);
+            // Publish only after old pointer and shortcut cleanup. The UI
+            // thread may immediately queue Back or a cinematic advisor click.
+            if(menu&&camera_epoch==button_epoch183)menu_press181(campaign,fresh,edges,host);
+            else if(back&&!menu&&camera_epoch==button_epoch183){
+                if(fresh)InterlockedExchange(&back_pending,1);else host.escape();
+            }
+            if(armed&&!menu&&camera_epoch==button_epoch183){
                 if(campaign){
                     unsigned actions=campaign_buttons183.sample(frame,edges,sample_us,!panel);
                     if(panel)actions&=(deck183::Arts|deck183::Finance|deck183::Diplomacy|deck183::Clan|(city_details214?(deck183::Next|deck183::Previous):0));
-                    if(actions&&!shortcut_owns184)pointer_policy.release(host); // panel/selection commands cancel an owned drag safely
+                    if(actions&&!shortcut_owns184)pointer_policy.cancel_gesture(host);
                     if(actions&deck183::Next)InterlockedExchange(&next_pending,1);if(actions&deck183::Previous)InterlockedExchange(&previous_pending,1);
-                    campaign_keys185.put(actions&~deck183::Clan,now,button_epoch183);
+                    campaign_keys185.put(actions&~deck183::Clan,now,camera_epoch);
                     InterlockedOr(&campaign_actions183,LONG(actions&~(deck183::Next|deck183::Previous|(deck185::CampaignKeys::handled&~deck183::Clan))));
                     if(!panel&&campaign_frame){
                         const auto axes=campaign_axes194(frame);
@@ -382,9 +429,9 @@ static DWORD WINAPI worker(void*){
                 campaign_motion.publish(camera_rate,sample_us);
             else campaign_motion.clear();
             ReleaseSRWLockExclusive(&lock);
-            const bool pointer_allowed=armed&&!help_result188.blocked;
+            // Pointer motion remains independent of command rearming.
             const bool ui_current=DWORD(GetTickCount()-DWORD(ui_tick181))<250;
-            cursor194.tick(host.window,pointer_allowed&&!host.streaming,
+            cursor194.tick(host.window,pointer_allowed&&camera_epoch==button_epoch183&&!host.streaming,
                 (frame.buttons&deck174::bit(deck174::Button::RightPadTouch))!=0,now,[&]{
                     return campaign&&ui_current&&campaign_camera181(engine)!=0;
                 });
@@ -405,13 +452,36 @@ static DWORD WINAPI worker(void*){
         // Root initialization can precede a long intro. Absence of an early
         // frame alone is not an initialization error; report real errors only.
         if(error&&!notified&&host.focused()){policy.release(host);pointer_policy.release(host);notify();policy.normalizer.reset();}
-    }}catch(const std::exception& e){remember(e.what(),strlen(e.what()));if(host.focused())notify();}
+    }},[&]{
+        transport.clear(); // invalidate outstanding replies before admitting fresh input
+        AcquireSRWLockExclusive(&lock);
+        shortcut_click184.cancel(host);campaign_motion.clear();snapshot={};
+        ReleaseSRWLockExclusive(&lock);
+        policy.release(host);pointer_policy.release(host);
+        campaign_edges.reset();campaign_buttons183.reset();help188.reset();
+        InterlockedExchange(&campaign_actions183,0);
+        if(!keyboard_stop185()){
+            remember("Deck input recovery could not release the keyboard",sizeof("Deck input recovery could not release the keyboard")-1);
+            return false;
+        }
+        return true;
+    },[](DWORD delay){return WaitForSingleObject(stop_event,delay);});
     transport.clear();
     AcquireSRWLockExclusive(&lock);shortcut_click184.cancel(host);ReleaseSRWLockExclusive(&lock);
-    if(!keyboard_stop185()){remember("Campaign input poll could not stop",sizeof("Campaign input poll could not stop")-1);return 0;}
-    policy.release(host);pointer_policy.release(host);if(frontend177::lease.handle){deck181::Sample blank;controller_channel.publish(blank);}frontend177::stop();
+    if(!keyboard_stop185()){
+        // Retain the ownership guard. Never admit a second input owner.
+        remember("Campaign input poll could not stop",sizeof("Campaign input poll could not stop")-1);
+        notify();return 1;
+    }
+    policy.release(host);pointer_policy.release(host);if(frontend177::lease.handle){deck181::Sample blank;controller_channel.publish(blank);}
+    const bool closed=frontend177::stop();
     AcquireSRWLockExclusive(&lock);if(stop_event){CloseHandle(stop_event);stop_event=nullptr;}snapshot={};ReleaseSRWLockExclusive(&lock);
-    InterlockedExchange(&running,0);return 0;
+    if(!closed){
+        remember("Steam Input could not close",sizeof("Steam Input could not close")-1);
+        notify();return 1;
+    }
+    if(!finished&&!stopping)notify();
+    InterlockedExchange(&running,0);return finished?0:1;
 }
 static bool prepare(){
     if(!device192::enabled())return false;

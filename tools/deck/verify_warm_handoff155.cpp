@@ -3,6 +3,7 @@
 #include "verify_context_backend181.cpp"
 #include "../../native/deck/remote_input155.h"
 #include <algorithm>
+#include <atomic>
 #include <thread>
 #include <vector>
 
@@ -85,6 +86,8 @@ int wmain(int argc,wchar_t** argv){
     const HANDLE initial=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     const HANDLE reply=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     assert(stop&&initial&&reply&&channel.wake());
+    std::atomic<uint64_t> replied_generation{0};
+    uint64_t expected_generation=0;
     std::thread worker([&]{
         SteamBackend sampler;
         assert(sampler.select_context(Context::Campaign));
@@ -101,7 +104,10 @@ int wmain(int argc,wchar_t** argv){
             if(!channel.request(request))continue;
             assert(sampler.select_context(request.context));
             const bool usable=sampler.sample(clock_us(),true,f);
-            if(channel.publish(request,f,sampler.state(),usable))assert(SetEvent(reply));
+            if(channel.publish(request,f,sampler.state(),usable)){
+                replied_generation.store(request.generation);
+                assert(SetEvent(reply));
+            }
         }
         assert(sampler.close());
     });
@@ -112,7 +118,16 @@ int wmain(int argc,wchar_t** argv){
         for(const auto context:{Context::RTS,Context::Possession,Context::Menu,Context::Campaign}){
             const auto began=clock_us();
             assert(channel.receive(window,context,[&]{return began;},frame,status)==Result::Reset);
-            assert(WaitForSingleObject(reply,5000)==WAIT_OBJECT_0);
+            // Consuming a frame also requests another sample. A notification
+            // for that old context can outlive Reset. Only wait for the new
+            // generation, with the same total timeout and first-frame checks.
+            ++expected_generation;
+            const auto deadline=GetTickCount64()+5000;
+            do{
+                const auto now=GetTickCount64();
+                assert(now<deadline);
+                assert(WaitForSingleObject(reply,DWORD(deadline-now))==WAIT_OBJECT_0);
+            }while(replied_generation.load()!=expected_generation);
             const auto completed=clock_us();
             assert(channel.receive(window,context,[&]{return completed;},frame,status)==Result::Ready);
             assert(status==BackendState::Ready&&frame.sequence>previous_sequence&&frame.epoch>previous_epoch);

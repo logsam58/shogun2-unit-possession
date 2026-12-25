@@ -6,6 +6,7 @@
 #undef main
 #include "native_group_fixture148.h"
 static unsigned cell_coordinates148[2]{};
+static void __fastcall unit_provider185(void*,void*){}
 static bool blocked_scene148;
 static unsigned cell_calls148,collision_calls148;
 static void provide_cell148(void* out){
@@ -79,7 +80,36 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
     grid_roots[0]=P::ptr(nodes);field<uintptr_t>(P::ptr(grid),0)=reinterpret_cast<uintptr_t>(grid_roots);field<uintptr_t>(P::ptr(f.common),0xa8)=P::ptr(grid);
     equipment_ranged81=0;equipment_slot81=equipment81::Melee;state->heartbeat=GetTickCount64();state->input=FORWARD|RUN;
     require(MH_Initialize()==MH_OK,"Personal charge hooks init");create_unit_detach130();require(MH_EnableHook(MH_ALL_HOOKS)==MH_OK,"Personal charge hooks enable");charge_mapping146();
-    sync_members130(unit);require(proximity_squad147(actor)==ip&&field<uintptr_t>(actor,0x3b4)==ip,"Far actor did not have independent native participation");
+    // Even a rejected attack can move its soldier to an independent squad
+    // during charge admission, before the ordinary membership sync runs.
+    replay147::installed=true;
+    unsigned recorder185[32]{};
+    field<uintptr_t>(environment,0x2825c)=uintptr_t(recorder185);
+    field<unsigned>(environment,0x282bc)=0;
+    replay147::start_tick(environment,nullptr);
+    field<unsigned>(environment,0x282bc)=1;
+    const auto native_unit_tick185=original_unit_tick130;
+    original_unit_tick130=reinterpret_cast<UnitTick130>(&unit_provider185);
+    charge_reset139();charge_probe_tick148=0;blocked_scene148=true;
+    charge_physical_input148=charge_intent199(FORWARD|RUN,true,false,true);
+    unit_tick130(reinterpret_cast<void*>(unit),nullptr);
+    require(!charge_input_locked146()&&replay147::captured.size()==2&&
+            replay147::captured[0].kind==exactreplay147::Kind::create_squad&&
+            replay147::captured[1].kind==exactreplay147::Kind::transfer_member&&
+            replay147::captured[1].occurrence==1&&replay147::captured[1].boundary==exactreplay147::Boundary::before_unit,
+            "Pre-charge squad sync was omitted on rejected attack");
+    charge_physical_input148=0;charge_probe_tick148=0;blocked_scene148=false;
+    require(proximity_squad147(actor)==ip&&field<uintptr_t>(actor,0x3b4)==ip,"Far actor did not have independent native participation");
+    const auto saved_player_radius=field<float>(actor,0x58),saved_enemy_radius=field<float>(enemies[2],0x58);
+    field<float>(actor,0x58)=field<float>(enemies[2],0x58)=.5f;
+    bool contact=false;
+    require(probe_combat_enemy73(actor,&contact)&&!contact,"A fight four metres behind took over walking");
+    field<float>(enemies[2],0x50)=-.95f;
+    require(probe_combat_enemy73(actor,&contact)&&contact,"Direct personal contact lost footwork");
+    field<float>(enemies[2],0x50)=-1.1f;
+    require(probe_combat_enemy73(actor,&contact)&&!contact,"Contact lingered after separation");
+    field<float>(actor,0x58)=saved_player_radius;field<float>(enemies[2],0x58)=saved_enemy_radius;
+    field<float>(enemies[2],0x50)=-4.f;
     const auto before_probe73=f.actor;
     require(probe_combat_enemy73(actor),"Nearby enemy behind the soldier was missed");
     field<float>(enemies[2],0x50)=-6.f;
@@ -129,7 +159,13 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
     require(!charge_input_locked146(),"An older possession lease contributed to a hold");
     publish(0,generation,1360);publish(pressed,generation,1400);publish(pressed,generation,1549);
     require(!charge_input_locked146(),"Charge started before the hold threshold");
-    publish(pressed,generation,1550);
+    charge_physical_input148=hold.sample(pressed,generation,1550);
+    unit_tick130(reinterpret_cast<void*>(unit),nullptr);
+    require(replay147::captured.size()>=3&&replay147::captured[2].kind==exactreplay147::Kind::charge185&&
+            replay147::captured[2].occurrence==2&&replay147::captured[2].target==88&&replay147::captured[2].source==99,
+            "Missing or misplaced native player charge");
+    original_unit_tick130=native_unit_tick185;
+    replay147::installed=false;
     require(charge_input_locked146()&&state->follow==1,"Held attack did not start native charge or altered Follow Me");
     std::cout<<"PASS: an attack tap never arms a charge; current sprint plus held attack starts it.\n";
     if(!charge_input_locked146()||!charge_native_task146(actor))std::cerr<<"Start stage cells="<<cell_calls148<<" candidates="<<charge_candidates148<<" eligible="<<charge_eligibility148<<" starts="<<charge_starts139<<" returns="<<charge_returns146<<" errors="<<charge_errors139<<" reject="<<charge_reject148<<" target="<<charge_control146.proof.target<<" task="<<std::hex<<field<uintptr_t>(actor,0x250)-base<<" present="<<unsigned(field<unsigned char>(actor,0x2e8))<<" done="<<unsigned(field<unsigned char>(actor,0x258))<<std::dec<<"\n";
@@ -267,6 +303,9 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
     field<uintptr_t>(P::ptr(horse_holder),8)=h;field<uintptr_t>(P::ptr(peer_horse_holder),8)=ph;field<unsigned>(P::ptr(f.view),0x18)=4;field<uintptr_t>(P::ptr(f.view),0x1c)=reinterpret_cast<uintptr_t>(holders);
     field<unsigned>(actor,0x1f0)=29;state->mode=POSSESSED;require(followed(actor,true),"Fresh independent mounted charge lease");state->lease_generation=possession_lease.generation;state->heartbeat=GetTickCount64();
     field<unsigned char>(enemies[0],0xf0)=field<unsigned char>(enemies[1],0xf0)=1;
+    combat_presence73={};
+    refresh_combat_presence73();
+    require(combat_enemy_near73(),"Mounted attack could cheer next to a live opponent");
     charge_reset139();charge_physical_input148=charge_intent199(FORWARD|RUN,true,false,true);charge_probe_tick148=0;charge_boundary146(unit,false);
     require(charge_input_locked146()&&charge_native_task146(h)&&field<uintptr_t>(h+0x250,0x1c)==enemies[0]&&field<uintptr_t>(actor,0x250)==base+0x15e1b34,"Independent mounted trigger lost real nearest target or original rider propagation");
     require(field<uintptr_t>(h,0x3b4)!=formation&&!field<uintptr_t>(actor,0x3b4)&&!field<unsigned>(unit,0x9ec),"Mounted charge required unit order or duplicated rider formation membership");

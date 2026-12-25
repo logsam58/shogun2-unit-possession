@@ -18,9 +18,16 @@ static volatile LONG keyboard_wall98;static unsigned keyboard_wall_held98;
 static volatile LONG keyboard_held84,keyboard_polls84,keyboard_blocked84,keyboard_last_mask84,keyboard_failures84;
 static bool keyboard_fps84(){return enabled&&state&&state->mode==POSSESSED&&!state->stop&&!state->release&&!native214::modal(base);}
 static bool __cdecl keyboard_poll84(){
+#ifdef S2UP_TESTING191
+    const auto stamp191=phase191::diagnostic::recorder.on()?phase191::diagnostic::timestamp():0;
+#endif
     bool valid=original_keyboard_poll84();
     auto current=reinterpret_cast<std::uint8_t*>(base+0x1b30f58);
     auto previous=reinterpret_cast<std::uint8_t*>(base+0x1b31058);
+#ifdef S2UP_TESTING191
+    if(stamp191 && valid && input_window && GetForegroundWindow()==input_window && !native214::modal(base))
+        phase191::diagnostic::recorder.keyboard(current,stamp191);
+#endif
     // Owning-window K uses the same cycle as View. Mask native duplication
     // during possession, draining held K on exit; RTS keeps the stock toggle.
     hudcycle198::filter(current,previous,keyboard_fps84(),valid);

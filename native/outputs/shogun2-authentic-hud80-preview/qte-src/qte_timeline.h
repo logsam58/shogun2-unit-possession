@@ -57,6 +57,9 @@ struct Click {
     double simulation{};
     bool left{},right{},focused{},paused{};
     bool visible93{};Snapshot shown93{};
+    // Legacy level samples rely on the bridge's own edge detector. The
+    // presentation worker also knows which buttons rose on this exact poll.
+    Presses184 eligible{true,true};
 };
 // External synchronization belongs to the adapter. On overflow, the prompt
 // must be canceled rather than accepting incomplete button/timing history.

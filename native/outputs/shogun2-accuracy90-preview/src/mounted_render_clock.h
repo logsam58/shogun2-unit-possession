@@ -38,14 +38,17 @@ static bool render_hold_valid70(const RenderHold70& scope,uintptr_t animation){
             field<uintptr_t>(field<uintptr_t>(mounted_draw.animation,4),0x50)==animation;
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
+#include "../../../deck/infantry_clock188.h"
 static void __fastcall holder_refresh_hook70(void* holder,void*,uintptr_t a,uintptr_t b,uintptr_t c,uintptr_t d,
                                             uintptr_t e,uintptr_t f,float g,uintptr_t h){
     auto previous=render_hold70;
+    const auto prior_foot=footclock188::scope;
+    footclock188::scope={uintptr_t(holder),c};
     // An unrelated nested holder must mask, rather than inherit, our scope.
     render_hold70=render_hold_for70(reinterpret_cast<uintptr_t>(holder));
     if(render_hold70.actor)InterlockedIncrement(&render_scopes70);
     __try {original_holder_refresh70(holder,a,b,c,d,e,f,g,h);}
-    __finally {render_hold70=previous;}
+    __finally {footclock188::scope=prior_foot;render_hold70=previous;}
 }
 static uintptr_t __fastcall sample_pose_hook70(void* animation,void*,uintptr_t a,float time,uintptr_t b,uintptr_t c,uintptr_t d){
     if(std::isfinite(time)&&render_hold_valid70(render_hold70,reinterpret_cast<uintptr_t>(animation))){
@@ -64,6 +67,7 @@ static void log_mounted_render70(std::ostream& log){
        <<",\"holder\":"<<sample.holder<<",\"animation\":"<<sample.animation<<",\"native_time\":"<<sample.native_time<<",\"held_time\":"<<sample.held_time<<"}\n";
 }
 static void create_mounted_render_hooks70(){
+    footclock188::create();
     const unsigned char holder[]={0x55,0x8b,0xec,0x83,0xe4,0xf0,0x81,0xec,0xb8,1,0,0};
     const unsigned char sample[]={0xf3,0x0f,0x10,0x44,0x24,8,0x8d,0x44,0x24,0xf8};
     require(!memcmp(reinterpret_cast<void*>(base+0x4dd950),holder,sizeof holder)&&

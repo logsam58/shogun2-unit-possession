@@ -103,6 +103,11 @@ static BOOL CALLBACK begin165(PINIT_ONCE,void*,void**){
     return TRUE; // Fixture must never load gameplay, hooks or a HUD.
 #else
     if(!startup160::publish(true))return FALSE; // Third-person by default; P switches. No chooser.
+    // The Lua menu is optional. Its reader also owns the battle channel,
+    // so give a missing reader one more start before handing off to battle.
+    // prepare() serializes ownership and reports failure without blocking
+    // the normal keyboard/mouse fallback. Respect explicit stop requests.
+    if(device192::enabled()&&!menu181::stopping&&!menu181::running)menu181::prepare();
     HANDLE thread=CreateThread(nullptr,0,integrated_worker,module165,0,nullptr);
     if(!thread)return FALSE;CloseHandle(thread);return TRUE;
 #endif

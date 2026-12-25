@@ -13,7 +13,7 @@ static SHORT physical143(int key){return key==VK_RBUTTON?SHORT(0x8000):0;}
 int main(){SetUnhandledExceptionFilter(&fault100);try{
  NativeFixture100 f;using P=NativeFixture100;state->heartbeat=GetTickCount64();
  HWND window=CreateWindowExW(0,L"STATIC",L"Input143",WS_POPUP,0,0,1280,720,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
- require(window!=nullptr,"Hidden fixture window");input_window=window;equipment_slot81=equipment81::Ranged;
+ require(window!=nullptr,"Hidden fixture window");input_window=foreground178=window;equipment_slot81=equipment81::Ranged;
  state->actor_id=field<unsigned>(possessed,0x1c8);bow_reset142();bow_family142=1;
  weapon_window_proc(window,WM_LBUTTONDOWN,0,0);require(!state->fire_request,"Window DOWN bypassed bow hold/release");
  bow_sample142(true,true);require(!state->fire_request,"Worker duplicated window DOWN");
@@ -58,6 +58,6 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
   require(command_feedback100==command100::Feedback::Holding&&packets100.size()==2,"Z failed above native terrain");
   require(packets100[0].point.position[0]==10&&packets100[0].point.position[2]==20&&packets100[0].shorts[0]==command100::bearing(.7f)&&packets100[0].bytes[0]==unsigned(run)&&packets100[1].bytes[0]==1,"Z changed captured anchor/facing/gait/guard");
  }
- input_window=nullptr;DestroyWindow(window);bow_reset142();
+ input_window=foreground178=nullptr;DestroyWindow(window);bow_reset142();
  std::cout<<"PASS: actual window and duplicate worker bow edges; quick/full/intermediate positive shot binding, no-marker native raise metadata, invalid/unknown refusal, immediate non-bows; production Z native projection at four heights and both gaits.\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

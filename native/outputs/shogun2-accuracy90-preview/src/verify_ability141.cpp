@@ -41,6 +41,16 @@ int main(){SetUnhandledExceptionFilter(&fault100);try{
      "Use followed by cycle activated the wrong ability");
  ability_reset141();f.clear_queue();ability_process141(P::ptr(f.camera));
  ability_request141={state->lease_generation,1,{1}};ability_process141(P::ptr(f.camera));require(shared.selected==1&&packets100.empty(),"T cycle activated ability");
+ // Start the online case on the first available ability, independent of the cycle tests.
+ ability_reset141();
+ field<uintptr_t>(environment,0x28248)=environment;
+ ability_request141={state->lease_generation,1,{2}};
+ network_actor_unit_actions(P::ptr(f.camera));
+ require(packets100.size()==1&&packets100[0].integers[0]==39&&packets100[0].integers[1]==0,
+         "Online ability input did not reach the native whole-unit queue");
+ require(f.actor==actor_before,"Online ability input wrote actor state before native dispatch");
+ field<uintptr_t>(environment,0x28248)=0;
+ f.clear_queue();
  equipment_ranged81=1;equipment_slot81=equipment81::Ranged;field<unsigned>(possessed,0x1f0)=8;field<float>(base,0x15b2448)=.04f;
  field<unsigned char>(array+2*0x282c,0x18)=1;sample={};ability_collect141(sample);f.clear_queue();state->weapon_phase=WEAPON_DRAW;require(!ability_send141(sample,1)&&packets100.empty(),"Ammo changed inside committed draw");state->weapon_phase=0;
  sample={};ability_collect141(sample);f.clear_queue();require(ability_send141(sample,1)&&packets100.size()==2&&packets100[0].integers[0]==26&&packets100[0].integers[1]==1&&packets100[1].integers[0]==23&&packets100[1].integers[1]==0,"Ammo transaction did not disable old style before activating new");

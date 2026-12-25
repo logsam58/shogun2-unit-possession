@@ -61,6 +61,7 @@ struct View {
     unsigned aim_pose{},weapon_phase{},kind{},equipment_error{};
     bool equipment_known{},has_ranged{},crouch_supported{},crouched{},pending{};
     bool hidden{},arrow_camera{};
+    float balance200{-1.f};
     LauncherSight123 launcher_sight{};
     unsigned slot{},styles{};std::wstring ammunition;
     bool ammunition_known{};ammo83::Status ammunition_state{};
@@ -319,10 +320,19 @@ inline void key_image(Graphics& g,const wchar_t* label,RectF r){
     GraphicsPath shape;round_rect(shape,r,3);SolidBrush paper(Color(255,231,226,205));Pen rim(Color(255,95,80,57),1.1f);
     g.FillPath(&paper,&shape);g.DrawPath(&rim,&shape);Pen highlight(Color(255,255,251,233),1.f);
     g.DrawLine(&highlight,r.X+4,r.Y+3,r.GetRight()-4,r.Y+3);g.DrawLine(&rim,r.X+4,r.GetBottom()-3,r.GetRight()-4,r.GetBottom()-3);
-    text(g,label,r.X+6,r.Y+2,r.Width-11,r.Height-4,14,ink());
+    native_fonts.paint_caption(g,label,RectF(r.X+4,r.Y+2,r.Width-8,r.Height-4),14,ink(),true);
 }
 inline void mouse_image(Graphics& g,RectF r,bool left,bool active=true){
-    if(deck181::controller_present()){key_image(g,left?L"RT":L"LT",r);return;}
+    if(deck181::controller_present()){
+        const auto label=left?L"RT":L"LT";
+        if(deck181::draw_key(g,label,r))return;
+        // When Steam has no glyph, retain a legible centered trigger prompt.
+        const RectF cap(r.X,r.Y+(r.Height-r.Width)*.5f,r.Width,r.Width);
+        GraphicsPath shape;round_rect(shape,cap,7.f);SolidBrush paper(Color(255,231,226,205));
+        Pen rim(Color(255,85,67,40),1.5f);g.FillPath(&paper,&shape);g.DrawPath(&rim,&shape);
+        text(g,label,cap.X+15,cap.Y+4,cap.Width-16,cap.Height-8,28,active?red():muted(),true);
+        return;
+    }
     GraphicsPath shape;round_rect(shape,r,r.Width*.43f);SolidBrush paper(Color(255,228,223,201)),pressed(active?red():muted());
     g.FillPath(&paper,&shape);GraphicsState clip=g.Save();g.SetClip(&shape,CombineModeIntersect);
     g.FillRectangle(&pressed,left?r.X:r.X+r.Width*.5f,r.Y,r.Width*.5f,r.Height*.49f);g.Restore(clip);
@@ -736,10 +746,10 @@ inline void draw_unit_card(Graphics& g,const Assets& a,const View& v,const hudla
 }
 
 
-inline constexpr float ink_panel_width=220.f,ink_panel_right=18.f;
+inline constexpr float ink_panel_width=260.f,ink_panel_right=18.f;
 inline const Color ink_ivory(255,242,232,209),ink_gold(255,212,181,113);
 inline void ink_label(Graphics& g,const wchar_t* label,RectF box,float size,Color color=ink_ivory){
-    native_fonts.paint(g,label,box,size,color,false,true,false,12);
+    native_fonts.paint_caption(g,label,box,size,color);
 }
 
 inline void ink_rule(Graphics& g,RectF panel,float top){
@@ -754,14 +764,13 @@ inline void ink_action(Graphics& g,RectF panel,float y,const wchar_t* key,const 
     else key_image(g,key,RectF(x,panel.Y+y,key_width,24));
     const float text_x=x+key_width+11;
     const RectF caption(text_x,panel.Y+y,panel.GetRight()-17-text_x,24);
-    if(wcscmp(key,L"MMB")==0||wcscmp(key,L"R3")==0)
-        native_fonts.paint_caption(g,label,caption,15,color,false,true);
-    else ink_label(g,label,caption,15,color);
+    ink_label(g,label,caption,15,color);
 }
 
 inline void ink_orders(Graphics& g,const Assets& a,const View& v,const hudlayout108::Layout& layout){
     const bool desktop=!v.controller_ui;
-    const float height=desktop?(v.bow?383.f:357.f):(v.bow?259.f:233.f);
+    const float split=desktop?247.f:122.f;
+    const float height=split+(desktop?(v.bow?178.f:153.f):151.f);
     const RectF box(layout.width-ink_panel_right-ink_panel_width,
         (layout.height-height)*.5f,ink_panel_width,height);
     panel(g,a,box,PanelFinish::Ink);
@@ -773,8 +782,9 @@ inline void ink_orders(Graphics& g,const Assets& a,const View& v,const hudlayout
     else{
         const wchar_t* labels[]={L"Unit orders",L"Advance ordered",L"Formation ordered",L"Unit stopped",
             L"Holding here",L"Following you",L"Follow ended",L"Hold fire",L"Fire at will",L"Fire on command",
-            L"No ground target",L"Command unavailable",L"Command unavailable"};
-        static_assert(sizeof labels/sizeof *labels==unsigned(command100::Feedback::Unavailable)+1);
+            L"No ground target",L"Command unavailable",L"Command unavailable",L"Unit orders",L"Unit orders",
+            L"MP waiting",L"MP linked",L"MP build mismatch"};
+        static_assert(sizeof labels/sizeof *labels==unsigned(command100::Feedback::Mismatch181)+1);
         if(unsigned(feedback)<sizeof labels/sizeof *labels)heading=labels[unsigned(feedback)];
     }
     ink_label(g,heading,RectF(box.X+17,box.Y+12,box.Width-34,24),16,ink_gold);
@@ -788,30 +798,31 @@ inline void ink_orders(Graphics& g,const Assets& a,const View& v,const hudlayout
         const auto* hold=feedback==command100::Feedback::SkirmishOn||feedback==command100::Feedback::SkirmishOff
             ?skirmish:L"Hold for skirmish";
         ink_action(g,box,40,L"Q",L"Move / attack");
-        ink_action(g,box,65,L"Z",L"Hold here",32,v.commands_known&&v.commands.move_mode==3?ink_gold:ink_ivory);
-        ink_action(g,box,90,L"C",L"Follow me",32,v.following?ink_gold:ink_ivory);
-        ink_action(g,box,115,L"R",tap.c_str(),32,v.commands_known?ink_gold:ink_ivory);
-        ink_action(g,box,140,L"R",hold);
-        ink_action(g,box,165,L"Right Alt",L"AI Commander",78);
-        ink_label(g,L"(Experimental)",RectF(box.X+68,box.Y+188,box.Width-85,17),13);
+        ink_action(g,box,65,L"E",L"Stop unit");
+        ink_action(g,box,90,L"Z",L"Hold here",32,v.commands_known&&v.commands.move_mode==3?ink_gold:ink_ivory);
+        ink_action(g,box,115,L"C",L"Follow me",32,v.following?ink_gold:ink_ivory);
+        ink_action(g,box,140,L"R",tap.c_str(),32,v.commands_known?ink_gold:ink_ivory);
+        ink_action(g,box,165,L"R",hold);
+        ink_action(g,box,190,L"Right Alt",L"Hold for Commander",68);
+        ink_action(g,box,215,L"V",L"Change wheel");
     }else{
-        ink_action(g,box,40,L"Q",L"Move / attack");
-        ink_action(g,box,66,L"R1",L"Hold for wheel");
+        ink_action(g,box,40,L"L1",L"Move / attack");
+        ink_action(g,box,66,L"R1",L"Hold for orders");
         ink_action(g,box,92,L"L5",feedback==command100::Feedback::SkirmishOn||feedback==command100::Feedback::SkirmishOff
             ?skirmish:L"Hold for skirmish");
     }
-    const float split=desktop?208.f:122.f;
     ink_rule(g,box,split);
     ink_label(g,L"Possession",RectF(box.X+17,box.Y+split+6,box.Width-34,21),16,ink_gold);
-    ink_action(g,box,split+28,L"3",L"Pause / resume");
-    ink_action(g,box,split+52,L"4",desktop?L"Slow / normal":L"Slow / pause / play");
+    ink_action(g,box,split+28,desktop?L"3":L"R5",L"Pause / resume");
+    ink_action(g,box,split+52,desktop?L"4":L"R4",desktop?L"Slow / normal":L"Slow / pause / play");
     if(desktop){
-        ink_action(g,box,split+76,L"Tab",L"Switch perspective",42);
-        ink_action(g,box,split+100,L"Caps Lock",L"Back to RTS",88);
-        if(v.bow)ink_action(g,box,split+124,L"MMB",L"Hold to follow arrow");
+        ink_action(g,box,split+76,L"Tab",L"Switch view",44);
+        ink_action(g,box,split+100,L"K",L"Cycle HUD");
+        ink_action(g,box,split+124,L"Caps Lock",L"Back to RTS",88);
+        if(v.bow)ink_action(g,box,split+148,L"MMB",L"Hold to follow arrow");
     }else{
-        ink_action(g,box,split+76,L"F10",L"Exit possession");
-        if(v.bow)ink_action(g,box,split+102,L"R3",L"Hold to follow arrow");
+        ink_action(g,box,split+76,L"R3",v.bow?L"Hold for view or arrow":L"Hold to switch view");
+        ink_action(g,box,split+102,L"Y",L"Back to RTS");
     }
 }
 
@@ -837,9 +848,9 @@ inline void ink_ability(Graphics& g,const Assets& a,const View& v,const hudlayou
     ink_label(g,status,RectF(x+67,y+39,box.Width-83,20),14,
         v.abilities.error?Color(255,232,160,131):ready?Color(255,190,209,145):ink_ivory);
     ink_rule(g,box,64);
-    ink_action(g,RectF(x,y,box.Width*.54f,box.Height),70,L"T",L"Next");
-    ink_action(g,RectF(x+box.Width*.48f,y,box.Width*.52f,box.Height),70,L"G",
-        item.flags&ability141::Active?L"End":L"Use");
+    ink_action(g,RectF(x,y,box.Width*.54f,box.Height),70,v.controller_ui?L"Up":L"T",L"Next");
+    ink_action(g,RectF(x+box.Width*.48f,y,box.Width*.52f,box.Height),70,v.controller_ui?L"Down":L"G",
+        item.flags&ability141::Active?L"End":L"Use",v.controller_ui?48.f:32.f);
 }
 
 inline void render(Graphics& g,const Assets& a,float width,float height,const View& v,const qte::Snapshot* qte=nullptr,bool offline=false,bool draw_wheel=true){
@@ -857,6 +868,22 @@ inline void render(Graphics& g,const Assets& a,float width,float height,const Vi
     if(draw_wheel)deck181::draw_command_wheel183(g,a,width,height,v.mon.c_str(),v.commands_known?int(v.commands.fire_mode):-1,v.following,[&](const wchar_t* label,Gdiplus::RectF box,float size,Gdiplus::Color color){native_fonts.paint(g,label,box,size,color,true);},v.native_crest.get());
         g.Restore(all);return;
     }
+    if(v.balance200>=0.f&&v.balance200<=1.f){
+        // The native bar remains the authority. Use physical pixels for a
+        // symmetric frame regardless of Shogun's independent UI scale.
+        const auto meterState=g.Save();g.ResetTransform();
+        const float half=std::round(std::min(physical_width*.105f,physical_height*.18f));
+        const float top=std::round(physical_height*.011f);
+        const float high=std::round(physical_height*.028f);
+        const float rim=std::max(2.f,std::round(physical_height*.003f));
+        const float left=std::floor(physical_width*.5f)-half;
+        SolidBrush black(Color(235,24,16,12)),gold(Color(255,168,135,80));
+        g.FillRectangle(&black,left,top,2*half,high);
+        g.FillRectangle(&gold,left+1,top+1,2*half-2,high-2);
+        g.FillRectangle(&black,left+rim,top+rim,2*half-2*rim,high-2*rim);
+        card_meter(g,a,RectF(left+rim+1,top+rim+1,2*(half-rim-1),high-2*(rim+1)),v.balance200,false);
+        g.Restore(meterState);
+    }
     draw_unit_card(g,a,v,layout);
     const float middle=width*.5f;
     const auto& context=layout.context;
@@ -864,7 +891,7 @@ inline void render(Graphics& g,const Assets& a,float width,float height,const Vi
         const float cx=context.x,cy=context.y;
         panel(g,a,RectF(cx,cy,context.w,context.h));
         {
-            if(v.climb_mode<=2){key_image(g,L"F",RectF(cx+22,cy+20,30,26));text(g,L"Climb wall",cx+65,cy+21,242,26,17,ink(),true);}
+            if(v.climb_mode<=2){key_image(g,v.controller_ui?L"A":L"F",RectF(cx+22,cy+20,30,26));text(g,L"Climb wall",cx+65,cy+21,242,26,17,ink(),true);}
             else if(v.climb_mode==5)text(g,L"Cannot climb here",cx+22,cy+23,290,26,17,ink(),true);
             else if(v.climb_mode==6)text(g,L"Approaching wall",cx+22,cy+23,290,26,17,ink(),true);
             else if(v.climb_mode==4)text(g,L"Climbing over",cx+22,cy+23,290,26,17,ink(),true);
@@ -905,7 +932,7 @@ inline void render(Graphics& g,const Assets& a,float width,float height,const Vi
     if(qte&&qte->active)qte_meter(g,a,middle,hudlayout108::qte_anchor_y(height),*qte);
     if(offline)text(g,L"OFFLINE HUD PREVIEW | fixture data",30,22,700,30,18,Color(255,239,232,211));
     g.Restore(all);
-    if(deck181::controller_present()){auto saved=g.Save();float physical_width=width*scale;float zoom=deck186::header_scale(physical_width);g.TranslateTransform(deck186::header_left(physical_width),float(deck186::header_top));g.ScaleTransform(zoom,zoom);deck186::draw_header(g,[](unsigned slot,deck181::Glyph& glyph){return deck181::reader().glyph(slot,glyph);},[&](const wchar_t* label,Gdiplus::RectF bounds,float size){auto shadow=bounds;shadow.X+=1;shadow.Y+=1;native_fonts.paint(g,label,shadow,size,Gdiplus::Color(220,25,21,18));native_fonts.paint(g,label,bounds,size,Gdiplus::Color(255,242,233,207));});g.Restore(saved); }
-    else if(deck181::pc_commander_legend78()){auto saved=g.Save();float physical_width=width*scale;float zoom=deck186::header_scale(physical_width);g.TranslateTransform(deck186::header_left(physical_width),float(deck186::header_top));g.ScaleTransform(zoom,zoom);deck186::draw_commander_pc([&](const wchar_t* label,Gdiplus::RectF bounds,float size){auto shadow=bounds;shadow.X+=1;shadow.Y+=1;native_fonts.paint(g,label,shadow,size,Gdiplus::Color(220,25,21,18));native_fonts.paint(g,label,bounds,size,Gdiplus::Color(255,242,233,207));});g.Restore(saved); }
+    if(deck181::controller_present()){auto saved=g.Save();float physical_width=width*scale;float zoom=deck186::header_scale(physical_width);g.TranslateTransform(16.f,float(deck186::header_top));g.ScaleTransform(zoom,zoom);deck186::draw_header(g,[](unsigned slot,deck181::Glyph& glyph){return deck181::reader().glyph(slot,glyph);},[&](const wchar_t* label,Gdiplus::RectF bounds,float size){auto shadow=bounds;shadow.X+=1;shadow.Y+=1;native_fonts.paint(g,label,shadow,size,Gdiplus::Color(220,25,21,18));native_fonts.paint(g,label,bounds,size,Gdiplus::Color(255,242,233,207));});g.Restore(saved); }
+    else if(deck181::pc_commander_legend78()){auto saved=g.Save();float physical_width=width*scale;float zoom=deck186::header_scale(physical_width);g.TranslateTransform(16.f,float(deck186::header_top));g.ScaleTransform(zoom,zoom);deck186::draw_commander_pc([&](const wchar_t* label,Gdiplus::RectF bounds,float size){auto shadow=bounds;shadow.X+=1;shadow.Y+=1;native_fonts.paint(g,label,shadow,size,Gdiplus::Color(220,25,21,18));native_fonts.paint(g,label,bounds,size,Gdiplus::Color(255,242,233,207));});g.Restore(saved); }
 }
 }

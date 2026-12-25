@@ -108,16 +108,25 @@ static void ammunition_label81(uintptr_t record,wchar_t (&label)[64]){
     else if(wcsstr(key,L"suppressive"))wcscpy_s(label,L"Suppressive fire");
 }
 #include "ammunition_publish83.h"
-static void publish_equipment81(){
+static void publish_equipment81(bool presentation_only=false){
     if(!equipment_status81||!possession_lease.active)return;
     EquipmentStatus81 sample{};sample.lease=state->lease_generation;sample.actor=state->actor_id;sample.unit=state->unit_id;
-    sample.slot=equipment_personal_override214?equipment81::Ranged:equipment_slot81;auto record=bow_record(unit);sample.kind=unsigned(native_personal_kind(record));
+    auto record=bow_record(unit);
+    sample.kind=unsigned(native_personal_kind(record));
+    if(presentation_only)
+        sample.slot=sample.kind && state->aiming ? equipment81::Ranged : equipment81::Melee;
+    else
+        sample.slot=equipment_personal_override214?equipment81::Ranged:equipment_slot81;
     sample.launcher_sight=launcher_sight123(record);
     sample.projectile=record?field<unsigned>(record,0):0;sample.crouch_supported=equipment_crouch_supported81;sample.crouched=equipment_crouch81;
     auto request=equipment_requests_snapshot81();sample.pending=request.slot||request.toggle||request.tabs||equipment_ammo_inflight81;
     sample.error=equipment_error81;sample.switches=equipment_switches81;sample.ammo_changes=equipment_ammo_changes81;sample.tick=GetTickCount64();
     equipment81::AmmoOption options[33]{};unsigned current=0;sample.styles=collect_ammunition81(options,current,false);sample.ability=current?options[current].id:0;
+    // Network presentation can show the owner's real draw without advancing
+    // any weapon state. bow_power142 checks the held edge and actor lease.
     if(sample.slot==equipment81::Ranged&&sample.kind==unsigned(PersonalWeaponKind::Bow)&&
+        (!presentation_only||(network_actor_active()&&network_play181()&&!network_in_exchange181()&&
+            state->mode==POSSESSED&&!state->stop&&!state->release&&equipment_ranged_selected81()))&&
         state->aiming&&!state->fire_ticket&&!state->weapon_phase&&state->weapon_reload_remaining<=0)
         sample.bow_power=bow_power142(weapon_mounted(),bow_clock142());
     ammunition_label81(record,sample.ammunition);
@@ -149,6 +158,19 @@ static void process_equipment_commands81(uintptr_t camera){
         ability_process141(camera);publish_equipment81();
     }__except(EXCEPTION_EXECUTE_HANDLER){equipment_error81=6;InterlockedExchange(&state->release,1);}
 }
+// Both senders need the same capability. The native 15c530 lookup checks
+// possession of Kneel Fire, including an active ability. Do not query or
+// toggle the unit's current order to decide the soldier's stance.
+static bool personal_kneel_supported194(PersonalWeaponKind kind){
+    if(weapon_mounted()||kind!=PersonalWeaponKind::Firearm)return false;
+    const bool idle=valid_weapon_clip(possessed,106),aim=valid_weapon_clip(possessed,127);
+    const bool fire=valid_weapon_clip(possessed,132),reload=valid_weapon_clip(possessed,138);
+    const bool unlocked=idle&&aim&&fire&&reload&&equipment_unit_ability81(57,false);
+    return equipment81::crouch_supported(false,true,unlocked,idle,aim,fire,reload);
+}
+// These changes happen before integration, earlier than the ordinary weapon
+// tick. Keep the source stance from before the native stop clears its task.
+static void record_stance185(unsigned previous,unsigned mode);
 static bool equipment_prepare_motion81(){
     // Caller has validated the lease and excluded committed native melee.
     const auto kind142=native_personal_kind(bow_record(unit));
@@ -163,9 +185,7 @@ static bool equipment_prepare_motion81(){
         InterlockedExchange(&equipment_crouch81,0);InterlockedExchange(&equipment_ammo_inflight81,0);equipment_error81=0;
     }
     InterlockedExchange(&bow_family142,!ranged?-1:kind142==PersonalWeaponKind::Bow?1:0);
-    bool firearm=kind142==PersonalWeaponKind::Firearm;
-    bool supported=equipment81::crouch_supported(weapon_mounted(),firearm,equipment_unit_ability81(57,false),
-        valid_weapon_clip(possessed,106),valid_weapon_clip(possessed,127),valid_weapon_clip(possessed,132),valid_weapon_clip(possessed,138));
+    const bool supported=personal_kneel_supported194(kind142);
     InterlockedExchange(&equipment_crouch_supported81,supported?1:0);
     auto request=equipment_requests_snapshot81();
     if(!personal_weapon_mode(field<unsigned>(possessed,0x1f0),weapon_mounted())){
@@ -192,10 +212,13 @@ static bool equipment_prepare_motion81(){
     if(safe&&(unsigned(equipment_slot81)!=native_slot||bool(equipment_personal_override214)!=personal_ready214||restore_melee137)){
         own_weapon_call=1;
         __try {
+            const auto previous=field<unsigned>(possessed,0x1f0);
             reinterpret_cast<RangedAction>(base+0x3ca920)(reinterpret_cast<void*>(possessed));mounted_draw={};state->aim_pose=0;
             InterlockedExchange(&state->fire_request,0);InterlockedExchange(&manual_arrow_released,0);
             unsigned mode=pose_slot214==equipment81::Melee?(weapon_mounted()?30:10):personal_lower_mode(weapon_mounted());
+            record_stance185(previous,mode);
             original_change(reinterpret_cast<void*>(possessed),mode,0,0);
+            if(mode==equipment81::lower_mode(false,false))track_foot_lower173(possessed);
         }__finally {own_weapon_call=0;}
         InterlockedExchange(&equipment_slot81,LONG(native_slot));InterlockedExchange(&equipment_personal_override214,personal_ready214?1:0);InterlockedExchange(&equipment_crouch81,0);++equipment_switches81;
         equipment_render_reset81();
@@ -203,18 +226,31 @@ static bool equipment_prepare_motion81(){
     if(safe&&request.lease==state->lease_generation&&request.slot==native_slot){
         equipment_error81=0;equipment_consume81(request.lease,request.slot,false);
     }
-    if(safe){
-        bool crouched=supported&&equipment_ranged_selected81()&&request.lease==state->lease_generation&&request.ctrl;
-        unsigned native_mode=field<unsigned>(possessed,0x1f0);
-        bool native_kneeling=!weapon_mounted()&&(native_mode==9||native_mode==15||native_mode==17);
-        if(crouched!=bool(equipment_crouch81)||(!crouched&&native_kneeling)){
+    if(safe&&!field<uintptr_t>(possessed,0x18)&&!field<uintptr_t>(possessed,0x688)){
+        // A paired action or traversal owns the pose. 3e3f50 defers a
+        // request with +18 set and cannot confirm the new stance yet.
+        const bool moving=manual_translation173(unsigned(state->input));
+        const bool want_kneel=supported&&equipment_ranged_selected81()&&request.lease==state->lease_generation&&request.ctrl;
+        // A held aim can change stance. Keep a queued shot on its existing
+        // raise through the stop, and never interrupt a kneeling aim to walk.
+        const bool aiming=state->aiming&&state->aim_pose;
+        const bool crouched=want_kneel&&(!moving||(aiming&&equipment_crouched81()));
+        const unsigned native_mode=field<unsigned>(possessed,0x1f0);
+        const bool native_kneeling=!weapon_mounted()&&(native_mode==9||native_mode==15||native_mode==17);
+        if(state->aiming&&state->fire_request)return equipment_crouched81();
+        // A formation update can replace a previously accepted crouch.
+        // Reconcile both directions against the actual actor on safe ticks.
+        if(crouched!=equipment_crouched81()||crouched!=native_kneeling){
             own_weapon_call=1;
             __try {
                 reinterpret_cast<RangedAction>(base+0x3ca920)(reinterpret_cast<void*>(possessed));state->aim_pose=0;
-                InterlockedExchange(&state->fire_request,0);
-                original_change(reinterpret_cast<void*>(possessed),equipment81::lower_mode(false,crouched),0,0);
+                if(!state->aiming)InterlockedExchange(&state->fire_request,0);
+                const unsigned mode=equipment81::lower_mode(false,crouched);
+                record_stance185(native_mode,mode);
+                original_change(reinterpret_cast<void*>(possessed),mode,0,0);
+                if(!crouched)track_foot_lower173(possessed);
             }__finally {own_weapon_call=0;}
-            InterlockedExchange(&equipment_crouch81,crouched?1:0);
+            InterlockedExchange(&equipment_crouch81,crouched&&field<unsigned>(possessed,0x1f0)==9?1:0);
         }
     }
     return equipment_crouch81!=0;

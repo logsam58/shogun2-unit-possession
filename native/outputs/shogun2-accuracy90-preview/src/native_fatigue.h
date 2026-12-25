@@ -8,7 +8,7 @@ static NativeFatigueAction original_fatigue_action;
 static __declspec(thread) uintptr_t fatigue_owner;
 static __declspec(thread) unsigned fatigue_generation;
 static bool fatigue_owned(uintptr_t actor){
-    __try {return enabled&&state&&!state->stop&&!state->release&&state->mode==POSSESSED&&
+    __try {return !network_actor_active()&&enabled&&state&&!state->stop&&!state->release&&state->mode==POSSESSED&&
         actor==locomotion_actor()&&field<unsigned char>(actor,0xf0)==1&&followed(possessed,false)&&field<unsigned>(actor,0x1f0)<18;}
     __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
@@ -22,6 +22,9 @@ static bool native_fatigue_signatures(uintptr_t b){
 }
 static void __fastcall fatigue_action_hook(void* object,void*,int* cost){
     original_fatigue_action(object,cost);
+#ifdef S2_NETWORK_FATIGUE181
+    network_fatigue181::action(uintptr_t(object),cost);
+#endif
     uintptr_t actor=reinterpret_cast<uintptr_t>(object);
     if(fatigue_owner!=actor||fatigue_generation!=possession_lease.generation||!fatigue_owned(actor)||!cost)return;
     __try {
@@ -38,7 +41,7 @@ static void __fastcall fatigue_action_hook(void* object,void*,int* cost){
         float walk=speed_getter(reinterpret_cast<void*>(unit),0),run_speed=speed_getter(reinterpret_cast<void*>(unit),1);
         if(!std::isfinite(walk)||!std::isfinite(run_speed)){++state->fatigue_errors;return;}
         const unsigned gait_input=personal_travel_input91(unsigned(state->input),
-            state->follow!=0,state->aiming||state->aim_pose,possession_lease.identity.mount!=0);
+            walk_only173(),possession_lease.identity.mount!=0);
         bool running=native_sprint_requested133(gait_input)&&run_speed>walk;
         bool weapon_active=state->weapon_phase||state->aim_pose||state->aiming||field<float>(actor,0x390)>0;
         int native_cost=*cost;
@@ -63,6 +66,9 @@ static void restore_fatigue_grade(uintptr_t actor,const PossessionIdentity& iden
 }
 static void __fastcall fatigue_update_hook(void* object,void*){
     uintptr_t actor=reinterpret_cast<uintptr_t>(object);
+#ifdef S2_NETWORK_FATIGUE181
+    if(network_fatigue181::update(object))return;
+#endif
     if(!fatigue_owned(actor)){original_fatigue_update(object);return;}
     uintptr_t prior_owner=fatigue_owner;unsigned prior_generation=fatigue_generation;
     PossessionIdentity identity=possession_lease.identity;

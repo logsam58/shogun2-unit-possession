@@ -16,7 +16,7 @@ static void __fastcall submit98(void*,void*,const float* in){memcpy(submitted98,
 static void* __fastcall holder_pose98(void*,void*,float* out){memcpy(out,native_pose98,64);return out;}
 static void patch98(unsigned rva,void* fn){auto p=reinterpret_cast<unsigned char*>(base+rva);p[0]=0xe9;*reinterpret_cast<int32_t*>(p+1)=int32_t(reinterpret_cast<uintptr_t>(fn)-(base+rva+5));FlushInstructionCache(GetCurrentProcess(),p,5);}
 int main(){unsigned char* mapped=nullptr;try{
- std::wstring path=fixture_paths::engine();require(hash_file(path)==EXPECTED_HASH,"Exact native fixture image");
+ std::wstring path=fixture_paths::engine();require(engine170::supported(hash_file(path)),"Exact reviewed fixture image");
  std::ifstream in(path,std::ios::binary);std::vector<unsigned char> image((std::istreambuf_iterator<char>(in)),{});auto dos=reinterpret_cast<IMAGE_DOS_HEADER*>(image.data());auto nt=reinterpret_cast<IMAGE_NT_HEADERS32*>(image.data()+dos->e_lfanew);
  mapped=static_cast<unsigned char*>(VirtualAlloc(nullptr,nt->OptionalHeader.SizeOfImage,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));require(mapped!=nullptr,"Native fixture allocation");memcpy(mapped,image.data(),nt->OptionalHeader.SizeOfHeaders);
  auto sections=IMAGE_FIRST_SECTION(nt);for(unsigned i=0;i<nt->FileHeader.NumberOfSections;++i){auto&s=sections[i];if(s.SizeOfRawData){require(s.PointerToRawData+s.SizeOfRawData<=image.size(),"Native section bounds");memcpy(mapped+s.VirtualAddress,image.data()+s.PointerToRawData,s.SizeOfRawData);}}
@@ -75,6 +75,73 @@ int main(){unsigned char* mapped=nullptr;try{
  }
  require(view_count_bypasses98==10000&&view_zero_count98==5000&&view_native_count98==1&&view_pose_bypasses98==10000&&submits98==10000,"Private scope diagnostics count actual native zero/nonzero-cache update paths");
  cached_count104=0;holders={ptr(other_holder),ptr(holder)};field<unsigned>(v,0x18)=2;
+ // Capture 15:19:10 had actor index 24, camera index 4. Exercise the
+ // original engine selector with a temporarily incomplete presentation list.
+ {
+   const auto peer=ptr(dead_actor),mgr=ptr(manager),cam197=ptr(cam);
+   const auto gen=possession_lease.generation;
+   auto& target=field<uintptr_t>(cam197,0x188);auto& focus=field<uintptr_t>(mgr,0x8fc);
+   auto& count197=field<unsigned>(v,0x18);
+   auto step=[&](){state->heartbeat=GetTickCount64();return update(reinterpret_cast<void*>(cam197),.1f,.5f);};
+   field<uintptr_t>(ptr(other_holder),0)=reinterpret_cast<uintptr_t>(holder_vt98);
+   field<unsigned>(a,0x218)=24;field<unsigned>(peer,0x218)=4;
+   field<unsigned char>(peer,0xf0)=1;field<unsigned>(peer,0x1c8)=900;
+   uintptr_t team[]={a,peer};field<unsigned>(u,0x384)=2;field<uintptr_t>(u,0x388)=uintptr_t(team);
+   holders={ptr(other_holder),ptr(holder)};count197=1;
+   state->window_thread=GetCurrentThreadId();policy98[0x21a]=1;state->heartbeat=GetTickCount64();
+   require(original_camera_update104(reinterpret_cast<void*>(cam197),.1f,.5f)&&
+           target==peer&&focus==peer&&!confirm_follow93(a)&&follow_failure93==11,
+           "Native missing-holder fallback did not reproduce the recorded stage 11");
+   require(retain197::waiting()&&!followed(a,false,false),"No input under incomplete proof");
+   count197=2;
+   require(step()&&target==a&&focus==a&&confirm_follow93(a)&&field<unsigned>(cam197,0x1a4)==24,
+           "Both native references must return to our exact soldier");
+   for(int slot=0;slot<3;++slot){
+     target=slot==1?a:slot==0?peer:0;focus=slot==0?a:slot==1?peer:0;
+     require(step()&&target==a&&focus==a&&confirm_follow93(a),"Split camera update changed the selected soldier");
+   }
+   count197=1;const auto beforeGap=submits98;
+   require(keep_camera197(cam197)&&!camera_owned(cam197),"Protect the gap without granting control");
+   state->release=1;require(!keep_camera197(cam197),"Manual release must win while awaiting holder");state->release=0;
+   for(unsigned i=0;i<120;++i)require(step()&&target==a&&focus==a&&!followed(a,false,false)&&
+           retain197::waiting(),"A peer replaced the soldier during a roster rebuild");
+   require(submits98==beforeGap,"Gap published a foreign matrix");
+   count197=0;require(step()&&target==a&&focus==a,"Empty render roster took over the camera");
+   count197=2;require(step()&&confirm_follow93(a)&&gen==possession_lease.generation,"Hold did not resume the same soldier");
+   std::vector<unsigned char> rebuilt(0x210);
+   field<uintptr_t>(ptr(rebuilt),0)=uintptr_t(holder_vt98);field<uintptr_t>(ptr(rebuilt),8)=a;
+   holders[1]=ptr(rebuilt);
+   require(step()&&possession_lease.identity.holder==ptr(rebuilt)&&gen==possession_lease.generation&&
+           followed(a,false,false),"Replacement render holder did not preserve exact identity");
+   holders[1]=ptr(holder);require(step()&&possession_lease.identity.holder==ptr(holder),"Holder restore");
+   target=focus=peer;
+   auto refuse=[&](){require(retain197::reconcile(cam197,true)==retain197::Result::invalid&&target==peer&&focus==peer,"Stale identity was granted control");};
+   ++field<unsigned>(a,0x1c8);refuse();--field<unsigned>(a,0x1c8);
+   ++field<unsigned>(u,4);refuse();--field<unsigned>(u,4);
+   state->release=1;refuse();state->release=0;
+   field<unsigned char>(a,0xf0)=0;refuse();field<unsigned char>(a,0xf0)=1;
+   units[0]=0;refuse();units[0]=u;
+   count197=1;team[0]=peer;refuse();team[0]=a;count197=2;
+   field<unsigned>(ph,0x14)=9;refuse();field<unsigned>(ph,0x14)=6;
+   require(step()&&target==a&&focus==a,"Loss recovery after negative checks");
+   ViewRay ray197{};float up197[3]{},saved197[6]{};
+   auto eye197=reinterpret_cast<float*>(cam197+8);memcpy(saved197,eye197,sizeof saved197);
+   memset(eye197,0,sizeof saved197);eye197[4]=1;
+   require(recover_camera_basis197(cam197,ray197,up197)&&std::abs(deathpose::dot(up197,ray197.direction))<.001f,
+           "Vertical ray must preserve orientation and possession");
+   eye197[4]=0;
+   ModelEye sample197{};sample197.lease=gen+1;sample197.unit=11;sample197.actor=1203;
+   sample197.tick=GetTickCount64();sample197.eye.view[5]=1;
+   publish_model_eye(native_eye_channel78,sample197);
+   require(!recover_camera_basis197(cam197,ray197,up197),"Stale camera sample used");
+   sample197.lease=gen;publish_model_eye(native_eye_channel78,sample197);
+   require(recover_camera_basis197(cam197,ray197,up197)&&eye197[5]==1,"Fresh same-actor eye failed to recover");
+   memcpy(eye197,saved197,sizeof saved197);
+   field<unsigned>(u,0x384)=0;field<uintptr_t>(u,0x388)=0;
+   field<unsigned>(a,0x218)=field<unsigned>(peer,0x218)=17;field<unsigned char>(peer,0xf0)=0;
+   policy98[0x21a]=0;
+   std::cout<<"PASS native 24 -> 4 switch reproduced; protected 120 missing + empty frames, recovered original, holder replacement, 7 rejection checks\n";
+ }
  // Foreign index, released lease, dead actor, serial reuse, changed selection,
  // camera, heartbeat, phase and battle identity all retain original policy.
  require(pose(reinterpret_cast<void*>(v),result,18,.5f)==result&&!memcmp(result,cache98,64),"Foreign logical index keeps original cached pose");

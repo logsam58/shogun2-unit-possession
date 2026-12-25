@@ -28,6 +28,8 @@ static char interface_original_state[64];
 static HCURSOR interface_cursor;
 static __declspec(thread) unsigned own_ui_call;
 
+#include "battle_instruments199.h"
+
 static bool ui_context_valid(){
     __try {
         uintptr_t root=field<uintptr_t>(base,0x1bc8180);
@@ -61,6 +63,7 @@ static void interface_restore(){
     __try {
         if(ui_context_valid()){
             own_ui_call=1;
+            instruments199::update(true);
             for(unsigned i=0;i<saved_widget_count;++i)if(saved_widget_live(saved_widgets[i]))
                 original_ui_visible(reinterpret_cast<void*>(saved_widgets[i].object),saved_widgets[i].visible);
             if(interface_original_state[0])ui_state(interface_crosshair,interface_original_state);
@@ -82,12 +85,16 @@ static void interface_restore(){
         if(original_set_cursor)original_set_cursor(interface_cursor?interface_cursor:LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
         ++state->interface_restores;
     }__except(EXCEPTION_EXECUTE_HANDLER){state->interface_error=103;own_ui_call=0;}
+    instruments199::panel={};
     interface_modal214=false;interface_clip101={};saved_widget_count=0;interface_camera=0;state->hud_hidden=state->crosshair_visible=0;
 }
 static void __fastcall ui_visible_hook(void* widget,void*,unsigned visible){
     if(interface_active&&!own_ui_call&&enabled&&!state->stop&&!state->release&&state->mode==POSSESSED){
         uintptr_t p=reinterpret_cast<uintptr_t>(widget);
+        const unsigned requested=visible;
         for(unsigned i=0;i<saved_widget_count;++i)if(saved_widgets[i].object==p){saved_widgets[i].visible=visible;if(saved_widgets[i].suppress&&!native_modal214())visible=saved_widgets[i].desired;break;}
+        if(instruments199::panel.root&&!interface_modal214&&!native_modal214())
+            instruments199::request(p,requested,visible);
     }
     original_ui_visible(widget,visible);
 }
@@ -102,9 +109,8 @@ static void __fastcall crosshair_update_hook(void* controller,void*,float dt){
     original_crosshair_update(controller,dt);
 }
 static HCURSOR WINAPI set_cursor_hook(HCURSOR cursor){
-    if(enabled&&state&&!state->stop&&!state->release&&state->mode==POSSESSED){
-        DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
-        if(pid==GetCurrentProcessId()&&!command_placing100&&!native_modal214()){++state->cursor_suppressed;return original_set_cursor(nullptr);}
+    if(!command_placing100&&possession_pointer184(input_window)){
+        ++state->cursor_suppressed;return original_set_cursor(nullptr);
     }
     return original_set_cursor(cursor);
 }
@@ -148,6 +154,28 @@ static bool interface_capture(uintptr_t camera){
         return true;
     }__except(EXCEPTION_EXECUTE_HANDLER){own_ui_call=0;restore_raw_mouse();state->interface_error=101;return false;}
 }
+// A transient animation basis can be singular mid-exchange. A valid look
+// ray still fixes our aim. Rebuild only its up vector. A bad ray can use
+// only a recent, independently validated eye of this exact possession.
+static bool recover_camera_basis197(uintptr_t camera,ViewRay& view,float* up){
+    if(!state||!possession_lease.active||camera!=possession_lease.identity.camera||
+       state->mode!=POSSESSED||state->release||state->stop)return false;
+    auto pose=reinterpret_cast<float*>(camera+8);
+    if(!camera_ray(pose,pose+3,view)){
+        ModelEye sample{};
+        if(!read_model_eye(native_eye_channel78,sample)||!leased_model_eye(sample)||
+           GetTickCount64()-sample.tick>100||
+           !camera_ray(sample.eye.view,sample.eye.view+3,view))return false;
+        memcpy(pose,sample.eye.view,sizeof sample.eye.view);
+    }
+    if(level_camera_up(view,up))return true;
+    // Vertical native ray. Compute a perpendicular from the retained heading.
+    const float yaw=state->yaw;
+    if(!std::isfinite(yaw))return false;
+    up[0]=-view.direction[1]*std::sin(yaw);up[1]=0;
+    up[2]=-view.direction[1]*std::cos(yaw);
+    return deathpose::normalize(up);
+}
 static void interface_update(uintptr_t camera){
     if(GetCurrentThreadId()!=state->window_thread)return;
     if(!enabled||state->stop||state->release||state->mode!=POSSESSED||!camera_owned(camera)){
@@ -170,6 +198,7 @@ static void interface_update(uintptr_t camera){
             if(old_count!=saved_widget_count){own_ui_call=1;original_ui_visible(reinterpret_cast<void*>(widget),saved_widgets[old_count].visible);own_ui_call=0;}
         }
         const bool modal214=native_modal214();
+        if(modal214&&instruments199::panel.root)instruments199::update(true);
         if(modal214!=interface_modal214){
             interface_modal214=modal214;own_ui_call=1;
             for(unsigned i=0;i<saved_widget_count;++i){auto& w=saved_widgets[i];if(saved_widget_live(w))original_ui_visible(reinterpret_cast<void*>(w.object),modal214||!w.suppress?w.visible:w.desired);}
@@ -178,6 +207,7 @@ static void interface_update(uintptr_t camera){
             else capture_raw_mouse();
         }
         if(modal214)return; // Native menu owns cursor/input; keep the actor lease.
+        instruments199::update(false);
         // During Q the stock context cursor stays at the centered aim point.
         unsigned crosshair=0;
         // Test90 HUD owns the four movable firearm bars and projectile drop dashes.
@@ -195,8 +225,10 @@ static void interface_update(uintptr_t camera){
             else if(animation_view_active78){memcpy(up,animation_view_up78,sizeof up);valid_view=deathpose::normalize(up)&&std::abs(deathpose::dot(up,view.direction))<.01f;}
             else valid_view=level_camera_up(view,up);
         }
-        if(!valid_view){
-            state->interface_error=105;InterlockedExchange(&state->release,1);return;
+        if(!valid_view&&!recover_camera_basis197(camera,view,up)){
+            state->interface_error=105;
+            InterlockedExchange(&state->fire_request,0);
+            return;
         }
         for(unsigned i=0;i<3;++i)field<float>(camera,0x58+i*4)=up[i];
         field<unsigned char>(camera,0xa4)=0;

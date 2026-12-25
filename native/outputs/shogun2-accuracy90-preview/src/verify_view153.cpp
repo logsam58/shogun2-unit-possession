@@ -21,6 +21,11 @@ int main(){SetUnhandledExceptionFilter(fault100);try{
     f.jump(0xf04d0,reinterpret_cast<void*>(free_view152));
     original_matrix=reinterpret_cast<Matrix>(base+0x134fad0);
     view_reset152();view_prepare152();InterlockedExchange(&third_person152,1);view_distance152=3;
+    const auto window=CreateWindowExW(0,L"STATIC",L"Orbit fixture",WS_POPUP,0,0,1280,720,
+        nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    require(window!=nullptr,"Hidden orbit window");
+    foreground178=input_window=window;native_window_proc=&stock_window100;
+    require(possession_pointer184(window),"Orbit fixture has no live player camera");
     unsigned cases=0;
     for(float heading:{-2.8f,-1.f,0.f,.7f,2.8f})for(float pitch:{-.8f,-.21f,0.f,.25f,.8f})for(float x:{0.f,5.f,12.f}){
         state->heartbeat=GetTickCount64();state->yaw=heading;state->pitch=pitch;
@@ -34,12 +39,12 @@ int main(){SetUnhandledExceptionFilter(fault100);try{
         for(unsigned k=0;k<3;++k)require(std::abs(ray.origin[k]-field<float>(cam,8+k*4))<.001f,"Aim retained first-person eye");
         require(std::abs(field<float>(cam,0x68)-std::sin(pitch))<.001f,"Original native direction refresh was not retained");++cases;
     }
-    require(world_queries152==cases,"Missing or repeated per-view geometry query");
+    require(world_queries152==2*cases,"Expected one boom and one reticle clearance check per open frame");
     for(float heading154:{-1.f,0.f,2.f}){
         state->yaw=heading154;state->pitch=.1f;combat_entry_locked126=0;animation_look_active104=0;
         float affine154[12]={1,0,0,5,0,1,0,2,0,0,1,7};
         auto before154=steering_view(FORWARD|LEFT,state->yaw,1.f,1.f);
-        require(weapon_window_proc(nullptr,WM_MBUTTONDOWN,0,0)==0,"MMB was not owned by third person");
+        require(weapon_window_proc(window,WM_MBUTTONDOWN,0,0)==0,"MMB was not owned by third person");
         mouse_look101(320,-100,FORWARD|LEFT,.016f);
         require(state->yaw==heading154&&state->pitch==.1f,"Orbit mouse redirected soldier/movement/eye pitch");
         auto after154=steering_view(FORWARD|LEFT,state->yaw,1.f,1.f);require(before154.x==after154.x&&before154.z==after154.z,"WASD follows orbit instead of saved movement facing");
@@ -47,7 +52,8 @@ int main(){SetUnhandledExceptionFilter(fault100);try{
         float distance154=0;for(unsigned i=0;i<3;++i){float d=field<float>(cam,8+i*4)-pivot154[i];distance154+=d*d;}
         require(std::abs(std::sqrt(distance154)-3*std::sqrt(1.f+.25f*.25f+.08f*.08f))<.001f,"Orbit lost soldier pivot/shoulder segment");
         require(std::abs(field<float>(cam,0x64)-std::sin(heading154+.8f)*std::cos(.35f))<.001f,"Orbit did not swivel rendered native camera");
-        weapon_window_proc(nullptr,WM_MBUTTONUP,0,0);require(!orbit_held154&&orbit_yaw154==0&&orbit_pitch154==0,"MMB release retained orbit input");
+        weapon_window_proc(window,WM_MBUTTONUP,0,0);require(!orbit_held154&&orbit_yaw154==0&&orbit_pitch154==0,"MMB release retained orbit input");
     }
+    foreground178=input_window=nullptr;native_window_proc=nullptr;DestroyWindow(window);
     view_reset152();std::cout<<"PASS: "<<cases<<" production stationary/walking pitched-camera cases through ORIGINAL134fad0 and134fe50; P persists and displayed targeting follows. Geometry/allocation providers explicit.\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

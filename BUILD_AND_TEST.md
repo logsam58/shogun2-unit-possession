@@ -1,15 +1,6 @@
 # Build and test
 
-**[Build the current PC and Steam Deck runtime](BUILD_STEAM_DECK.md)**
-
-[Current test results](VALIDATION.md) · [Dependencies](docs/LOCAL_DEPENDENCIES.md) · [Developer guide](docs/README.md)
-
-<details>
-<summary><strong>Build instructions for v0.33 and earlier</strong></summary>
-
-## Historical build for v0.33
-
-The Test173 commands below predate Deck integration. Use them only when working with that older version.
+**Regular 200** uses [BUILD_STEAM_DECK.md](BUILD_STEAM_DECK.md) for the maintained combined PC/Deck runtime. The Test173 commands below describe the preceding v0.33 build and do not include Deck integration.
 
 v0.33 packages **Test173**, based on the owner-accepted Test172 implementation.
 Test173 has offline checks; its live acceptance remains pending. Directory suffixes such as
@@ -19,7 +10,7 @@ Use the [developer guide](docs/README.md) for the reading path and the
 [tool guide](tools/README.md) to distinguish current commands from operator and
 historical helpers.
 
-### Build the Workshop pack
+## Build the Workshop pack
 
 Developers need Windows 10/11, Python 3.12, MSVC x86 Build Tools with the Windows
 SDK, and an x86 Lua 5.1 interpreter/compiler configured with float numbers.
@@ -52,7 +43,7 @@ The native bootstrap recovers the original UI script and prepares required
 artwork/audio locally. It does not modify Steam settings. See the [bootstrap
 design](docs/public-release/WORKSHOP165.md) and [storage changes](docs/public-release/WORKSHOP166.md).
 
-### Checks
+## Checks
 
     py -3.12 -m unittest discover -s tests -v
     py -3.12 tools/generate_roles.py --check
@@ -81,7 +72,7 @@ builder only when that separately obtained fixture is available.
 See [validation](VALIDATION.md). Fixtures cannot establish every unit/map
 combination, stability or real display/input latency.
 
-### Resources and source export
+## Resources and source export
 
 The extractor stores entry hashes and atlas coordinates, not game asset bytes.
 It reads each player's owned game and prepares the HUD/QTE resources there.
@@ -96,11 +87,9 @@ manifest, and no compiled payloads or game resources. Optional diagnostic
 source is included for developers; those tools are not in the player pack and
 are not started by building or playing.
 
-### Older setup builds
+## Older setup builds
 
 Legacy Inno setup and DInput-loader sources remain for historical compatibility
 and transaction tests. They are not the current player route. Inno Setup is not a
 Workshop build dependency. Do not install the old loader alongside Workshop.
 Older versioned validation documents describe those earlier builds only.
-
-</details>

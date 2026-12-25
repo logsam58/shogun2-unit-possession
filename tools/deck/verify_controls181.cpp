@@ -9,6 +9,32 @@ static unsigned passed;
 static Frame frame(uint64_t n,uint64_t us){Frame f;f.sequence=n;f.epoch=1;f.sample_us=us;f.source=deck174::Source::Simulation;f.connected=f.focused=f.native_bindings=true;f.active_buttons=deck174::all_buttons;return f;}
 int main(){
  deck174::Config c;
+ TEST("QTE trigger pairs arrive together and only in possession",{
+  for(unsigned inputs=0;inputs<4;++inputs){
+   Controls p;auto f=frame(1,1000000);p.sample(f,Context::Possession,f.sample_us);
+   f=frame(2,1008000);f.right_trigger=float(inputs&1);f.left_trigger=float((inputs>>1)&1);
+   auto output=p.sample(f,Context::Possession,f.sample_us);
+   Sample pad{};pad.context=unsigned(Context::Possession);pad.lease=2;
+   std::copy(output.keys.begin(),output.keys.end(),pad.keys);
+   MouseHistory184 history;
+   auto buttons=history.sample({},&pad);
+   assert(buttons.left==bool(inputs&1)&&buttons.right==bool(inputs&2));
+   assert(buttons.seed_left==buttons.left&&buttons.seed_right==buttons.right);
+   const Sample held=pad;
+   history.sample({},nullptr);
+   buttons=history.sample({},&pad);
+   assert(buttons.seed_left==buttons.left&&buttons.seed_right==buttons.right);
+   std::fill_n(pad.keys,8,0u);buttons=history.sample({},&pad);assert(!buttons.left&&!buttons.right);
+   buttons=history.sample({},&held);
+   assert(!buttons.seed_left&&!buttons.seed_right&&buttons.left==bool(inputs&1)&&buttons.right==bool(inputs&2));
+   pad=held;++pad.lease;
+   buttons=history.sample({true,false},&pad);
+   assert(buttons.left&&!buttons.seed_left&&buttons.seed_right==bool(inputs&2));
+   pad.context=unsigned(Context::Menu);
+   buttons=history.sample({true,false},&pad);
+   assert(buttons.left&&!buttons.right);
+  }
+ });
  TEST("both battle buttons share one held formations and range input",{
   Controls p;auto step=[&](uint64_t n,uint64_t buttons,Context context=Context::RTS){
    auto f=frame(n,1000000+n*8000);f.buttons=buttons;return p.sample(f,context,f.sample_us);
@@ -58,11 +84,11 @@ int main(){
  TEST("campaign cannot acquire soldier",{Controls p;auto f=frame(1,1000000);p.sample(f,Context::Campaign,f.sample_us);f=frame(2,1008000);f.buttons=bit(Button::R3);p.sample(f,Context::Campaign,f.sample_us);f=frame(3,1020000);p.sample(f,Context::Campaign,f.sample_us);f=frame(4,1500000);auto o=p.sample(f,Context::Campaign,f.sample_us);assert(!o.held(F9));});
  TEST("held trigger cannot cross into possession",{Controls p;auto f=frame(1,1000000);p.sample(f,Context::RTS,f.sample_us);f=frame(2,1008000);f.right_trigger=1;p.sample(f,Context::RTS,f.sample_us);f=frame(3,1016000);f.right_trigger=1;assert(!p.sample(f,Context::Possession,f.sample_us).held(Primary));f=frame(4,1024000);p.sample(f,Context::Possession,f.sample_us);f=frame(5,1032000);f.right_trigger=1;assert(p.sample(f,Context::Possession,f.sample_us).held(Primary));});
  TEST("trigger release hysteresis",{Controls p;auto f=frame(1,1000000);p.sample(f,Context::Possession,f.sample_us);f=frame(2,1008000);f.right_trigger=1;assert(p.sample(f,Context::Possession,f.sample_us).held(Primary));f=frame(3,1016000);f.right_trigger=.2f;assert(p.sample(f,Context::Possession,f.sample_us).held(Primary));f=frame(4,1024000);assert(!p.sample(f,Context::Possession,f.sample_us).held(Primary));});
- TEST("L3 toggles sprint, resets on context/device change, and can override Follow Me",{
+ TEST("L3 toggles sprint, resets on context/device change, and persists through movement orders",{
   Controls p;unsigned seq=0;uint64_t epoch=1;
-  auto step=[&](uint64_t buttons=0,Context context=Context::Possession,bool follow=false){
+  auto step=[&](uint64_t buttons=0,Context context=Context::Possession){
    ++seq;auto f=frame(seq,1000000+seq*8000);f.buttons=buttons;f.epoch=epoch;
-   return p.sample(f,context,f.sample_us,0,0,follow);
+   return p.sample(f,context,f.sample_us);
   };
   const auto l3=bit(Button::L3);
   assert(!step().held(Shift));
@@ -74,35 +100,31 @@ int main(){
   assert(!step(l3).held(Shift)&&!step().held(Shift)); // held across entry
   assert(step(l3).held(Shift));++epoch;
   assert(!step(l3).held(Shift)&&!step().held(Shift));
-  assert(!step(0,Context::Possession,true).held(deck183::WalkPace));
-  assert(step(l3,Context::Possession,true).held(deck183::WalkPace));
-  assert(step(0,Context::Possession,true).held(deck183::WalkPace));
-  auto sprint=step(l3,Context::Possession,true);
-  assert(sprint.held(Shift)&&!sprint.held(deck183::WalkPace));
+  assert(!step(bit(Button::R1)|l3).held(Shift)&&!step().held(Shift));
+  assert(step(l3).held(Shift)&&step().held(Shift));
+  assert(step(bit(Button::R1)|l3).held(Shift)&&step().held(Shift));
  });
- TEST("aim temporarily overrides the Deck sprint toggle and Follow Me pace",{
-  for(bool follow:{false,true}){
+ TEST("aim temporarily suspends either stored sprint setting",{
+  for(bool running:{false,true}){
    Controls p;unsigned n=0;
    auto step=[&](float lt=0,uint64_t buttons=0){
     ++n;auto f=frame(n,1000000+n*8000);
     f.left_trigger=lt;f.buttons=buttons;f.left_stick.y=n>1?1.f:0.f;
-    return p.sample(f,Context::Possession,f.sample_us,0,0,follow);
+    return p.sample(f,Context::Possession,f.sample_us);
    };
    const auto l3=bit(Button::L3);
    assert(step().accepted);
-   if(!follow){assert(step(0,l3).held(Shift));assert(step().held(Shift));}
+   if(running){assert(step(0,l3).held(Shift));assert(step().held(Shift));}
    auto aim=step(1);
    assert(aim.held(Aim)&&aim.held(W)&&!aim.held(Shift));
-   assert(aim.held(deck183::WalkPace)==follow);
    auto held=step(.2f);
    assert(held.held(Aim)&&!held.held(Shift));
    auto resumed=step();
-   assert(!resumed.held(Aim)&&resumed.held(Shift)==!follow&&!resumed.held(deck183::WalkPace));
-   // An L3 click during aim can change the stored pace without sending sprint.
+   assert(!resumed.held(Aim)&&resumed.held(Shift)==running);
    auto toggle=step(1,l3);
    assert(toggle.held(Aim)&&!toggle.held(Shift));
-   auto stopped=step();
-   assert(!stopped.held(Aim)&&!stopped.held(Shift)&&stopped.held(deck183::WalkPace)==follow);
+   auto released=step();
+   assert(!released.held(Aim)&&released.held(Shift)!=running);
   }
  });
  TEST("Dpad owns abilities and distance outside wheel",{Controls p;auto f=frame(1,1000000);p.sample(f,Context::Possession,f.sample_us);f=frame(2,1008000);f.buttons=bit(Button::Up)|bit(Button::Left);auto o=p.sample(f,Context::Possession,f.sample_us);assert(o.held(T)&&o.zoom>0&&!o.held(Q)&&!o.held(Z));});

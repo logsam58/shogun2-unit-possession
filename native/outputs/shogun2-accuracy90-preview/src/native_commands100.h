@@ -16,6 +16,14 @@ struct MovePoint100 {float position[3]{};uintptr_t surface{};unsigned surface_id
 static_assert(sizeof(MovePoint100)==20,"Native movement point layout changed");
 static command100::MoveMode command_mode100=command100::MoveMode::None;
 static volatile LONG command_fire_mode100;
+#ifdef S2UP_REPLAY185_IO
+namespace replay185 {
+static volatile LONG volley_generation185=1;
+static unsigned land_volley_generation185() noexcept {
+    return command_fire_mode100==LONG(command100::FireMode::OnCommand)?unsigned(volley_generation185):0;
+}
+}
+#endif
 static command100::Feedback command_feedback100=command100::Feedback::None;
 static uint64_t command_feedback_until100;
 static unsigned command_generation100,command_error100;
@@ -167,11 +175,91 @@ static CommandPermit100 command_permits100[command100::Volley::capacity];
 static void command_reset_volley100(){
     AcquireSRWLockExclusive(&command_volley_lock100);command_volley100.reset();memset(command_permits100,0,sizeof command_permits100);ReleaseSRWLockExclusive(&command_volley_lock100);
 }
-static bool command_peer100(uintptr_t subject,command100::ActorKey& key){
+// Keep playback permissions separate from the camera lease and live commands.
+// Both use the same draw, continuation and release rules below.
+struct CommandVolleyAccess100 {
+    command100::Volley* volley{&command_volley100};
+    CommandPermit100* permits{command_permits100};
+    unsigned session{},mode{};
+};
+#ifdef S2UP_REPLAY185_IO
+namespace replay185 {
+namespace fire_control185 {
+static command100::Volley replay_volley;
+static CommandPermit100 replay_permits[command100::Volley::capacity];
+static CommandVolleyAccess100 bind(const Event& mark,uintptr_t owner,uintptr_t formation,bool shot){
+    static uintptr_t prior_owner,prior_formation;
+    static unsigned prior_epoch,prior_mode;
+    const auto session=epoch();
+    AcquireSRWLockExclusive(&command_volley_lock100);
+    if(prior_epoch!=session||prior_mode!=mark.target||prior_owner!=owner||prior_formation!=formation){
+        prior_epoch=session;prior_mode=mark.target;prior_owner=owner;prior_formation=formation;
+        replay_volley.reset();memset(replay_permits,0,sizeof replay_permits);
+    }
+    if(shot)replay_volley.shot();
+    ReleaseSRWLockExclusive(&command_volley_lock100);
+    return {&replay_volley,replay_permits,session,mark.target};
+}
+static uintptr_t resolve_owner(uintptr_t formation,const Event& mark){
+    for(unsigned off:{0x384u,0x2bcu}){
+        const auto count=field<unsigned>(formation,off),rows=field<uintptr_t>(formation,off+4);
+        if(count>2000||(!rows&&count))return 0;
+        for(unsigned i=0;i<count;++i){
+            const auto candidate=field<uintptr_t>(rows,4*i);
+            if(candidate&&field<unsigned>(candidate,0x1c8)==mark.actor&&playing_actor(candidate))return candidate;
+        }
+    }
+    return 0;
+}
+static bool peer(uintptr_t subject,command100::ActorKey& key,CommandVolleyAccess100* access){
+    const auto env=field<uintptr_t>(subject,0x28);
+    if(!watching(env))return false;
+    const auto mark=owner_for185(env);
+    if(!mark.tick||!mark.target)return false;
+    const auto formation=field<uintptr_t>(subject,0x214);
+    uintptr_t rider{};
+    if(!formation||field<unsigned>(formation,4)!=mark.unit||
+       !replay147::member185(subject,formation,env,&rider))return false;
+    const auto person=rider?rider:subject;
+    const auto id=field<unsigned>(person,0x1c8),config=field<uintptr_t>(person,0x20c);
+    if(!config||id==mark.actor)return false;
+    if(rider){
+        const auto mount=field<uintptr_t>(person,0x210);
+        if(!root_motion_subject(mount,false)&&!native_mounted_jump140(mount))return false;
+    }else{
+        const auto movement=field<uintptr_t>(formation,0xf9c);
+        if(!movement||(movement!=config&&!actor152::individual(base,field<uintptr_t>(person,0)))||
+           (!root_motion_subject(person,false)&&!wall_subject97(person)&&!native_airborne_subject99(person)))return false;
+    }
+    const auto owner=resolve_owner(formation,mark);
+    if(!owner)return false;
+    // No viewer-specific holder is authoritative during playback. Use the
+    // roster-proven human, configuration and serial for both rider and horse.
+    key={person,config,id};
+    if(access)*access=bind(mark,owner,formation,false);
+    return true;
+}
+} // namespace fire_control185
+static void land_volley_shot185(uintptr_t actor,uintptr_t formation,uintptr_t env) noexcept {
+    const auto mark=owner_for185(env);
+    if(mark.target&&playing_actor(actor))fire_control185::bind(mark,actor,formation,true);
+}
+}
+#endif
+static bool command_peer100(uintptr_t subject,command100::ActorKey& key,CommandVolleyAccess100* access=nullptr){
+#ifdef S2UP_REPLAY185_IO
+    if(subject&&replay147::playback_session){
+        __try{return replay185::fire_control185::peer(subject,key,access);}
+        __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+    }
+#endif
     if(!subject||subject==possessed||!enabled||!state||state->stop||state->release||state->mode!=POSSESSED||
        !possession_lease.active||command_fire_mode100!=LONG(command100::FireMode::OnCommand)||!unit)return false;
     __try{
-        if(!followed(possessed,false)||field<uintptr_t>(subject,0x214)!=unit||field<unsigned char>(subject,0xf0)!=1)return false;
+        // The solo volley gate intercepts autonomous firing on this process.
+        // Online formation fire policy is applied by the native command consumer.
+        if(native_battle_has_network(possession_lease.identity.environment)||!followed(possessed,false)||
+           field<uintptr_t>(subject,0x214)!=unit||field<unsigned char>(subject,0xf0)!=1)return false;
         const auto& owner=possession_lease.identity;auto array=field<uintptr_t>(owner.view,0x1c);unsigned count=field<unsigned>(owner.view,0x18);
         if(!array||!count||count>1000)return false;
         for(unsigned i=0;i<count;++i){
@@ -189,55 +277,56 @@ static bool command_peer100(uintptr_t subject,command100::ActorKey& key){
     }__except(EXCEPTION_EXECUTE_HANDLER){}return false;
 }
 static bool command_draw_permitted100(void* task){
-    command100::ActorKey key{};
-    __try{if(!command_peer100(field<uintptr_t>(reinterpret_cast<uintptr_t>(task),4),key))return true;}
+    CommandVolleyAccess100 access;command100::ActorKey key{};
+    __try{if(!command_peer100(field<uintptr_t>(reinterpret_cast<uintptr_t>(task),4),key,&access))return true;}
     __except(EXCEPTION_EXECUTE_HANDLER){return true;}
-    AcquireSRWLockShared(&command_volley_lock100);bool allow=command_volley100.available(key);ReleaseSRWLockShared(&command_volley_lock100);
+    AcquireSRWLockShared(&command_volley_lock100);bool allow=access.volley->available(key);ReleaseSRWLockShared(&command_volley_lock100);
     if(!allow)InterlockedIncrement(&command_peer_blocks100);return allow;
 }
-static unsigned command_permit_slot100(const command100::ActorKey& key){
-    unsigned i=command_volley100.slot(key);
+static unsigned command_permit_slot100(const command100::ActorKey& key,const CommandVolleyAccess100& access){
+    unsigned i=access.volley->slot(key);
     for(unsigned n=0;n<command100::Volley::capacity;++n,i=(i+1)&(command100::Volley::capacity-1))
-        if(!command_permits100[i].actor.actor||command100::same(command_permits100[i].actor,key))return i;
+        if(!access.permits[i].actor.actor||command100::same(access.permits[i].actor,key))return i;
     return command100::Volley::capacity;
 }
 static void command_draw_started100(void* task){
-    command100::ActorKey key{};
-    __try{if(!command_peer100(field<uintptr_t>(reinterpret_cast<uintptr_t>(task),4),key))return;}
+    CommandVolleyAccess100 access;command100::ActorKey key{};
+    __try{if(!command_peer100(field<uintptr_t>(reinterpret_cast<uintptr_t>(task),4),key,&access))return;}
     __except(EXCEPTION_EXECUTE_HANDLER){return;}
-    AcquireSRWLockExclusive(&command_volley_lock100);unsigned slot=command_permit_slot100(key);
-    if(slot<command100::Volley::capacity){auto& permit=command_permits100[slot];permit.actor=key;permit.cycle={};permit.active=false;if(!++permit.generation)++permit.generation;}
+    AcquireSRWLockExclusive(&command_volley_lock100);unsigned slot=command_permit_slot100(key,access);
+    if(slot<command100::Volley::capacity){auto& permit=access.permits[slot];permit.actor=key;permit.cycle={};permit.active=false;if(!++permit.generation)++permit.generation;}
     ReleaseSRWLockExclusive(&command_volley_lock100);
 }
 static bool command_release_managed100(void* task){
-    command100::ActorKey key{};CommandCycle100 cycle{};unsigned before=0;
+    CommandVolleyAccess100 access;command100::ActorKey key{};CommandCycle100 cycle{};unsigned before=0;
     __try{
         auto pointer=reinterpret_cast<uintptr_t>(task);
-        if(!command_peer100(field<uintptr_t>(pointer,4),key))return false;
+        if(!command_peer100(field<uintptr_t>(pointer,4),key,&access))return false;
         cycle={pointer,field<unsigned>(pointer,0x78),field<unsigned>(pointer,0x88)};
         before=field<unsigned char>(pointer,0x6c)|(unsigned(field<unsigned char>(pointer,0x6d))<<8);
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
     AcquireSRWLockExclusive(&command_volley_lock100);
-    unsigned slot=command_permit_slot100(key);bool admitted=false;unsigned generation=0;
-    if(slot<command100::Volley::capacity){const auto& prior=command_permits100[slot];
+    unsigned slot=command_permit_slot100(key,access);bool admitted=false;unsigned generation=0;
+    if(slot<command100::Volley::capacity){const auto& prior=access.permits[slot];
         generation=prior.generation;admitted=prior.active&&prior.actor.actor&&prior.cycle.task==cycle.task&&prior.cycle.draw_tick==cycle.draw_tick&&prior.cycle.clip==cycle.clip;
     }
-    bool available=command_volley100.available(key);ReleaseSRWLockExclusive(&command_volley_lock100);
+    bool available=access.volley->available(key);ReleaseSRWLockExclusive(&command_volley_lock100);
     if(slot==command100::Volley::capacity||(!admitted&&!available)){acknowledge_skipped_ranged_release(task);InterlockedIncrement(&command_peer_blocks100);return true;}
     original_native_release(task);
     __try{
         auto pointer=reinterpret_cast<uintptr_t>(task);
         unsigned after=field<unsigned char>(pointer,0x6c)|(unsigned(field<unsigned char>(pointer,0x6d))<<8);
         if(admitted&&field<unsigned char>(pointer,0x6e)){
-            AcquireSRWLockExclusive(&command_volley_lock100);slot=command_permit_slot100(key);
-            if(slot<command100::Volley::capacity&&command_permits100[slot].generation==generation)command_permits100[slot].active=false;
+            AcquireSRWLockExclusive(&command_volley_lock100);slot=command_permit_slot100(key,access);
+            if(slot<command100::Volley::capacity&&access.permits[slot].generation==generation)access.permits[slot].active=false;
             ReleaseSRWLockExclusive(&command_volley_lock100);
         }
         if(!admitted&&after!=before){
-            command100::ActorKey current{};
-            if(command_peer100(field<uintptr_t>(pointer,4),current)&&command100::same(key,current)){
-                AcquireSRWLockExclusive(&command_volley_lock100);slot=command_permit_slot100(key);
-                if(command_volley100.consume(key)&&slot<command100::Volley::capacity){auto& permit=command_permits100[slot];
+            CommandVolleyAccess100 now;command100::ActorKey current{};
+            if(command_peer100(field<uintptr_t>(pointer,4),current,&now)&&command100::same(key,current)&&
+               now.session==access.session&&now.mode==access.mode){
+                AcquireSRWLockExclusive(&command_volley_lock100);slot=command_permit_slot100(key,access);
+                if(access.volley->consume(key)&&slot<command100::Volley::capacity){auto& permit=access.permits[slot];
                     if(permit.generation==generation){permit.actor=key;permit.cycle=cycle;permit.active=field<unsigned char>(pointer,0x6e)==0;}
                     InterlockedIncrement(&command_peer_releases100);}
                 ReleaseSRWLockExclusive(&command_volley_lock100);
@@ -347,6 +436,9 @@ static bool command_window100(HWND window,UINT message,WPARAM key,LPARAM flags){
     command_enqueue100(key=='E'?command100::Input::Stop:key=='Z'?command100::Input::Hold:command100::Input::Follow);
     return true;
 }
+#ifdef S2_NETWORK_POSE181
+namespace network181 {static void heading(uintptr_t,command100::Status&);}
+#endif
 static void command_mapping_publish100(command100::Status sample){
     AcquireSRWLockExclusive(&command_mapping_lock100);
     if(!command_shared100){
@@ -360,6 +452,9 @@ static void command_mapping_publish100(command100::Status sample){
     sample.tick=GetTickCount64();sample.move_mode=unsigned(command_mode100);sample.fire_mode=unsigned(command_fire_mode100);
     sample.feedback=unsigned(command_feedback100);sample.feedback_until=command_feedback_until100;sample.error=command_error100;
     sample.placing=command_placing100?1u:0u;sample.releases=unsigned(command_peer_releases100);sample.blocked=unsigned(command_peer_blocks100);
+#ifdef S2_NETWORK_POSE181
+    if(network_actor_active())network181::heading(possession_lease.identity.environment,sample);
+#endif
     AcquireSRWLockShared(&command_volley_lock100);sample.volley=command_volley100.epoch;ReleaseSRWLockShared(&command_volley_lock100);
     LONG sequence=InterlockedIncrement(&command_shared100->sequence);sample.sequence=sequence;MemoryBarrier();memcpy(command_shared100,&sample,sizeof sample);MemoryBarrier();InterlockedIncrement(&command_shared100->sequence);
     ReleaseSRWLockExclusive(&command_mapping_lock100);
@@ -386,6 +481,7 @@ static void process_orders(uintptr_t camera){
     if(!enabled||!state||state->stop||state->release||state->mode!=POSSESSED||dead_view()||!camera_owned(camera))return;
     if(GetCurrentThreadId()!=state->window_thread||InterlockedCompareExchange(&order_busy,1,0))return;
     __try{
+        const bool online=native_battle_has_network(possession_lease.identity.environment);
         InterlockedExchange(&command_morale104,LONG(field<unsigned>(unit,0xce8)));InterlockedExchange(&command_routing104,LONG(field<unsigned>(unit,0xcec)));InterlockedExchange(&command_guard104,LONG(field<unsigned char>(unit,0xeb1)));
         if(command_generation100!=possession_lease.generation){
             command_reset100();command_generation100=possession_lease.generation;
@@ -436,9 +532,21 @@ static void process_orders(uintptr_t camera){
                 }else command_feedback_set100(command100::Feedback::Unavailable,command_error100);
             }else if(event.input==command100::Input::Fire){
                 if(!bow_record(unit)){command_feedback_set100(command100::Feedback::Unavailable);continue;}
-                auto next=command100::next_fire(command100::FireMode(command_fire_mode100));
+                const auto current=command100::FireMode(command_fire_mode100);
+                // Only a negotiated personal shooter can authorize a shared volley.
+                // Other network games retain the native two-state toggle.
+                bool shared=false;
+#ifdef S2_NETWORK_POSE181
+                shared=online&&network_play181()&&network_pose181::owns_ranged(possessed);
+#endif
+                const auto next=online&&!shared?(current==command100::FireMode::Hold?
+                    command100::FireMode::AtWill:command100::FireMode::Hold):command100::next_fire(current);
                 if(command_serialize100(nullptr,0,0,next==command100::FireMode::Hold?1:0)){
                     AcquireSRWLockExclusive(&command_volley_lock100);command_volley100.reset();memset(command_permits100,0,sizeof command_permits100);
+#ifdef S2UP_REPLAY185_IO
+                    if(next==command100::FireMode::OnCommand&&!InterlockedIncrement(&replay185::volley_generation185))
+                        InterlockedIncrement(&replay185::volley_generation185);
+#endif
                     InterlockedExchange(&command_fire_mode100,LONG(next));ReleaseSRWLockExclusive(&command_volley_lock100);
                     commander_ack_order102(3);
                     command_feedback_set100(next==command100::FireMode::Hold?command100::Feedback::FireHold:next==command100::FireMode::AtWill?command100::Feedback::FireAtWill:command100::Feedback::FireCommand);
@@ -455,9 +563,9 @@ static void process_orders(uintptr_t camera){
                     // locomotion. Catch-up can request run even while stationary;
                     // the stock order consumer still applies native run permission.
                     const unsigned input=personal_travel_input91(
-                        equipment81::movement_input(unsigned(state->input),equipment_crouch81!=0),
-                        true,state->aiming||state->aim_pose,possession_lease.identity.mount!=0);
-                    bool translating=bool(input&FORWARD)!=bool(input&BACKWARD)||(!possession_lease.identity.mount&&(bool(input&LEFT)!=bool(input&RIGHT)));
+                        unsigned(state->input),
+                        walk_only173(),possession_lease.identity.mount!=0);
+                    const bool translating=manual_translation173(input,possession_lease.identity.mount!=0);
                     bool leader_running=native_sprint_requested133(input)&&translating&&
                         reinterpret_cast<UnitRunAllowed>(base+0x15cb80)(reinterpret_cast<void*>(unit));
                     const bool running=command_pace102.update(command_gap102,leader_running);

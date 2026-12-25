@@ -14,7 +14,30 @@ static deck201::LookQueue look201;static volatile LONG& hide_key=deck181::native
 static float wheel{};
 static unsigned sampled_lease{},sampled_actor{},sampled_unit{};
 static unsigned hud_stage188{};static bool configured{};static volatile LONG reset_requested{},menu_open{};
-static deck174::Context context(){if(menu_open)return deck174::Context::Menu;return state&&state->mode==POSSESSED&&!state->stop&&!state->release?deck174::Context::Possession:deck174::Context::RTS;}
+#ifdef S2UP_REPLAY185_IO
+static replay185::ViewPress185 eye_press185;
+static bool spectator185(){
+ uintptr_t env{};
+ return replay185::playback_env(env)&&replay185::view_allowed(env);
+}
+static void spectator_inputs185(deck174::Frame& frame,bool allow_eye){
+ // Retain the usual menu controls and no other physical actions. The
+ // independent pointer normalizer must not see held battle buttons.
+ const auto allowed=::deck182::buttons(deck174::Context::Menu)|
+    (allow_eye?deck174::bit(deck174::Button::Y):0);
+ frame.buttons&=allowed;frame.active_buttons&=allowed;
+ frame.left_stick=frame.right_stick={};
+}
+#endif
+static deck174::Context context(){
+#ifdef S2UP_REPLAY185_IO
+ // This selects the hardware bindings only. Menu181 has no Y action.
+ // Native panels and movies continue to use their own menu bindings.
+ if(menu_open&&spectator185())return deck174::Context::RTS;
+#endif
+ if(menu_open)return deck174::Context::Menu;
+ return state&&state->mode==POSSESSED&&!state->stop&&!state->release?deck174::Context::Possession:deck174::Context::RTS;
+}
 static void clear_input(){
  InterlockedExchange(&deck_arrow_watch107,0);
  InterlockedExchange(&commander76::deck_rts_wheel,0);
@@ -23,13 +46,23 @@ static void clear_input(){
  InterlockedExchange(&reset_requested,1);deck181::Sample empty;channel.publish(empty);look201.clear();look202.clear();
 }
 static deck181::Output sample(const deck174::Frame& frame,deck174::Context mode){
+ auto mapped=frame;
+#ifdef S2UP_REPLAY185_IO
+ if(replay185::replay_mode()){
+  // The worker and window can observe the transition on different frames.
+  // Never produce RTS shortcuts, orders, modifier holds or a possession
+  // request from a replay sample, even before menu_open is published.
+  mode=deck174::Context::Menu;
+  spectator_inputs185(mapped,true);
+ }
+#endif
  if(!configured){controls=deck181::Controls(config);configured=true;}
  unsigned lease=state?state->lease_generation:0,actor=state?state->actor_id:0,unit=state?state->unit_id:0;
  if(InterlockedExchange(&reset_requested,0)||lease!=sampled_lease||actor!=sampled_actor||unit!=sampled_unit)controls.reset();
  sampled_lease=lease;sampled_actor=actor;sampled_unit=unit;
  const auto commander=commander76::exchange.state();
  const auto generation=mode==deck174::Context::RTS&&commander.available&&!commander.possessed?commander.generation:0;
- auto output=controls.sample(frame,mode,frame.sample_us,generation,commander.targets,state&&state->follow!=0);
+ auto output=controls.sample(mapped,mode,frame.sample_us,generation,commander.targets);
  if(output.accepted&&!output.help_blocked&&frame.focused&&output.context==deck174::Context::Possession&&!output.held(deck181::F10)&&!output.held(deck181::Escape))
   look202.publish({lease,actor,unit},frame.epoch,frame.sample_us,{output.stick_rate.x,output.stick_rate.y},config.stale_ms*1000);
  else look202.clear();
@@ -41,9 +74,21 @@ static deck181::Output sample(const deck174::Frame& frame,deck174::Context mode)
 }
 static void placement_key171(bool down){
  const auto bit=command100::key_bit('Q');
+ auto& input=commander_input76;
+ if(state&&input.generation==state->lease_generation){
+  for(unsigned i=input.count;i>0;--i){
+   auto& event=input.pending[i-1];
+   if(event.deck_q&&!event.released){
+    if(!down)event.released=true;
+    return;
+   }
+  }
+ }
  if(down){
   if(command_key_held100&bit)return;
+  input.deck_q_down=true;
   weapon_window_proc(input_window,WM_KEYDOWN,'Q',0);
+  input.deck_q_down=false;
   deck_owns_q171=(command_key_held100&bit)!=0;
  }else if(deck_owns_q171){
   weapon_window_proc(input_window,WM_KEYUP,'Q',0);
@@ -56,6 +101,12 @@ static void cancel_window(){
  InterlockedExchange(&commander76::deck_sector,-1);
  commander76::deck_pointer.store({});
  fine218.cancel();
+ // Cancel queued L1 presses without discarding physical Q or other orders.
+ auto& input=commander_input76;
+ unsigned kept=0;
+ for(unsigned i=0;i<input.count;++i)
+  if(!input.pending[i].deck_q)input.pending[kept++]=input.pending[i];
+ input.count=kept;
  if(deck_owns_q171){
   // WM_KEYUP would commit a placement. Abort it and drain only our key.
   command_native_cancel100();command_key_up171('Q');
@@ -86,10 +137,24 @@ struct MenuHost {
 static bool pause214(const ContextProof& proof);
 static deck178::Menu178 menu_policy;static uint64_t menu_buttons{};static bool in_menu{};
 static void menu_dispatch(const deck181::Queued& queued,const ContextProof& proof){
+#ifdef S2UP_REPLAY185_IO
+ // A physical press must begin in the current replay while it owns input.
+ if(queued.output.accepted&&proof.blocked&&proof.owner_thread&&proof.focused&&
+    replay185::watching(proof.identity.environment)){
+    const bool down=(queued.frame.buttons&deck174::bit(deck174::Button::Y))!=0;
+    const auto exit_keys=deck174::bit(deck174::Button::Menu)|deck174::bit(deck174::Button::B);
+    if(eye_press185.sample(replay185::view_id(),queued.frame.epoch,queued.frame.sequence,down,
+                  !(queued.frame.buttons&exit_keys)&&replay185::view_allowed(proof.identity.environment)))
+        replay185::toggle_eye(proof.identity.environment);
+ }else eye_press185={};
+#endif
  MenuHost host{proof.identity};bool back=false;
  if(!proof.blocked||!proof.focused||!proof.owner_thread){menu_policy.release(host);menu_buttons=0;in_menu=false;return;}
  cancel_window();in_menu=true;
  auto menu_frame=deck188::menu_frame188(queued.frame);
+#ifdef S2UP_REPLAY185_IO
+ if(replay185::replay_mode())spectator_inputs185(menu_frame,false);
+#endif
  bool good=menu_policy.sample(menu_frame,queued.frame.sample_us,config,host,back);
  if(good){bool pause=(queued.frame.buttons&deck174::bit(deck174::Button::Menu))&&!(menu_buttons&deck174::bit(deck174::Button::Menu));if(back||pause)pause214(proof);menu_buttons=queued.frame.buttons;}else menu_buttons=0;
 }
@@ -146,7 +211,11 @@ static void invoke_fire_mode(uintptr_t root,unsigned action,float value){
 }
 static void dispatch(const deck181::Queued& queued,const ContextProof& proof){
  const auto& output=queued.output;
- if(!deck174::valid(queued.frame,clock_us())||clock_us()-queued.frame.sample_us>uint64_t(config.stale_ms)*1000){cancel_window();clear_input();return;}
+ const bool expired=!deck174::valid(queued.frame,clock_us())||clock_us()-queued.frame.sample_us>uint64_t(config.stale_ms)*1000;
+#ifdef S2UP_REPLAY185_IO
+ if(expired||output.help_blocked||output.context!=deck174::Context::Menu)eye_press185={};
+#endif
+ if(expired){cancel_window();clear_input();return;}
  if(output.help_blocked){MenuHost host{proof.identity};menu_policy.release(host);menu_buttons=0;in_menu=false;cancel_window();return;}
  if(output.context==deck174::Context::Menu){menu_dispatch(queued,proof);return;}
  if(in_menu){MenuHost host{proof.identity};menu_policy.release(host);menu_buttons=0;in_menu=false;}

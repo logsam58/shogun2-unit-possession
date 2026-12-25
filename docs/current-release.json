@@ -11,27 +11,27 @@
     "item": "3825625050",
     "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050",
     "candidate": 181,
-    "revision": "wall-release156",
+    "revision": "main200",
     "pack": "shogun2_unit_possession_workshop165.pack",
-    "pack_sha256": "3c87ca76d2e042bcaece8d282792b2a5438d90f9b2bb51657c95bfee732e1992",
-    "pack_bytes": 4753269,
-    "steam_manifest": "6431193559605525463",
+    "pack_sha256": "220bc6cca6d6c91c0b3b3dee02d76d31b728c046f4970512abee4a8963b3d4c3",
+    "pack_bytes": 5237449,
+    "steam_manifest": "2151480447355576955",
     "uploaded_and_exact_download_verified": true,
-    "last_verified_date": "2026-12-05",
-    "steam_time_updated": 1795015390,
+    "last_verified_date": "2026-12-24",
+    "steam_time_updated": 1798154832,
     "published_change_notes": "https://steamcommunity.com/sharedfiles/filedetails/changelog/3825625050",
     "last_known_verified_delivery": {
       "item": "3825625050",
       "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3825625050",
       "candidate": 181,
-      "revision": "wall-release156",
+      "revision": "main200",
       "pack": "shogun2_unit_possession_workshop165.pack",
-      "pack_sha256": "3c87ca76d2e042bcaece8d282792b2a5438d90f9b2bb51657c95bfee732e1992",
-      "pack_bytes": 4753269,
-      "steam_manifest": "6431193559605525463",
+      "pack_sha256": "220bc6cca6d6c91c0b3b3dee02d76d31b728c046f4970512abee4a8963b3d4c3",
+      "pack_bytes": 5237449,
+      "steam_manifest": "2151480447355576955",
       "uploaded_and_exact_download_verified": true,
-      "last_verified_date": "2026-12-05",
-      "steam_time_updated": 1795015390,
+      "last_verified_date": "2026-12-24",
+      "steam_time_updated": 1798154832,
       "published_change_notes": "https://steamcommunity.com/sharedfiles/filedetails/changelog/3825625050"
     },
     "updated_by_this_GitHub_source_push": false
@@ -96,21 +96,26 @@
     "revision157_live_deck_gameplay_verified": false,
     "revision171_offline_checks_passed": true,
     "revision171_deck_pack_readback_verified": true,
-    "revision171_live_gameplay_verified": false
+    "revision171_live_gameplay_verified": false,
+    "revision194_live_gameplay_verified": false,
+    "revision200_workshop_download_verified": true,
+    "revision200_pc_player_reported_success": true,
+    "revision200_all_multiplayer_modes_verified": false
   },
-  "validation": "docs/public-release/REVISION171_VALIDATION.json",
+  "validation": "VALIDATION.md",
   "owner_decisions": {
     "first_party_license": "MIT",
     "resources": "from owned game",
     "status_icons": "original native icons",
-    "branch_policy": "Regular Workshop source and Steam Remote Play on main; naval possession and native replay experiments on testing"
+    "branch_policy": "Main carries single-player land possession and replays, matched land multiplayer and Steam Remote Play. Naval possession remains on Testing."
   },
   "support": {
-    "naval_possession": "not supported; planned later",
-    "multiplayer": "not implemented; Versus and campaign drop-in under consideration",
+    "naval_possession": "Unavailable in regular 200. Naval battles use the base game.",
+    "multiplayer": "Land battle trial in regular 200. All players need matching regular builds, engine, game data and mod order. Live campaign validation pending.",
     "expected": "visual/gameplay bugs and occasional crashes",
     "Steam_Deck": "Windows game through Proton; tested Proton 9.0-4; contextual Steam Input/UI; no official Valve verification claim",
-    "Steam_Remote_Play": "Main source: Windows host uses Deck UI and input for a directly streamed Deck controller and requests 1280 x 800"
+    "Steam_Remote_Play": "Main source: Windows host uses Deck UI and input for a directly streamed Deck controller and requests 1280 x 800",
+    "native_replay": "Recorded eye view in new single-player land replays with matching game and mod builds."
   },
   "open": [
     "intermittent attack charging",
@@ -123,23 +128,41 @@
     "bow audio follows native animation",
     "small text in fitted Deck campaign panels",
     "unfinished directional menu highlighting",
-    "campaign-to-battle controller transitions"
+    "campaign-to-battle controller transitions",
+    "walking pose can stick near fighting or firing troops",
+    "multiplayer input delay and synchronization across campaigns",
+    "full single-player land replay comparison"
   ],
   "history": "Historical tags and release notes remain. Installer downloads were removed; earlier game-resource-containing downloads remain absent.",
   "legal_clearance": "Resource exclusion is not legal clearance for native hooks/reverse engineering; see PROVENANCE.md.",
   "github_runtime": {
-    "revision": 171,
+    "revision": 200,
     "candidate": 181,
     "pack": "shogun2_unit_possession_workshop165.pack",
-    "pack_sha256": "94e55baf7ea247c6dd76ba93ec0ee1e33bac5f4bcb666d726f90b51109157980",
-    "pack_bytes": 4836372,
-    "native_sha256": "313040bde2f1b1a96611e658e6e58cb6f79898b904b0ccadc32b6f71051011c9",
+    "pack_sha256": "220bc6cca6d6c91c0b3b3dee02d76d31b728c046f4970512abee4a8963b3d4c3",
+    "pack_bytes": 5237449,
+    "native_sha256": "4468585ba49c473be4f2e2ec149291e963b807c4e4eda99674e4117f0121d606",
     "pack_distributed_by_this_source_push": false
   },
-  "source_status": "Main contains Revision 171. The last verified Workshop download is Revision 156. The v0.38 source tag contains Revision 142.",
+  "source_status": "Regular 200. The downloaded Steam Workshop pack matched the verified PC build. The GitHub source includes subsequent documentation updates.",
   "last_tagged_release": {
     "version": "0.33",
     "url": "https://github.com/logsam58/shogun2-unit-possession/releases/tag/v0.33"
   },
-  "source_tag_url": "https://github.com/logsam58/shogun2-unit-possession/tree/v0.38"
+  "source_tag_url": "https://github.com/logsam58/shogun2-unit-possession/tree/v0.38",
+  "local_candidate": {
+    "revision": 200,
+    "base_revision": 199,
+    "previous_regular_revision": 199,
+    "channel": "regular",
+    "pack": "shogun2_unit_possession_workshop165.pack",
+    "public_workshop_item": "3825625050",
+    "land_multiplayer": true,
+    "naval_possession": false,
+    "native_replay_revision": 200,
+    "native_replay_single_player_only": true,
+    "native_replay_eye_view": true,
+    "live_gameplay_verified": false,
+    "validation": "VALIDATION.md"
+  }
 }

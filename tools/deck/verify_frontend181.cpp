@@ -15,9 +15,10 @@ struct NavigationHost181 {
  bool escape(){++escapes;return true;}
  bool pointer(float,float){++moves;waiting=false;return true;}
  float scrolled{};bool scroll(float value){scrolled+=value;return true;}bool zoom(float value){scrolled+=value;return true;}void reset_cursor(){}
- void release_owned(bool,bool){}void clear_navigation(){waiting=false;direction=0;}
+ int cancel_left{},cancel_right{},ups{},downs{};
+ void release_owned(bool l,bool r){cancel_left+=l;cancel_right+=r;}void clear_navigation(){waiting=false;direction=0;}
  void navigate(int value){direction=value;waiting=true;}bool navigation_pending()const{return waiting;}
- bool button(bool left,bool down){if(left&&down)++clicks;return true;}
+ bool button(bool left,bool down){if(left&&down)++clicks;if(down)++downs;else ++ups;return true;}
 };
 struct Numbers181 {float values[2]{};unsigned count{};};
 static void __cdecl capture181(void* state,float value){auto p=static_cast<Numbers181*>(state);assert(p->count<2);p->values[p->count++]=value;}
@@ -25,6 +26,19 @@ int main(){
     unsigned one=1,two=2;unsigned checks=0;
     assert(s2up_menu_prepare181(&two)==0&&s2up_menu_poll181(nullptr)==0&&s2up_menu_stop181(&two)==0);++checks;
     assert(!menu181::prepare()&&!menu181::running&&!menu181::input_thread);++checks;
+    {
+        DWORD owner=GetCurrentThreadId();unsigned runs=0,clears=0,waits=0;
+        auto run=[&]{assert(owner==GetCurrentThreadId());if(++runs<3)throw std::runtime_error("temporary interruption");};
+        auto reset=[&]{++clears;return true;};
+        auto wait=[&](DWORD ms){assert(ms==(waits?250:50));++waits;return WAIT_TIMEOUT;};
+        assert(menu181::supervise177(run,reset,wait)&&runs==3&&clears==2&&waits==2&&!menu181::error_text[0]);++checks;
+        runs=clears=waits=0;
+        assert(menu181::supervise177(run,reset,[](DWORD){return WAIT_OBJECT_0;})&&runs==1&&clears==1);++checks;
+        runs=clears=waits=0;
+        assert(!menu181::supervise177([&]{++runs;throw std::runtime_error("persistent failure");},reset,wait));
+        assert(runs==3&&clears==3&&waits==2&&!strcmp(menu181::error_text,"persistent failure"));++checks;
+        memset(menu181::error_text,0,sizeof(menu181::error_text));
+    }
     menu181::remember("first",5);menu181::remember("second",6);assert(!strcmp(menu181::error_text,"first"));++checks;
     memset(menu181::error_text,0,sizeof(menu181::error_text));char long_text[900];memset(long_text,'A',sizeof(long_text));menu181::remember(long_text,sizeof(long_text));assert(strlen(menu181::error_text)==511);++checks;
     InterlockedExchange(&menu181::back_pending,1);menu181::running=1;assert(s2up_menu_poll181(&one)==1&&s2up_menu_cancel181(&one)==1);assert(s2up_menu_poll181(&one)==1&&!s2up_menu_cancel181(&one));++checks;
@@ -43,6 +57,40 @@ int main(){
     assert(!menu181::focus_text("cursor-junk")&&menu181::pointer_mode181);assert(menu181::focus_text("directional")&&!menu181::pointer_mode181);++checks;
     deck178::Menu178 pointer;NavigationHost181 pointer_host;f.buttons=0;f.focused=true;f.left_stick={};f.sequence++;f.sample_us+=8000;pointer.sample(f,f.sample_us,config,pointer_host,back);f.left_stick.x=1;f.sequence++;f.sample_us+=16000;assert(pointer.sample(f,f.sample_us,config,pointer_host,back)&&pointer_host.moves==1);f.buttons=deck174::bit(deck174::Button::A);f.sequence++;f.sample_us+=8000;assert(pointer.sample(f,f.sample_us,config,pointer_host,back)&&pointer_host.clicks==1);++checks;
     assert(menu181::focus_text("cursor")&&menu181::attach("menu:new-root")&&!menu181::pointer_mode181);++checks;
+    // The action gate waits for neutral after Esc. The right pad must keep
+    // moving the cursor while the old drag or modified click is still held.
+    for(bool primary:{false,true})for(bool modifier:{false,true})for(bool opening:{false,true}){
+        deck178::Menu178 mouse;NavigationHost181 h;deck174::Normalizer commands;
+        deck174::Edges e{};auto frame=f;frame.buttons=deck174::bit(deck174::Button::RightPadTouch);
+        frame.left_stick={};frame.right_pad={};frame.left_trigger=frame.right_trigger=0;
+        auto sample=[&](bool panel,float x){
+            frame.right_pad.x=x;frame.sample_us+=8000;++frame.sequence;
+            const auto mapped=deck188::campaign_menu_frame189(frame,panel);
+            bool cancel=false;
+            assert(mouse.sample(mapped,frame.sample_us,config,h,cancel)&&!cancel);
+            return commands.accept(frame,frame.sample_us,config,e);
+        };
+        assert(sample(!opening,0));if(modifier)frame.buttons|=deck174::bit(deck174::Button::L4);
+        auto& trigger=primary?frame.right_trigger:frame.left_trigger;
+        trigger=1;assert(sample(!opening,.1f)&&h.downs==1);
+        assert(sample(!opening,.4f));assert(h.moves==(primary&&modifier?0:1));
+        frame.buttons|=deck174::bit(deck174::Button::Menu);
+        commands.reset();menu181::cancel_panel_pointer184(mouse,h);
+        assert(h.cancel_left==int(primary)&&h.cancel_right==int(!primary)&&!h.ups);
+        const int before=h.moves;
+        assert(!sample(opening,.45f)&&!sample(opening,.65f)&&h.moves>before&&h.downs==1);
+        trigger=(config.trigger_release+config.trigger_press)*.5f;assert(!sample(opening,.7f));
+        trigger=1;assert(!sample(opening,.75f)&&h.downs==1&&!h.ups);
+        frame.buttons=deck174::bit(deck174::Button::RightPadTouch);trigger=0;
+        assert(sample(opening,.8f));trigger=1;assert(sample(opening,.85f)&&h.downs==2);++checks;
+    }
+    for(unsigned phase=1;phase<=3;++phase){
+        deck178::Menu178 mouse;NavigationHost181 h;h.waiting=true;
+        menu181::shortcut_click184.phase=phase;
+        menu181::cancel_panel_pointer184(mouse,h);
+        assert(!h.waiting&&!menu181::shortcut_click184.phase&&h.cancel_left==int(phase==3)&&!h.ups&&!h.downs);++checks;
+    }
+    std::cout<<"PASS 184: map and panel cursor motion during canceled drags, pinned clicks and shortcuts.\n";
     NavigationHost181 menu_host;deck174::Edges menu_edge;menu_edge.down=deck174::bit(deck174::Button::Menu);InterlockedExchange(&menu181::pause_pending,0);assert(menu181::menu_press181(false,false,menu_edge,menu_host)&&menu_host.escapes==1&&!menu181::pause_pending);++checks;
     menu_edge={};assert(!menu181::menu_press181(false,false,menu_edge,menu_host)&&menu_host.escapes==1);++checks;
     menu_edge.down=deck174::bit(deck174::Button::Menu);assert(menu181::menu_press181(true,true,menu_edge,menu_host)&&menu_host.escapes==1&&menu181::pause_pending);++checks;

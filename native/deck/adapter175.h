@@ -95,6 +95,14 @@ struct NativeHost:Host {
             keep_formation?deck189::AltKey::Right:deck189::AltKey::None);
         CallWindowProcW(native_window_proc,input_window,message,flags,MAKELPARAM(pixel.x,pixel.y));return true;
     }
+    static void release_buttons178(const RECT& client,POINT pixel){
+        // The native decoder also updates the cursor used for possession.
+        // Keep both cleanup events at the pointer, including cancel + Y.
+        const auto position=MAKELPARAM(pixel.x,pixel.y);
+        auto decode=reinterpret_cast<NativeMouseDecode100>(base+0xbd4a10);
+        decode(input_window,WM_LBUTTONUP,0,position,client.right,client.bottom,0);
+        decode(input_window,WM_RBUTTONUP,0,position,client.right,client.bottom,0);
+    }
     void cancel_owned(const Identity& expected)override{
         // Permit cancellation after focus/menu changes only while this exact
         // native UI identity still exists. Never touch a new battle or camera.
@@ -102,11 +110,11 @@ struct NativeHost:Host {
         frontage_drag.clear();
         ContextProof now;if(!native_context(now,true)||!(now.identity==expected))return;
         __try{
-            RECT client{};if(!GetClientRect(input_window,&client))return;
-            LPARAM center=MAKELPARAM(client.right/2,client.bottom/2);
-            auto decode=reinterpret_cast<NativeMouseDecode100>(base+0xbd4a10);
-            decode(input_window,WM_LBUTTONUP,0,center,client.right,client.bottom,0);
-            decode(input_window,WM_RBUTTONUP,0,center,client.right,client.bottom,0);
+            RECT client{};if(!GetClientRect(input_window,&client)||client.right<=0||client.bottom<=0)return;
+            POINT pixel{};
+            if(!GetCursorPos(&pixel)||!ScreenToClient(input_window,&pixel)||!PtInRect(&client,pixel))
+                pixel={client.right/2,client.bottom/2};
+            release_buttons178(client,pixel);
             unsigned release=4;
             reinterpret_cast<NativeCursorEvent100>(base+0x2f7350)(reinterpret_cast<void*>(expected.root+0x10c),&release,0,0,1);
             CallWindowProcW(native_window_proc,input_window,WM_CANCELMODE,0,0);
@@ -331,12 +339,19 @@ static void poll(HMODULE module){
     DWORD pid{};GetWindowThreadProcessId(input_window,&pid);if(pid!=GetCurrentProcessId())return;
     deck174::Frame frame;
     const bool focused=GetForegroundWindow()==input_window;
+#ifdef S2UP_TESTING191
+    const auto stamp191=phase191::diagnostic::recorder.on()?phase191::diagnostic::timestamp():0;
+#endif
     const auto result=transport->receive(input_window,input_context,remote155::clock_us,frame,reader_status);
     if(result==remote155::Channel::Result::Pending&&focused)return;
     bool ok=result==remote155::Channel::Result::Ready&&focused&&frame.focused;
     // The window thread may change menu ownership while Steam is sampling.
     // Never dispatch a frame under a different action set from its source.
     ok=ok&&input_context==controller181::context();
+#ifdef S2UP_TESTING191
+    if(stamp191 && ok && (input_context==deck174::Context::RTS || input_context==deck174::Context::Possession))
+        phase191::diagnostic::recorder.pad(frame,unsigned(input_context),stamp191);
+#endif
     auto output=ok?controller181::sample(frame,input_context):deck181::Output{};
     const bool modifier_owner188=ok&&output.accepted&&!output.help_blocked&&output.context==deck174::Context::RTS&&frame.focused&&GetForegroundWindow()==input_window;
     modifiers188.publish(modifier_owner188&&output.held(deck181::Control),modifier_owner188&&output.held(deck181::Shift),modifier_owner188?input_window:nullptr,GetTickCount64());

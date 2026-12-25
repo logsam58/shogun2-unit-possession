@@ -12,6 +12,17 @@ struct Session {
 };
 int main(){unsigned cases=0;const Vec2 sticks[]={{0,1},{0,-1},{-1,0},{1,0}};
  const auto rb_open=bit(Button::R1);
+ for(bool sprint:{false,true}){
+  Session s;s.f.left_stick={0,1};
+  if(sprint){assert(s.step(bit(Button::L3)).held(Shift));s.step();}
+  assert(s.step(rb_open,sticks[0]).held(Shift)==sprint);
+  s.f.right_trigger=1;auto order=s.step(rb_open,sticks[0]);
+  assert(order.wheel_orders[0].sector==0&&order.held(W)&&order.held(Shift)==sprint);
+  auto close=s.step();assert(!close.held(Primary)&&close.held(W)&&close.held(Shift)==sprint);
+  s.f.right_trigger=0;assert(s.step().held(Shift)==sprint);
+  assert(s.step(bit(Button::L3)).held(Shift)!=sprint);
+  ++cases;
+ }
  for(unsigned i=0;i<4;++i){
   Session s;assert(s.step(rb_open,sticks[i]).held(deck183::WheelHeld));
   assert(s.step().wheel_orders[0].sector<0); // Closing without confirmation.

@@ -2,7 +2,7 @@
 // Original unit tasks1214f0 (dismount) /1cf5d0 (Stand and Fight) derive
 // from12c480: +4 environment, +8 unit. No elapsed grace or nearest-actor swap.
 static volatile LONG dismount_cleanup143,dismount_transitions143;
-struct DismountWitness143 {unsigned generation{},actor_id{},unit_id{};uintptr_t actor{},unit{},environment{},mount{};};
+struct DismountWitness143 {unsigned generation{},actor_id{},unit_id{};uintptr_t actor{},unit{},environment{},mount{};bool fallen{};};
 static DismountWitness143 dismount_witness143;
 // Original14aca0 appends task pointers to TWO inline slots ba0/ba4.
 // ba8 is their COUNT, never a pointer (recorded first-chance read address1).
@@ -32,6 +32,7 @@ static bool native_mount_clip154(uintptr_t actor){
  unsigned slot=field<unsigned>(animation,0);
  return slot>=813&&slot<=816&&field<uintptr_t>(animation,4)&&field<unsigned>(actor,0x1d4)==slot;
 }
+#include "network_mount181.h"
 static bool dismount_witnessed143(const PossessionIdentity& c);
 static bool dismount_body143(const PossessionIdentity& c){
  const auto& p=possession_lease.identity;
@@ -41,7 +42,10 @@ static bool dismount_body143(const PossessionIdentity& c){
      field<uintptr_t>(c.actor,0x28)==c.environment&&field<unsigned char>(c.actor,0xf0)==1;
 }
 static bool dismount_pending143(const PossessionIdentity& c){
- if(!dismount_body143(c)||!(mount_transition_task154(c.unit,c.environment)||(dismount_witnessed143(c)&&native_mount_clip154(c.actor))))return false;
+ if(!dismount_body143(c))return false;
+ const bool witnessed=dismount_witnessed143(c);
+ const bool fell=network_fallen_mount181(c)||(witnessed&&dismount_witness143.fallen&&!field<uintptr_t>(c.actor,0x210));
+ if(!fell&&!mount_transition_task154(c.unit,c.environment)&&!(witnessed&&native_mount_clip154(c.actor)))return false;
  auto mount=field<uintptr_t>(c.actor,0x210);
  bool linked=!mount||mount==possession_lease.identity.mount;
  if(mount&&!possession_lease.identity.mount){
@@ -54,14 +58,19 @@ static bool dismount_pending143(const PossessionIdentity& c){
 }
 static void dismount_observe143(const PossessionIdentity& c){
  if(!dismount_pending143(c))return;
- dismount_witness143={possession_lease.generation,c.actor_id,c.unit_id,c.actor,c.unit,c.environment,possession_lease.identity.mount};
+ const bool fell=network_fallen_mount181(c)||(dismount_witnessed143(c)&&dismount_witness143.fallen&&!field<uintptr_t>(c.actor,0x210));
+ dismount_witness143={possession_lease.generation,c.actor_id,c.unit_id,c.actor,c.unit,c.environment,possession_lease.identity.mount,fell};
 }
 static bool dismount_witnessed143(const PossessionIdentity& c){
  const auto& w=dismount_witness143;
  return w.generation==possession_lease.generation&&w.actor==c.actor&&w.actor_id==c.actor_id&&w.unit==c.unit&&w.unit_id==c.unit_id&&w.environment==c.environment&&w.mount==possession_lease.identity.mount;
 }
 static bool dismount_finished143(const PossessionIdentity& c){
- if(!dismount_body143(c)||!c.config||native_mount_clip154(c.actor)||!(mount_transition_task154(c.unit,c.environment)||dismount_witnessed143(c)))return false;
+ if(!dismount_body143(c)||!c.config||native_mount_clip154(c.actor))return false;
+ const bool witnessed=dismount_witnessed143(c);
+ const bool fell=network_fallen_mount181(c)||(witnessed&&dismount_witness143.fallen&&!field<uintptr_t>(c.actor,0x210));
+ if(!fell&&!mount_transition_task154(c.unit,c.environment)&&!witnessed)return false;
+ if(fell&&!root_motion_subject(c.actor,false))return false;
  const auto& old=possession_lease.identity;
  if(old.mount)return !c.mount&&!field<uintptr_t>(c.actor,0x210)&&(c.config==field<uintptr_t>(c.unit,0xf9c)||actor152::individual(base,field<uintptr_t>(c.actor,0)));
  return c.mount&&c.mount_holder&&c.mount_config&&field<uintptr_t>(c.actor,0x210)==c.mount;
@@ -71,5 +80,6 @@ static bool dismount_native_motion143(){
  const auto& live=possession_lease.identity;
  bool own_clip=live.actor==possessed&&field<unsigned>(possessed,0x1c8)==live.actor_id&&field<uintptr_t>(possessed,0x214)==live.unit&&field<uintptr_t>(possessed,0x28)==live.environment&&field<unsigned char>(possessed,0xf0)==1&&native_mount_clip154(possessed)&&
      (native_dismount_task143(unit,environment)||(dismount_witness143.generation==possession_lease.generation&&dismount_witness143.actor==possessed&&dismount_witness143.actor_id==live.actor_id));
- return own_clip||mount_transition_task154(unit,environment)||(possession_lease.identity.mount&&!field<uintptr_t>(possessed,0x210));
+ return own_clip||mount_transition_task154(unit,environment)||(live.mount&&
+     (!field<uintptr_t>(possessed,0x210)||network_fallen_mount181(live)));
 }

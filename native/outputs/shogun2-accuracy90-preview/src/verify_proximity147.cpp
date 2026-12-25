@@ -3,16 +3,8 @@
 #include "verify_native_commands100.cpp"
 #undef main
 #include "native_group_fixture148.h"
-// Explicit player-order fixtures only. The runtime must never construct these on exit.
-struct ReformPoint70 {float position[3];uintptr_t surface;unsigned surface_id;};
-struct ReformDestination70 {
-    uintptr_t unit_reference;
-    ReformPoint70 point;
-    unsigned short facing, reserved;
-    float width;
-};
-struct ReformList70 {unsigned capacity,count;const ReformDestination70* entries;};
-static_assert(sizeof(ReformPoint70)==20&&sizeof(ReformDestination70)==32&&sizeof(ReformList70)==12);
+#include "network_actor_orders.h"
+#include "network_actor_fixture.h"
 
 static void __fastcall wall_release_matrix157(void*,void*,const void*) {}
 static unsigned wall_native_ticks162;
@@ -345,8 +337,197 @@ static void charge_assignment147(NativeFixture100& f,uintptr_t formation,uintptr
  for(auto a:{physical,peer}){reinterpret_cast<UnitTick130>(base+0x3ca8f0)(reinterpret_cast<void*>(a+0x2f0));reinterpret_cast<ChargeOrder139>(base+0x3d8d80)(reinterpret_cast<void*>(a),idle);}
  if(mounted)for(auto a:{possessed,P::ptr(f.peer)})reinterpret_cast<ChargeOrder139>(base+0x3d8d80)(reinterpret_cast<void*>(a),idle);
 }
-int main(){SetUnhandledExceptionFilter(&fault147);try{
- NativeFixture100 f;using P=NativeFixture100;
+// The trace mode drives the existing owned-image fixture from an external
+// input plan. The game loop, camera creation and transport are fixture boundaries.
+static void __fastcall sync_task_release147(void*,void*,unsigned){}
+static unsigned fixture_native_ticks147;
+static void __fastcall fixture_native_unit_tick147(void* current,void*){
+    require(reinterpret_cast<uintptr_t>(current)==unit,"Network tick reached the wrong unit");
+    ++fixture_native_ticks147;
+}
+
+static void sync_trace147(NativeFixture100& f,uintptr_t formation,uintptr_t independent,
+                          uintptr_t fire_state,bool owner,bool networked,bool delivery=false){
+    using P=NativeFixture100;
+    const uintptr_t actors[]={P::ptr(f.actor),P::ptr(f.peer)};
+    const auto common=P::ptr(f.common);
+    const auto arrival=reinterpret_cast<FormationArrival129>(base+0x14ef80);
+    const auto moving=reinterpret_cast<FormationArrival129>(base+0x1aef50);
+    const auto remove=reinterpret_cast<MemberRemove130>(base+0x1a80a0);
+    const auto started=GetTickCount64();
+    const auto normal_registry=field<uintptr_t>(unit,0xb7c);
+    unsigned session_provider{};
+    const auto native_tick=original_unit_tick130;
+    if(networked){
+        // This is a presence witness for the production guard. The fixture
+        // never dispatches a real network command or calls this provider.
+        field<uintptr_t>(environment,0x28248)=reinterpret_cast<uintptr_t>(&session_provider);
+        original_unit_tick130=reinterpret_cast<UnitTick130>(&fixture_native_unit_tick147);
+    }
+    ActorDelivery147 delivery_fixture(f,delivery);
+    const auto insert=reinterpret_cast<MemberInsert130>(base+0x14bc50);
+    const auto transfer=reinterpret_cast<MemberInsert130>(base+0x1b33f0);
+    possession_lease.release();
+    state->mode=IDLE;
+    state->input=0;
+    const uintptr_t fixture_task_vtable[]{reinterpret_cast<uintptr_t>(&sync_task_release147)};
+    field<uintptr_t>(actors[0],0x2f8)=reinterpret_cast<uintptr_t>(fixture_task_vtable);
+
+    unsigned tick=0;
+    auto trace=[&](const char* phase,const std::string& action,int value){
+        const auto arrivals=arrival(reinterpret_cast<void*>(formation));
+        const auto wait=moving(reinterpret_cast<void*>(fire_state));
+        std::cout<<"{\"tick\":"<<tick<<",\"phase\":\""<<phase<<"\",\"ms\":"<<GetTickCount64()-started
+            <<",\"input\":[\""<<action<<"\","<<value<<"],\"shared\":{\"unit_id\":"<<field<unsigned>(unit,4)
+            <<",\"formation_count\":"<<field<unsigned>(formation,0x18)
+            <<",\"independent_groups\":"<<field<unsigned>(unit,0xb70)
+            <<",\"native_arrived\":"<<unsigned(arrivals)<<",\"native_fire_wait\":"<<unsigned(wait)
+            <<",\"order_bytes\":"<<field<unsigned>(P::ptr(f.queue)+4,QUEUE_CAPACITY);
+        if(delivery)std::cout<<",\"delivered\":"<<delivery_fixture.delivered;
+
+        for(const auto actor:actors){
+            const auto group=field<uintptr_t>(actor,0x3b4);
+            const auto id=field<unsigned>(actor,0x1c8);
+            unsigned x{};
+            const float position=field<float>(actor,0x48);
+            memcpy(&x,&position,sizeof x);
+            if(delivery)std::cout<<",\"order_"<<id<<"\":{\"type\":"<<
+                (field<uintptr_t>(actor,0x56c)==base+0x15dd7ac?1:field<uintptr_t>(actor,0x56c)==base+0x15dd698?2:0)
+                <<",\"task_complete\":"<<unsigned(field<unsigned char>(actor,0x57c))<<",\"target_x\":"<<field<unsigned>(actor,0x58c)<<",\"speed\":"<<field<unsigned>(actor,0x5ac)<<"}";
+            std::cout<<",\"actor_"<<id<<"\":{\"group\":"
+                <<(group==formation?1:group==independent?2:group?3:0)
+                <<",\"life_state\":"<<unsigned(field<unsigned char>(actor,0xf0))
+                <<",\"task_active\":"<<unsigned(field<unsigned char>(actor,0x384))
+                <<",\"task_state\":"<<field<unsigned>(actor,0x674)
+                <<",\"x_bits\":"<<x<<",\"intent_x_bits\":"<<field<unsigned>(actor,0xd8)
+                <<",\"intent_z_bits\":"<<field<unsigned>(actor,0xe0)
+                <<",\"intent_turn\":"<<field<unsigned short>(actor,0xe4)<<"}";
+        }
+        std::cout<<"},\"local\":{\"lease_active\":"<<(possession_lease.active?"true":"false")
+            <<",\"possessed_id\":"<<field<unsigned>(possessed,0x1c8)
+            <<",\"membership_errors\":"<<member_errors130<<",\"proximity_errors\":"<<proximity_errors147
+            <<"}}\n"<<std::flush;
+    };
+
+    trace("baseline","idle",0);
+    std::string action;
+    int value=0;
+    while(std::cin>>action){
+        if(delivery&&(action=="send_move"||action=="send_run"||action=="send_halt"||action=="send_full")){
+            require(owner&&bool(std::cin>>value),"Movement was not supplied by the sender");
+            delivery_fixture.emit(value,action=="send_halt"||action=="send_full",action=="send_run",action=="send_full");
+            continue;
+        }
+        std::string wire;
+        if(delivery&&action=="receive"){
+            require(bool(std::cin>>wire),"Missing inbound command");
+            value=0;
+        }else require(bool(std::cin>>value),"Missing sync fixture input value");
+        require(++tick<=4096,"Too many sync fixture inputs");
+        require(action=="idle"||action=="place"||action=="registry"||action=="possess"||
+                action=="walk"||action=="release"||action=="casualty"||action=="waiting"||
+                action=="shared_step"||action=="shared_stop"||action=="local_intent"||
+                action=="native_transfer"||action=="native_insert"||(delivery&&action=="receive"),"Unknown sync fixture input");
+        if(action=="possess"||action=="casualty")require(value==0||value==1,"Invalid fixture actor index");
+        if(action=="place"||action=="walk"||action=="shared_step"||action=="local_intent")
+            require(value>=-100000&&value<=100000,"Invalid fixture position");
+        if(action=="native_transfer"||action=="native_insert")
+            require(networked&&(value==0||value==1),"Native ownership fixture needs a networked actor");
+        field<unsigned>(common,0x50)=tick;
+        state->heartbeat=GetTickCount64();
+        trace("input",action,value);
+        if(delivery&&action=="receive")delivery_fixture.consume(wire);
+        if(delivery)delivery_fixture.step();
+        if(action=="place"||(action=="walk"&&owner))
+            field<float>(action=="place"?actors[0]:possessed,0x48)=float(value)/1000.f;
+        if(action=="local_intent"&&owner)
+            apply_native_intent147(possessed,float(value)/1000.f,field<float>(possessed,0x50),0x1000);
+        if(action=="shared_step"||action=="shared_stop"){
+            // Equal authoritative input is supplied to both replicas. Use
+            // the original intent setter, then provide its position result.
+            const auto actor=actors[0];
+            const float x=action=="shared_stop"?field<float>(actor,0x48):float(value)/1000.f;
+            apply_native_intent147(actor,x,field<float>(actor,0x50),0x1000);
+            field<float>(actor,0x48)=x;
+        }
+        if(action=="native_transfer"||action=="native_insert"){
+            const auto actor=actors[value];
+            require(!skip_regroup_member130(actor),"Online local lease hid an engine regroup candidate");
+            if(action=="native_transfer"){
+                transfer(reinterpret_cast<void*>(formation),actor,0);
+            }else{
+                const auto group=field<uintptr_t>(actor,0x3b4);
+                if(group)remove(reinterpret_cast<void*>(group),actor);
+                insert(reinterpret_cast<void*>(formation),actor,0);
+            }
+            require(field<uintptr_t>(actor,0x3b4)==formation&&squad_matches130(formation,actor)==1,
+                "Online local lease refused stock membership");
+        }
+        if(action=="waiting"){
+            field<unsigned char>(actors[0],0x384)=value?1:0;
+            field<unsigned char>(actors[0],0x11f)=value?0:1;
+        }
+        if(action=="registry")
+            field<uintptr_t>(unit,0xb7c)=value?normal_registry:0;
+        if(action=="possess"&&owner){
+            require(!possession_lease.active,"Release before changing fixture actors");
+            possessed=actors[value];
+            field<uintptr_t>(P::ptr(f.manager),0x8fc)=possessed;
+            field<uintptr_t>(P::ptr(f.camera),0x188)=possessed;
+            state->mode=POSSESSED;
+            require(followed(possessed,true),"Native fixture lease refused");
+            state->lease_generation=possession_lease.generation;
+            state->actor_id=field<unsigned>(possessed,0x1c8);
+        }
+        if(action=="release"&&owner){
+            require(!delivery||!delivery_fixture.sender.moving,"Release finalized before publishing native HALT");
+            state->mode=IDLE;
+            possession_lease.release();
+        }
+        if(action=="casualty"){
+            const auto actor=actors[value];
+            const auto group=field<uintptr_t>(actor,0x3b4);
+            if(group)remove(reinterpret_cast<void*>(group),actor);
+            field<unsigned char>(actor,0xf0)=0;
+            if(owner&&possessed==actor){
+                state->mode=IDLE;
+                possession_lease.release();
+            }
+        }
+        trace("before_membership",action,value);
+        if(auto* record=proximity_find147(possessed))record->checked=0;
+        sync_members130(unit);
+        if(networked){
+            unit_tick130(reinterpret_cast<void*>(unit),nullptr);
+            require(fixture_native_ticks147==tick,"Online unit tick failed to forward the original once");
+            require(!detached_count130&&!proximity_count147&&!field<unsigned>(unit,0xb70),
+                "Online tick created local membership state");
+        }
+        trace("after_membership",action,value);
+        require(!member_errors130&&!proximity_errors147,"Native membership fixture recorded an error");
+        if(action=="release"&&owner){
+            require(!possession_lease.active&&field<uintptr_t>(possessed,0x3b4)==formation&&
+                    squad_matches130(formation,possessed)==1&&!field<unsigned>(unit,0xb70),
+                    "Release did not put the living actor back exactly once");
+        }
+        if(action=="casualty"){
+            const auto actor=actors[value];
+            require(!field<unsigned char>(actor,0xf0)&&!field<uintptr_t>(actor,0x3b4),
+                    "Casualty remained alive or rejoined a fixture group");
+        }
+    }
+    require(std::cin.eof(),"Malformed sync fixture plan");
+    trace("complete","idle",0);
+    original_unit_tick130=native_tick;
+    if(networked)field<uintptr_t>(environment,0x28248)=0;
+}
+
+
+int main(int argc,char** argv){SetUnhandledExceptionFilter(&fault147);try{
+ const std::string profile=argc==5?argv[4]:"stock";
+ require(profile=="stock"||profile=="reviewed","Invalid sync fixture engine profile");
+ const bool actor_delivery=argc==5&&std::string(argv[3])=="delivery";
+ NativeFixture100 f(profile=="reviewed"?engine170::bugfix_sha:EXPECTED_HASH,actor_delivery);using P=NativeFixture100;
  std::vector<unsigned char> pool(0x2800),width(0x40),terrain_definition(0x100);uintptr_t registered[8]{},definition_vt[1]{reinterpret_cast<uintptr_t>(&definition147)},ability_vt[2]{0,reinterpret_cast<uintptr_t>(&ability_probe147)};
  auto p=P::ptr(pool);field<uintptr_t>(P::ptr(f.phase),0x2c)=p;field<uintptr_t>(unit,0x10)=reinterpret_cast<uintptr_t>(definition_vt);
  field<uintptr_t>(unit,0x14)=environment;field<unsigned>(unit,0x384)=2;field<uintptr_t>(unit,0xed4)=reinterpret_cast<uintptr_t>(ability_vt);field<uintptr_t>(unit,0x440)=P::ptr(width);
@@ -378,6 +559,16 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
  field<unsigned char>(P::ptr(f.peer),0x11f)=1;field<unsigned char>(possessed,0x11f)=0;field<unsigned char>(possessed,0x384)=1;field<unsigned char>(possessed,0x308)=0;
  field<uintptr_t>(P::ptr(fire_state),4)=formation;
  require(MH_Initialize()==MH_OK,"Proximity hook init");create_unit_detach130();create_ranged_position128();create_formation_arrival129();create_friendly_hook109();create_general_influence67();require(MH_EnableHook(MH_ALL_HOOKS)==MH_OK,"Proximity hooks enable");
+ if(argc!=1){
+     require(argc==5&&std::string(argv[1])=="--sync-trace","Use --sync-trace owner|observer solo|network stock|reviewed");
+     const std::string role=argv[2],mode=argv[3];
+     require(role=="owner"||role=="observer","Invalid sync trace role");
+     require(mode=="solo"||mode=="network"||mode=="delivery","Invalid sync trace battle mode");
+     sync_trace147(f,formation,ip,P::ptr(fire_state),role=="owner",mode!="solo",actor_delivery);
+     require(MH_DisableHook(MH_ALL_HOOKS)==MH_OK,"Disable proximity fixture hooks");
+     MH_Uninitialize();
+     return 0;
+ }
  state->heartbeat=GetTickCount64();sync_members130(unit);
  require(proximity_count147==1&&proximity_managed147(possessed)&&!detached_count130&&field<uintptr_t>(possessed,0x3b4)==formation,"Nearby soldier did not remain in native formation");
  verify_general_projectile_guard(P::ptr(f.peer),false);
@@ -612,6 +803,22 @@ int main(){SetUnhandledExceptionFilter(&fault147);try{
              for(unsigned i=0;i<3;++i)memcpy(reinterpret_cast<void*>(base+providers[i]),provider_bytes[i],5);
              require(VirtualProtect(f.image,0x1580000,code_protection,&code_protection)!=0,"Restore wall probe protection");
              FlushInstructionCache(GetCurrentProcess(),f.image,0x1580000);
+
+             const auto slot=replay148::squad(unit,environment,formation);
+             exactreplay147::Event event{};
+             event.tick=1;event.actor=1;event.unit=field<unsigned>(unit,4);
+             event.kind=exactreplay147::Kind::officer_slot;
+             event.boundary=exactreplay147::Boundary::before_unit;event.occurrence=1;
+             event.target=slot.key;event.proof=slot.proof;event.facing=1;
+             require(exactreplay147::valid(event),"Wall slot event was rejected by the replay codec");
+             field<unsigned char>(possessed,0x664)=field<unsigned char>(possessed,0x665)=1;
+             field<unsigned>(unit,0x9ec)=1;
+             require(!replay148::apply_formation(unit,environment,possessed,event)&&
+                     field<unsigned char>(possessed,0x665)==1,"Replay wall slot ignored the active unit order");
+             field<unsigned>(unit,0x9ec)=0;
+             require(replay148::apply_formation(unit,environment,possessed,event)&&
+                     !field<unsigned char>(possessed,0x664)&&!field<unsigned char>(possessed,0x665),
+                     "Replay wall slot did not re-arm the original soldier request");
          }
      }
      sync_members130(unit);

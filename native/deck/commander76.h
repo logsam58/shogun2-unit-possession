@@ -5,10 +5,25 @@
 #include <cstdint>
 #include <cstring>
 #include <cstddef>
+#include <atomic>
 #include "commander_wheel84.h"
 #include "../outputs/shogun2-accuracy90-preview/vendor/include/MinHook.h"
 
 namespace commander76 {
+
+// The simulation consumes only the authenticated, ordered channel. The
+// pointer and card based UI never travels to a peer.
+inline void (*battle_tick181)(uintptr_t environment, uintptr_t packets){};
+using ReplayBatch181 = void(*)(uintptr_t environment, const unsigned char* packets);
+inline std::atomic<ReplayBatch181> replay_batch181{nullptr};
+inline __declspec(thread) bool in_batch181;
+inline bool (*holder181)(uintptr_t battle, uintptr_t unit, unsigned& slot){};
+inline bool (*local_slot181)(uintptr_t battle, unsigned& slot){};
+inline bool (*send181)(uintptr_t battle, const unsigned* words, unsigned count){};
+inline bool (*online181)(uintptr_t battle){};
+inline bool ready181(uintptr_t battle = 0);
+inline bool apply181(uintptr_t battle, unsigned slot, const unsigned* words, unsigned count);
+inline void flush181();
 
 struct Member {
     uintptr_t unit{};
@@ -70,6 +85,8 @@ struct State {
     bool army_mixed{};
     unsigned targets{}, ai{};
     uint64_t stamps[group_count + 1]{};
+    bool network181{};
+    uint64_t army_stamp181{};
 };
 
 class Exchange {
@@ -162,7 +179,7 @@ public:
         Request requested;
         if (generation && wanted_.generation == generation && current_.generation == generation &&
             current_.available && count_ < capacity && sector >= army_sector && sector <= last_sector) {
-            if (sector == army_sector) requested = {sector, !(current_.army || current_.army_mixed)};
+            if (sector == army_sector) requested = {sector, !(current_.army || current_.army_mixed), current_.army_stamp181};
             else {
                 const bool unit = sector == unit_sector;
                 const unsigned bit = unit ? group_count : unsigned(sector - first_group);
@@ -178,21 +195,46 @@ public:
             ++count_;
             manual_={};
         }
+        const bool submit = requested.sector >= 0 && current_.network181;
         ReleaseSRWLockExclusive(&lock_);
+        if (submit) flush181();
+    }
+    // Drop confirmations made against a roster that is no longer available.
+    // Keep explicit manual recalls, including those queued before a click.
+    Selection suspend_requests(unsigned generation) {
+        Selection result;
+        AcquireSRWLockExclusive(&lock_);
+        if (generation && generation == wanted_.generation) {
+            current_.available = false;
+            result = manual_;
+            while (count_) {
+                const auto& prior = confirmations_[head_].before;
+                for (unsigned i=0; i<prior.count; ++i) result.add(prior.units[i]);
+                head_=(head_+1)%capacity;
+                --count_;
+            }
+            manual_ = {};
+        }
+        ReleaseSRWLockExclusive(&lock_);
+        return result;
     }
     void take_for_order() {
         AcquireSRWLockExclusive(&lock_);
-        if (wanted_.generation && current_.available && current_.formation)
+        if (wanted_.generation && current_.formation)
             manual_.add({wanted_.formation, wanted_.formation_id});
+        const bool submit = current_.network181 && manual_.count;
         ReleaseSRWLockExclusive(&lock_);
+        if (submit) flush181();
     }
     void select(Battle battle, const Selection& selected) {
         AcquireSRWLockExclusive(&lock_);
         if (wanted_.generation && !wanted_.formation && wanted_.same_world(battle) &&
-            current_.available && (current_.returning || count_)) {
+            (current_.returning || (current_.available && (count_ || current_.network181)))) {
             for (unsigned i = 0; i < selected.count; ++i) manual_.add(selected.units[i]);
         }
+        const bool submit = current_.network181 && manual_.count;
         ReleaseSRWLockExclusive(&lock_);
+        if (submit) flush181();
     }
     bool pending(Battle battle) {
         AcquireSRWLockShared(&lock_);
@@ -485,12 +527,14 @@ inline constexpr Signature resume_signatures[] = {
 #undef COMMANDER_SIGNATURE
 
 class Controller {
+    friend struct Network181;
     uintptr_t image_{}, ai_{}, army_{};
     Battle battle_{};
     uintptr_t members_[128]{};
     unsigned serials_[128]{};
     Transfer delegates_{};
-    bool yielded_{}, scope_ready_{}, refresh_on_resume_{};
+    Roster settled_{};
+    bool scope_ready_{}, refresh_on_resume_{};
     State display_{};
     HWND notification_{};
     UINT wake_{};
@@ -516,11 +560,15 @@ class Controller {
         if (!alliance || field<uintptr_t>(alliance, 0xc) != ai) return false;
         const auto army_count = field<unsigned>(alliance, 0x20);
         const auto armies = field<uintptr_t>(alliance, 0x24);
-        if (!armies || !army_count || army_count > 16 || (!army_ && army_count != 1)) return false;
+        // One scheduler serves the whole alliance. The army that joined the
+        // battle first can be an AI ally. Never bind by list position.
+        if (!armies || !army_count || army_count > 16) return false;
         uintptr_t army = 0;
         for (unsigned i = 0; i < army_count; ++i) {
             const auto item = field<uintptr_t>(armies, 4 * i);
-            if (!army_ || item == army_) army = item;
+            if (!item) return false;
+            if (army_ ? item == army_ : field<unsigned char>(item, 0x270) == 1)
+                army = item;
         }
         if (!army || field<unsigned char>(army, 0x270) != 1 ||
             field<unsigned>(army, 0x12c) || !field<uintptr_t>(ai, 0x28) ||
@@ -586,10 +634,11 @@ class Controller {
     }
     void reset() {
         ai_ = army_ = 0;
+        settled_ = {};
         prune_pending_ = parent_return_pending_ = admitted_ = false;
         battle_ = {};
         delegates_.count = 0;
-        yielded_ = scope_ready_ = refresh_on_resume_ = false;
+        scope_ready_ = refresh_on_resume_ = false;
         display_ = {};
     }
     bool script_owns(uintptr_t unit) const {
@@ -609,20 +658,31 @@ class Controller {
         }
         return false;
     }
-    bool synchronize(const Roster& roster) {
+    void synchronize(const Roster& roster, bool can_reconcile) {
+        // The engine can return control before detaching its operation and
+        // tactical group. A handback affects this formation only. Never
+        // release it a second time or claim an external controller's unit.
         for (unsigned i = delegates_.count; i > 0; --i) {
             const auto index = i - 1;
-            if (roster.find(members_[index], serials_[index]) < 0)
-                forget(index); // Removed object is no longer in this battle roster.
-            else if (!transferred(members_[index]) || script_owns(members_[index])) {
-                forget(index); // A different controller now owns it.
-                yielded_ = true;
+            const auto member = members_[index];
+            if (roster.find(member, serials_[index]) < 0) {
+                forget(index);
+                continue;
             }
+            if (script_owns(member)) {
+                forget(index);
+                continue;
+            }
+            if (transferred(member)) continue;
+            if (can_reconcile && !field<unsigned>(member, 0xea8) &&
+                !field<unsigned char>(member, 0xc01) && !idle_authority(member)) {
+                // Ask the existing native collector to reconcile its own
+                // links. No direct pointer edits, including on a shared side.
+                prune_pending_ = true;
+                if (member == battle_.formation) parent_return_pending_ = true;
+            }
+            forget(index);
         }
-        for (unsigned i = 0; i < roster.count; ++i)
-            if (owned(roster.members[i]) < 0 && !idle_authority(roster.members[i]))
-                return false;
-        return true;
     }
     void remove(unsigned i) {
         const auto u = members_[i];
@@ -720,7 +780,12 @@ public:
     }
     uintptr_t retiring_ai() const { return prune_pending_ ? ai_ : 0; }
     bool admit_tick(uintptr_t ai) {
-        admitted_ = ai_ == ai && delegates_.count && !scripted(ai);
+        // Native eligibility already advances an alliance with an AI army.
+        // Only wake a dormant human-only planner. Sharing the existing tick
+        // avoids a second strategy evaluation when reinforcements delegate.
+        admitted_ = ai_ == ai && delegates_.count && !scripted(ai) &&
+            field<unsigned char>(ai, 0x634) != 0;
+        if (!admitted_ && ai_ == ai) refresh_on_resume_ = false;
         return admitted_;
     }
     bool admitted() const { return admitted_; }
@@ -765,13 +830,15 @@ public:
             army_ = roster.army;
         }
         if (roster.army != army_) return false;
-        const bool uncontested = synchronize(roster) && !scripted(ai) && owns_army &&
-            field<unsigned>(field<uintptr_t>(ai, 0x24), 0x20) == 1;
-        if (!uncontested) yielded_ = true;
+        // Re-evaluate ownership on every tick. A temporary script or a
+        // second human must fail closed, but never poison a later safe tick.
+        scope_ready_ = valid_want && !scripted(ai);
+        synchronize(roster, scope_ready_);
         if (valid_want && want.generation != battle_.generation) battle_ = want;
-        scope_ready_ = valid_want && !yielded_;
         display_ = {};
         if (!scope_ready_) {
+            if (candidate.same_world(want)) exchange.suspend_requests(want.generation);
+            settled_ = {};
             while (delegates_.count) {
                 const unsigned count = delegates_.count;
                 remove(count - 1);
@@ -780,10 +847,23 @@ public:
             return true;
         }
 
+        // Do not extend a queued All to a newly arrived unit. A list reorder
+        // alone leaves the set unchanged. Group and unit commands have IDs.
+        bool same_roster = roster.count == settled_.count;
+        for (unsigned i=0; same_roster && i<roster.count; ++i) {
+            if (roster.members[i]!=settled_.members[i] || roster.ids[i]!=settled_.ids[i])
+                same_roster = settled_.find(roster.members[i], roster.ids[i])>=0;
+        }
+        settled_ = roster;
         for(unsigned i=0;i<32;++i){
             const auto changes=exchange.receive(want.generation);
             apply_manual(roster,changes.before);
-            apply_request(roster,changes.request);
+            // Recall can only remove verified delegates. Keep it usable
+            // while a reinforcement arrives or a formation is returning.
+            // Enrollment still checks idle_authority for each unit.
+            if (same_roster || changes.request.sector!=army_sector ||
+                (!changes.request.give && !changes.request.resolve_after_prior))
+                apply_request(roster,changes.request);
             apply_manual(roster,changes.after);
             if(changes.request.sector<0||!exchange.pending(want))break;
         }
@@ -821,13 +901,16 @@ inline uintptr_t engine{};
 inline volatile LONG installed;
 inline __declspec(thread) uintptr_t scoped_ai;
 inline Tick update_operations{};
+using Window = HWND(*)();
+inline Window input_window;
+#include "commander_network181.h"
 
 inline void __fastcall native_update_operations(uintptr_t root, void*) {
     // The native collector and context refresh have run. Evaluate once at the
     // original strategy boundary before advancing the existing operations.
     const auto ai = scoped_ai;
     if (ai && uintptr_t(_ReturnAddress()) == engine + 0x50703c &&
-        controller.take_resume_refresh(ai, root))
+        active_controller181().take_resume_refresh(ai, root))
         reinterpret_cast<Tick>(engine + 0x520140)(ai);
     update_operations(root);
 }
@@ -836,8 +919,9 @@ inline void __fastcall native_eligibility(uintptr_t ai, void*) {
     const bool scoped = scoped_ai == ai && uintptr_t(_ReturnAddress()) == engine + 0x506f06;
     eligibility(ai);
     if (!scoped) return;
-    if (controller.admit_tick(ai)) field<unsigned char>(ai, 0x634) = 0;
-    else if (field<unsigned char>(ai, 0x634) && controller.needs_final_roster(ai)) {
+    auto& active = active_controller181();
+    if (active.admit_tick(ai)) field<unsigned char>(ai, 0x634) = 0;
+    else if (field<unsigned char>(ai, 0x634) && active.needs_final_roster(ai)) {
         // Publish the native roster and prune released assignments without a
         // strategy tick against an empty army. Native eligibility stays human.
         reinterpret_cast<Tick>(engine + 0x51f670)(ai);
@@ -845,13 +929,12 @@ inline void __fastcall native_eligibility(uintptr_t ai, void*) {
 }
 inline void __fastcall native_roster_update(uintptr_t root, void*, uintptr_t roster) {
     roster_update(root, roster);
-    if (scoped_ai && uintptr_t(_ReturnAddress()) == engine + 0x51ffdd && controller.needs_prune(root))
-        controller.prune(root);
+    if (scoped_ai && uintptr_t(_ReturnAddress()) == engine + 0x51ffdd && active_controller181().needs_prune(root))
+        active_controller181().prune(root);
 }
-using Window = HWND(*)();
-inline Window input_window;
 inline void __fastcall native_scheduler(uintptr_t ai, void*) {
     if (!installed || scoped_ai) { scheduler(ai); return; }
+    if (battle_tick181 && network181.schedule(ai)) return;
     const auto next = exchange.wanted();
     bool prepared = false;
     __try { prepared = controller.prepare(ai, next, input_window()); }
@@ -889,6 +972,10 @@ inline void capture_selection(uintptr_t manager, uintptr_t rows, unsigned count,
         if (!window || GetForegroundWindow() != window ||
             GetCurrentThreadId() != GetWindowThreadProcessId(window, nullptr) ||
             land_cards(engine, wanted) != manager) return;
+        if (field<uintptr_t>(wanted.environment, 0x28248)) {
+            network181.select(wanted, manager, rows, count, group, chosen_card);
+            return;
+        }
         Selection selection;
         const auto sides = field<uintptr_t>(wanted.simulation, 0x8c);
         const auto side_count = field<unsigned>(wanted.simulation, 0x88);
@@ -963,6 +1050,21 @@ inline void __fastcall native_select_cards(uintptr_t manager, void*, uintptr_t l
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 inline void __fastcall native_command_batch(uintptr_t environment, void*, uintptr_t packets, uintptr_t context) {
+    // 303430 has one original trampoline. Replay and the multiplayer reader
+    // observe that same untouched batch before the one native drain.
+    if (in_batch181) { command_batch(environment, packets, context); return; }
+    bool online = false;
+    in_batch181 = true;
+    __try {
+        if (battle_tick181) battle_tick181(environment, packets);
+        if (const auto replay = replay_batch181.load())
+            replay(environment, reinterpret_cast<const unsigned char*>(packets));
+        online = battle_tick181 && installed && !scoped_ai && network181.tick(environment);
+    } __finally { in_batch181 = false; }
+    if (online) {
+        command_batch(environment, packets, context);
+        return;
+    }
     const auto wanted = exchange.wanted();
     if (installed && !scoped_ai && environment == wanted.environment && wanted.generation) {
         bool prepared = false;
@@ -986,7 +1088,7 @@ inline constexpr unsigned hook_targets[] = {
     0x506ef0, 0x4db700, 0x525cb0, 0xf91810, 0xf91500, 0xf9a320, 0x303430
 };
 inline bool disable() {
-    if (!installed || exchange.state().returning) return true;
+    if (!installed || exchange.state().returning || outstanding181) return true;
     bool complete = true;
     for (auto rva : hook_targets)
         if (MH_DisableHook(reinterpret_cast<void*>(engine + rva)) != MH_OK) complete = false;

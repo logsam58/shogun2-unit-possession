@@ -26,6 +26,7 @@ using NativeLeaderRole=bool(__thiscall*)(void*);
 static NativeLeaderRole original_leader_role;
 static __declspec(thread) uintptr_t projectile_impact_victim;
 static bool proximity_independent200(uintptr_t actor);
+namespace network_approach181 { static bool personal(uintptr_t); }
 // Pure reads only: this observer never acquires/releases a lease, starts a death
 // view, changes native combat, or calls the ownership predicates with side effects.
 static bool friendly_owned109(PossessionIdentity& out){
@@ -98,12 +99,25 @@ static bool friendly_candidate109(uintptr_t victim,uintptr_t projectile,friendly
     auto target_unit=field<uintptr_t>(victim,0x214);if(!target_unit)return false;
     victim_id=field<unsigned>(victim,0x1c8);victim_unit=field<unsigned>(target_unit,4);return victim_unit!=0;
 }
-static bool __fastcall leader_role_hook(void* actor,void*){
-    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
-    const bool leader=original_leader_role(actor);
-    if(!leader||caller!=base+0x3a61db||!projectile_impact_victim||
-       reinterpret_cast<uintptr_t>(actor)!=possessed)return leader;
+static bool projectile_leader109(uintptr_t actor,uintptr_t caller,bool leader){
+    if(!leader||caller!=base+0x3a61db||!projectile_impact_victim||!actor)return leader;
     __try{
+        // Only a real, current independent group proves separation. The
+        // lookup validates the shared holder, rider and physical body.
+        // A detached solo camera record cannot change multiplayer damage.
+        const auto battle=field<uintptr_t>(actor,0x28);
+        if(battle&&native_battle_has_network(battle)){
+            if(field<uintptr_t>(actor,0)!=base+0x15dbd68)return leader;
+            if(projectile_impact_victim==actor&&network_approach181::personal(actor))return false;
+#ifdef S2_NETWORK_MEMBERS181
+            uintptr_t physical{},env{},rider{};
+            if(network_members181::lookup(field<uintptr_t>(actor,0x214),physical,env,&rider) &&
+               env==battle && actor==rider && (projectile_impact_victim==actor ||
+               projectile_impact_victim==physical))return false;
+#endif
+            return leader;
+        }
+        if(!battle||network_actor_active()||actor!=possessed)return leader;
         PossessionIdentity current;
         if(!friendly_owned109(current)||field<uintptr_t>(current.actor,0)!=base+0x15dbd68)
             return leader;
@@ -114,6 +128,11 @@ static bool __fastcall leader_role_hook(void* actor,void*){
            proximity_independent200(physical))return false;
     }__except(EXCEPTION_EXECUTE_HANDLER){}
     return leader;
+}
+static bool __fastcall leader_role_hook(void* actor,void*){
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const bool leader=original_leader_role(actor);
+    return projectile_leader109(reinterpret_cast<uintptr_t>(actor),caller,leader);
 }
 static uintptr_t __fastcall friendly_impact109(void* object,void*,uintptr_t victim,uintptr_t projectile,uint32_t third,uint32_t fourth){
     friendly109::Tag tag{};unsigned victim_id=0,victim_unit=0;bool notify=false;

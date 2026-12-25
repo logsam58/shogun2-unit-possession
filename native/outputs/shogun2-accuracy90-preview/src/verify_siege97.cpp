@@ -1,5 +1,6 @@
 #include "../../../common/fixture_paths.h"
 #include "adapter.cpp"
+#include "verify_legacy_route192.h"
 static unsigned forwarded_index97,forwarded_actor97,path_requests153,task_forwards153;
 static uintptr_t portal_surface153;
 static unsigned path_goal153[5];
@@ -83,8 +84,10 @@ static void request_lifetime199(){
  r.set(3,1000);r.clear();require(!r.take(3,1001),"Released possession retained climb request");
  r.set(3,1000);require(!r.take(3,999),"Reversed clock accepted climb request");
 }
-int main(){request_lifetime199();SetUnhandledExceptionFilter(fault_siege155);unsigned char* mapped=nullptr;try{
- std::wstring path=fixture_paths::engine();require(hash_file(path)==EXPECTED_HASH,"Exact native fixture image");
+int main(int argc,char** argv){request_lifetime199();SetUnhandledExceptionFilter(fault_siege155);unsigned char* mapped=nullptr;try{
+ const std::string profile=argc==2?argv[1]:"stock";
+ require(profile=="stock"||profile=="reviewed","Unknown siege fixture profile");
+ std::wstring path=fixture_paths::engine();require(hash_file(path)==(profile=="stock"?EXPECTED_HASH:engine170::bugfix_sha),"Exact native fixture image");
  std::ifstream in(path,std::ios::binary);std::vector<unsigned char> image((std::istreambuf_iterator<char>(in)),{});auto dos=reinterpret_cast<IMAGE_DOS_HEADER*>(image.data());auto nt=reinterpret_cast<IMAGE_NT_HEADERS32*>(image.data()+dos->e_lfanew);
  mapped=static_cast<unsigned char*>(VirtualAlloc(nullptr,nt->OptionalHeader.SizeOfImage,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));require(mapped!=nullptr,"Native fixture allocation");memcpy(mapped,image.data(),nt->OptionalHeader.SizeOfHeaders);
  auto sections=IMAGE_FIRST_SECTION(nt);for(unsigned i=0;i<nt->FileHeader.NumberOfSections;++i){auto&s=sections[i];if(s.SizeOfRawData){require(s.PointerToRawData+s.SizeOfRawData<=image.size(),"Native section bounds");memcpy(mapped+s.VirtualAddress,image.data()+s.PointerToRawData,s.SizeOfRawData);}}
@@ -129,6 +132,7 @@ int main(){request_lifetime199();SetUnhandledExceptionFilter(fault_siege155);uns
  patch153(0x3df3f0,reinterpret_cast<void*>(path_plan153));patch153(0x1656b0,reinterpret_cast<void*>(portal_world155));patch153(0x3f6290,reinterpret_cast<void*>(native_cell155));
  std::vector<unsigned char> bottom153(64),top153(64),surface153(128);portal_surface153=ptr(surface153);
  field<uintptr_t>(ptr(surface153),0)=base+0x15e7f00;field<uintptr_t>(base+0x15e7f00,0x10)=base+0x95740;field<uintptr_t>(ptr(surface153),0x44)=42;
+ uintptr_t queue192[]{base+0x15de698,0,pipe};field<uintptr_t>(pipe,0x3c)=uintptr_t(queue192);
  field<uintptr_t>(pipe,0x28)=ptr(bottom153);field<uintptr_t>(pipe,0x2c)=ptr(top153);
  std::array<unsigned char,sizeof nodes> native_nodes153{};memcpy(native_nodes153.data(),nodes,sizeof nodes);
  field<float>(ptr(config),0x1c)=1.3f;field<float>(ptr(config),0x20)=3;field<float>(ptr(config),0x6c)=2;
@@ -149,7 +153,7 @@ int main(){request_lifetime199();SetUnhandledExceptionFilter(fault_siege155);uns
   auto near153=uintptr_t(nodes)+(descending153?3:0)*72;unsigned near_off153=descending153?0x30:0x24;
   for(unsigned side155=0;side155<2;++side155){auto pp155=side155?ptr(top153):ptr(bottom153);auto nn155=uintptr_t(nodes)+(side155?3:0)*72;unsigned oo155=side155?0x30:0x24;
    field<uintptr_t>(pp155,0)=base+(ground154?0x15de28c:0x15de2ac);field<uintptr_t>(pp155,4)=ptr(env);
-   field<float>(pp155,8)=field<float>(nn155,oo155);field<float>(pp155,0x10)=field<float>(nn155,oo155+8);field<uintptr_t>(pp155,0x18)=portal_surface153;
+   field<float>(pp155,8)=field<float>(nn155,oo155);field<float>(pp155,0xc)=field<float>(nn155,oo155+4);field<float>(pp155,0x10)=field<float>(nn155,oo155+8);field<uintptr_t>(pp155,0x18)=portal_surface153;
   }
   portal_height155=field<float>(uintptr_t(nodes)+(descending153?0:3)*72,descending153?0x28:0x34);
   field<uintptr_t>(a,0)=base+role153;field<uintptr_t>(a,0x18)=0;field<unsigned>(a,0x1f0)=0;field<unsigned char>(a,0xa1)=1;
@@ -168,28 +172,29 @@ int main(){request_lifetime199();SetUnhandledExceptionFilter(fault_siege155);uns
    Wall97 down201;require(read_wall97(a,pipe,down201)&&!climb_begin153(a,down201,true)&&!climb_align152&&path_requests153==requests153,"Direct top-entry request was accepted");
    ++down_entry_refusals201;continue;
   }
-  climb_request199.set(possession_lease.generation,GetTickCount64());require(climb_prepare97(a),"F failed to enter native approach");
+  // Keep validating the old route writer used for archived siege recordings.
+  require(legacy_start192(a),"Legacy route fixture failed to enter native approach");
   require(path_goal153[3]==portal_surface153&&path_goal153[4]==0,"Bearing pose was passed as navigation location");
   require(path_requests153==requests153+1&&climb_align152&&!field<uintptr_t>(a,0x18),"F bypassed the native route/setup or bound before native arrival");
   require(!memcmp(before153,reinterpret_cast<void*>(a+0x48),12)&&field<unsigned short>(a,0x64)==heading153,"F directly teleported or forced body bearing");
   auto far153=uintptr_t(nodes)+(descending153?0:3)*72;unsigned far_off153=descending153?0x24:0x30;
   for(unsigned k=0;k<3;++k){float value;memcpy(&value,path_goal153+k,4);require(std::abs(value-field<float>(far153,far_off153+k*4))<.001f,"Native route targets the wrong wall endpoint");}
   require(field<float>(a,0x438)==1.3f&&field<unsigned>(a,0x448)==2,"Stock path speed/default restrictions changed");
-  for(unsigned frame153=0;frame153<100;++frame153){state->heartbeat=GetTickCount64();require(climb_prepare97(a),"Native approach lost without input");}
-  state->aiming=1;state->fire_request=1;require(climb_prepare97(a)&&climb_align152&&!state->aiming&&!state->fire_request,"Ready/fire interrupted owned native approach");
+  for(unsigned frame153=0;frame153<100;++frame153){state->heartbeat=GetTickCount64();require(legacy_approach192(a,wall),"Legacy approach lost without input");}
+  require(legacy_approach192(a,wall)&&climb_align152,"Legacy route did not survive");
   require(path_requests153==requests153+1&&keyboard_wall98,"Held approach rebuilt routes or accepted manual movement");
   unsigned task153[2]={0,unsigned(a)},other153[2]={0,unsigned(ptr(dead_actor))};auto forwarded153=task_forwards153;
   personal_task130(task153,reinterpret_cast<UnitTick130>(formation_task153));personal_task130(other153,reinterpret_cast<UnitTick130>(formation_task153));
   require(task_forwards153==forwarded153+1,"Wall approach failed to retain its goal or blocked a peer task");
   if(role153==0x15dfec8u&&rotate153==0.f&&!descending153&&!ground154){
-   auto repeat153=[&](){state->heartbeat=GetTickCount64();climb_request199.set(possession_lease.generation,GetTickCount64());require(climb_prepare97(a)&&climb_align152,"Fresh F did not restart a failed native route");};
+   auto repeat153=[&](){state->heartbeat=GetTickCount64();require(legacy_start192(a)&&climb_align152,"Legacy fixture did not restart");};
    // A paused pending route stays valid. A motionless admitted route is
    // cancelled through ORIGINAL3df380 after bounded simulation time.
-   for(unsigned i=0;i<200;++i){state->heartbeat=GetTickCount64();require(climb_prepare97(a),"Paused route spent simulation budget");}
-   for(unsigned i=0;i<125&&climb_align152;++i){++field<unsigned>(ptr(common),0x50);state->heartbeat=GetTickCount64();climb_prepare97(a);}
+   for(unsigned i=0;i<200;++i){state->heartbeat=GetTickCount64();require(legacy_approach192(a,wall),"Paused route spent simulation budget");}
+   for(unsigned i=0;i<125&&climb_align152;++i){++field<unsigned>(ptr(common),0x50);state->heartbeat=GetTickCount64();legacy_approach192(a,wall);}
    require(!climb_align152&&!keyboard_wall98&&!field<unsigned>(a,0x3bc)&&climb_error154==10,"Stalled route retained native or keyboard movement lock");repeat153();
    climb_request199.set(possession_lease.generation,GetTickCount64());require(!climb_prepare97(a)&&!keyboard_wall98&&!field<unsigned>(a,0x3bc),"Second F did not cancel owned approach");repeat153();
-   field<unsigned>(a,0x3bc)=7;require(!climb_prepare97(a)&&!climb_align152,"Native route failure retained manual-input lock");repeat153();
+   field<unsigned>(a,0x3bc)=7;require(!legacy_approach192(a,wall)&&!climb_align152,"Native route failure retained manual-input lock");repeat153();
    field<unsigned>(a,0x420)^=1;auto external153=field<unsigned>(a,0x420);
    require(!climb_prepare97(a)&&!climb_align152&&field<unsigned>(a,0x420)==external153,"External native goal was overwritten instead of releasing ownership");repeat153();
    pipes[0]=0;require(!climb_prepare97(a)&&!climb_align152,"Removed wall retained pending approach");pipes[0]=pipe;repeat153();

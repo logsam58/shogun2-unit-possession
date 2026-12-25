@@ -13,7 +13,7 @@ static bool deck_legend181(){
  const unsigned w=unsigned(std::lround(deck184::legend_width*scale)),h=unsigned(std::lround(deck184::legend_height*scale));
  static std::vector<unsigned char> pixels;pixels.assign(size_t(w)*h*4,0);
  Gdiplus::Bitmap surface(w,h,w*4,PixelFormat32bppPARGB,pixels.data());Gdiplus::Graphics g(&surface);g.ScaleTransform(scale,scale);
- if(!deck184::draw_legend(g,deck174::Context::RTS,[](unsigned slot,deck181::Glyph& glyph){return deck181::reader().glyph(slot,glyph);},[&](const wchar_t* text,Gdiplus::RectF bounds,float size){hud80::native_fonts.paint(g,text,bounds,size,Gdiplus::Color(255,242,233,207));}))return false;
+ if(!deck184::draw_legend(g,deck174::Context::RTS,[](unsigned slot,deck181::Glyph& glyph){return deck181::reader().glyph(slot,glyph);},[&](const wchar_t* text,Gdiplus::RectF bounds,float size){hud80::native_fonts.paint_caption(g,text,bounds,size,Gdiplus::Color(255,242,233,207));}))return false;
  overlay106::Frame frame{};frame.key={181,0,0};frame.width=w;frame.height=h;frame.view_width=client.right;frame.view_height=client.bottom;frame.rect_count=1;
  frame.rect[0]={(client.right-int(w))/2,deck184::legend_top,int(w),int(h)};
  if(!pixels106.open(pid,overlay106::HUD)||!pixels106.publish(frame,pixels.data()))return false;

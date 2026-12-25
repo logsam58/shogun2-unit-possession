@@ -14,7 +14,7 @@ class Channel {
     };
 public:
     // Local Deck and Remote Play share this transport, not device admission.
-    static constexpr unsigned version=170;
+    static constexpr unsigned version=177;
     std::atomic<const deck174::RecoveryTrace169*> owner_probe{};
     enum class Result {Pending,Reset,Unavailable,Ready};
     struct Request {
@@ -29,7 +29,11 @@ private:
     bool requested_{},completed_{},usable_{};
     deck174::Frame reply_{};
     deck174::BackendState state_{deck174::BackendState::WaitingSteam};
-    uint64_t last_good_us_{};
+    uint64_t last_good_us_{},last_epoch_{};
+    static constexpr uint64_t freshness_us=35000;
+    // The shared controls expire after 100 ms. Leave time for a fresh
+    // sample before that limit, without ever publishing a late edge.
+    static constexpr uint64_t battle_gap_us=80000;
 public:
     Channel()=default;
     Channel(const Channel&)=delete;
@@ -56,15 +60,29 @@ public:
             if(wake_)SetEvent(wake_);
         }
         status=state_;
-        if(!completed_)
-            return last_good_us_&&now>=last_good_us_&&now-last_good_us_<=35000?
-                   Result::Pending:Result::Unavailable;
+        const bool battle=context==deck174::Context::RTS||context==deck174::Context::Possession;
+        const bool continuity=last_good_us_&&now>=last_good_us_&&
+            now-last_good_us_<=(battle?battle_gap_us:freshness_us);
+        if(!completed_){
+            if(continuity)return Result::Pending;
+            last_good_us_=0;
+            return Result::Unavailable;
+        }
         completed_=false;
-        if(!usable_||!deck174::valid(reply_,now)||now-reply_.sample_us>35000){
+        if(!usable_||!deck174::valid(reply_,now)||!reply_.focused){
+            last_good_us_=0;
+            return Result::Unavailable;
+        }
+        if(now-reply_.sample_us>freshness_us){
+            // Discard this reply. The next request is already signalled.
+            // Pending leaves the held state untouched, and does not renew it.
+            if(battle&&continuity&&reply_.epoch==last_epoch_&&reply_.sample_us>=last_good_us_)
+                return Result::Pending;
             last_good_us_=0;
             return Result::Unavailable;
         }
         frame=reply_;
+        last_epoch_=reply_.epoch;
         last_good_us_=reply_.sample_us;
         return Result::Ready;
     }

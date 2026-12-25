@@ -1,20 +1,51 @@
 #pragma once
 // Both original consumers already have a native target UNIT. Include its real
 // registered independent group without changing ownership, orders or AI goals.
-static bool acquisition_enemy203(uintptr_t observer,uintptr_t actor){
-    if(!observer||observer==actor||field<unsigned char>(observer,0xf0)!=1||field<uintptr_t>(observer,0x28)!=environment||field<uintptr_t>(observer,0x214)==unit)return false;
+// When an ordered simulation is active, the observer's camera and selected
+// formation have no authority. possible() is only a cheap rejection filter.
+static bool acquisition_shared203(){
+#ifdef S2_NETWORK_MEMBERS181
+    return network_members181::active!=0;
+#else
+    return false;
+#endif
+}
+static bool acquisition_possible203(uintptr_t target){
+#ifdef S2_NETWORK_MEMBERS181
+    if(acquisition_shared203())return target&&network_members181::possible(target);
+#endif
+    return target&&target==unit;
+}
+static uintptr_t acquisition_lookup203(uintptr_t target,uintptr_t& actor,uintptr_t& battle){
+#ifdef S2_NETWORK_MEMBERS181
+    if(acquisition_shared203()){
+        if(!target||!network_members181::possible(target))return 0;
+        return network_members181::lookup(target,actor,battle);
+    }
+#endif
+    if(!target||target!=unit)return 0;
+    actor=locomotion_actor();
+    if(!member_owned130(actor)||!proximity_independent200(actor))return 0;
+    battle=environment;
+    return field<uintptr_t>(actor,0x3b4);
+}
+static bool acquisition_enemy203(uintptr_t observer,uintptr_t actor,uintptr_t target,uintptr_t battle){
+    if(!observer||observer==actor||field<unsigned char>(observer,0xf0)!=1||field<uintptr_t>(observer,0x28)!=battle||field<uintptr_t>(observer,0x214)==target)return false;
     auto a=field<uintptr_t>(observer,0x44),b=field<uintptr_t>(actor,0x44);
     return a&&b&&field<unsigned>(a,0x10)<=31&&field<unsigned>(b,0x10)<=31&&field<unsigned>(a,0x10)!=field<unsigned>(b,0x10);
 }
 static uintptr_t acquisition_group203(uintptr_t context,uintptr_t original_group){
-    if(!context||!unit||field<uintptr_t>(context,0x24)!=unit||field<uintptr_t>(context,0x34))return original_group;
-    auto actor=locomotion_actor();if(!member_owned130(actor)||!proximity_independent200(actor))return original_group;
-    auto independent=field<uintptr_t>(actor,0x3b4),observer_group=field<uintptr_t>(context,4);
-    if(!observer_group||original_group==independent||!squad_registered130(original_group,unit,environment))return original_group;
+    if(!context||(!acquisition_shared203()&&!unit)||field<uintptr_t>(context,0x34))return original_group;
+    const auto target=field<uintptr_t>(context,0x24);
+    uintptr_t actor{},battle{};
+    const auto independent=acquisition_lookup203(target,actor,battle);
+    if(!independent)return original_group;
+    auto observer_group=field<uintptr_t>(context,4);
+    if(!observer_group||original_group==independent||!squad_registered130(original_group,target,battle))return original_group;
     auto observer_unit=field<uintptr_t>(observer_group,0x510);
-    if(!observer_unit||observer_unit==unit||field<uintptr_t>(observer_unit,0x14)!=environment||!squad_registered130(observer_group,observer_unit,environment))return original_group;
+    if(!observer_unit||observer_unit==target||field<uintptr_t>(observer_unit,0x14)!=battle||!squad_registered130(observer_group,observer_unit,battle))return original_group;
     auto count=field<unsigned>(observer_group,0x18),members=field<uintptr_t>(observer_group,0x1c);
-    if(!count||count>1000||!members||!acquisition_enemy203(field<uintptr_t>(members,0),actor))return original_group;
+    if(!count||count>1000||!members||!acquisition_enemy203(field<uintptr_t>(members,0),actor,target,battle))return original_group;
     float old_distance=0,new_distance=0;
     for(unsigned offset:{0x644u,0x648u}){
         float origin=field<float>(observer_group,offset),old=field<float>(original_group,offset),candidate=field<float>(independent,offset);
@@ -30,8 +61,10 @@ static ChargePick203 original_charge_pick203;
 static uintptr_t __fastcall charge_pick203(void* context,void*,uintptr_t observer,const float* forward,float width){
     auto result=original_charge_pick203(context,observer,forward,width);
     __try{
-        if(!unit||field<uintptr_t>(reinterpret_cast<uintptr_t>(context),0x18)!=unit)return result;
-        auto actor=locomotion_actor();if(!member_owned130(actor)||!proximity_independent200(actor)||!acquisition_enemy203(observer,actor)||!forward)return result;
+        if(!context||(!acquisition_shared203()&&!unit))return result;
+        const auto target=field<uintptr_t>(reinterpret_cast<uintptr_t>(context),0x18);
+        uintptr_t actor{},battle{};
+        if(!acquisition_lookup203(target,actor,battle)||!acquisition_enemy203(observer,actor,target,battle)||!forward)return result;
         // Exact174ec0 corridor and nearest-distance rule; preserve native ties.
         float dx=field<float>(actor,0x48)-field<float>(observer,0x48),dz=field<float>(actor,0x50)-field<float>(observer,0x50);
         float cross=forward[1]*dx-dz*forward[0],distance=dx*dx+dz*dz;
