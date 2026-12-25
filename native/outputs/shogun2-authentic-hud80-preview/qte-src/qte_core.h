@@ -10,6 +10,15 @@ namespace qte {
 enum class Action:uint32_t {Attack=1,Defend=2,Charge=3};
 inline bool attacking(Action action){return action==Action::Attack||action==Action::Charge;}
 enum class Button:uint32_t {Left=1,Right=2};
+struct Presses184 {
+    bool left{},right{};
+    bool any()const{return left||right;}
+    // A chord includes the wrong answer. It cannot win by poll order.
+    Button answer(Action action)const{
+        if(left&&right)return attacking(action)?Button::Right:Button::Left;
+        return left?Button::Left:Button::Right;
+    }
+};
 enum class Result:uint32_t {Pending=0,Success=1,Early=2,Late=3,WrongButton=4,Timeout=5,Canceled=6};
 enum Fact:uint32_t {Fatigue=1,Morale=2,Elevation=4,General=8,Strength=16,Environment=32,EffectiveCombat=64};
 constexpr uint32_t Required=Fatigue|Morale|Elevation|General;

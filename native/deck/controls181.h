@@ -31,9 +31,7 @@ struct Output {
 class Controls {
  deck174::Config config_;deck174::Normalizer normalizer_;Context context_{Context::Inactive};
  deck188::HelpInput help188_;R3Gesture r3_;uint64_t epoch_{},last_us_{},sequence_{};bool crouched_{},fine_cancelled_{},left_trigger_{},right_trigger_{},pad_seed_{},zoom_seed_{};Vec2 pad_{},zoom_{};
- enum class Sprint {Default, Walk, Run};
- Sprint sprint_{Sprint::Default};
- bool following_{};
+ bool sprint_{};
  deck216::FinePad fine216_;deck193::Movement movement193_;deck193::GroupGesture groups193_;
  deck183::TapHold fire_grip_,group_grip_;
  bool command_wheel_{},wheel_cancelled_{},commander_page_{},wheel_a_{};int wheel_sector_{-1};uint64_t wheel_directions_{};bool wheel_look_latched_{};
@@ -91,11 +89,11 @@ class Controls {
   out.commander_rts_generation=generation;
   return true;
  }
- void clear(){order_clicks_.reset();sprint_=Sprint::Default;following_=false;fine216_.reset();movement193_.reset();groups193_.reset();fire_grip_.reset();group_grip_.reset();clear_rts_commander();command_wheel_=wheel_cancelled_=wheel_look_latched_=commander_page_=wheel_a_=wheel_rt_block_=false;wheel_sector_=commander_sector_=-1;wheel_directions_=0;normalizer_.reset();r3_.reset();help188_.reset();crouched_=fine_cancelled_=left_trigger_=right_trigger_=pad_seed_=zoom_seed_=false;last_us_=sequence_=0;}
+ void clear(){order_clicks_.reset();sprint_=false;fine216_.reset();movement193_.reset();groups193_.reset();fire_grip_.reset();group_grip_.reset();clear_rts_commander();command_wheel_=wheel_cancelled_=wheel_look_latched_=commander_page_=wheel_a_=wheel_rt_block_=false;wheel_sector_=commander_sector_=-1;wheel_directions_=0;normalizer_.reset();r3_.reset();help188_.reset();crouched_=fine_cancelled_=left_trigger_=right_trigger_=pad_seed_=zoom_seed_=false;last_us_=sequence_=0;}
 public:
  explicit Controls(deck174::Config c={}):config_(c){}
  void reset(){clear();context_=Context::Inactive;epoch_=0;}
- Output sample(const Frame& frame,Context context,uint64_t now,unsigned commander_rts_generation=0,unsigned commander_targets=0,bool following=false){
+ Output sample(const Frame& frame,Context context,uint64_t now,unsigned commander_rts_generation=0,unsigned commander_targets=0){
   Output out;out.context=context;
   if(context!=context_||frame.epoch!=epoch_){clear();context_=context;epoch_=frame.epoch;}
   if(frame.sequence<=sequence_&&deck174::valid(frame,now))return out;
@@ -107,7 +105,7 @@ public:
   auto help_event188=help188_.sample(frame,edges,now,context==Context::RTS||context==Context::Possession);
   out.help_open=help188_.open;out.help_page=help188_.page;
   out.help_blocked=help_event188.blocked;
-  if(help_event188.blocked){r3_.reset();order_clicks_.reset();sprint_=Sprint::Default;following_=false;crouched_=false;fine216_.reset();command_wheel_=false;commander_page_=false;wheel_sector_=-1;wheel_cancelled_=true;clear_rts_commander();movement193_.reset();groups193_.reset();fire_grip_.reset();group_grip_.reset();if(!help188_.open)normalizer_.reset();return out;}
+  if(help_event188.blocked){r3_.reset();order_clicks_.reset();sprint_=false;crouched_=false;fine216_.reset();command_wheel_=false;commander_page_=false;wheel_sector_=-1;wheel_cancelled_=true;clear_rts_commander();movement193_.reset();groups193_.reset();fire_grip_.reset();group_grip_.reset();if(!help188_.open)normalizer_.reset();return out;}
   if(help_event188.toggle_hud)out.set(K);
   if(context!=Context::RTS&&context!=Context::Possession)return out;
   if(held(Button::Menu))out.set(Escape);
@@ -146,19 +144,14 @@ public:
 
   auto move=deck174::deadzone(frame.left_stick,config_.left_deadzone);
   const auto direction193=movement193_.sample(move);
-  if(following&&!following_)sprint_=Sprint::Default;
-  following_=following;
-  if(down(Button::L3)&&!held(Button::R1)&&!command_wheel_&&!held(Button::Menu)&&!held(Button::Y)){
-   const bool running=sprint_==Sprint::Run||(sprint_==Sprint::Default&&following_);
-   sprint_=running?Sprint::Walk:Sprint::Run;
-  }
+  if(down(Button::L3)&&!held(Button::R1)&&!command_wheel_&&!held(Button::Menu)&&!held(Button::Y))
+   sprint_=!sprint_;
   left_trigger_=left_trigger_?frame.left_trigger>config_.trigger_release:frame.left_trigger>=config_.trigger_press;
   // LT suspends the output, leaving the L3 toggle ready to resume on release.
   auto set_movement=[&](){
    if(direction193.y>0)out.set(W);if(direction193.y<0)out.set(S);
    if(direction193.x<0)out.set(A);if(direction193.x>0)out.set(D);
-   if(!left_trigger_&&sprint_==Sprint::Run)out.set(Shift);
-   if(following_&&(left_trigger_||sprint_==Sprint::Walk))out.set(deck183::WalkPace);
+   if(!left_trigger_&&sprint_)out.set(Shift);
   };
   const bool was_right=right_trigger_;
   right_trigger_=right_trigger_?frame.right_trigger>config_.trigger_release:frame.right_trigger>=config_.trigger_press;

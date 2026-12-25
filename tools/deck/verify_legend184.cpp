@@ -9,6 +9,7 @@ static std::wstring own165(){return L"unused-offline-fixture";}
 static bool battle_ready(uintptr_t){return false;}
 static bool caller165(void*){return false;}
 #include "../../native/deck/frontend181.h"
+#include "../../native/deck/frontend_legend184.h"
 #include <filesystem>
 static void save184(Gdiplus::Bitmap& image,const std::filesystem::path& path){
  UINT count{},size{};assert(Gdiplus::GetImageEncodersSize(&count,&size)==Gdiplus::Ok);std::vector<unsigned char> bytes(size);auto codecs=reinterpret_cast<Gdiplus::ImageCodecInfo*>(bytes.data());assert(Gdiplus::GetImageEncoders(count,size,codecs)==Gdiplus::Ok);
@@ -22,7 +23,7 @@ int wmain(int argc,wchar_t** argv){
  for(unsigned i=0;i<30;++i){auto path=glyphs/names[i];Gdiplus::Bitmap source(path.c_str());assert(source.GetLastStatus()==Gdiplus::Ok);deck181::Glyph value;Gdiplus::Bitmap dest(32,32,128,PixelFormat32bppPARGB,value.bgra);{Gdiplus::Graphics g(&dest);g.SetCompositingMode(Gdiplus::CompositingModeSourceCopy);assert(g.DrawImage(&source,0,0,32,32)==Gdiplus::Ok);}value.ready=1;channel.put_glyph(i,value);}
  deck184::publish_resources(resources.wstring());assert(deck184::write_campaign_legend(channel,out.wstring()));assert(deck184::write_campaign_legend(channel,out.wstring()));assert(std::filesystem::file_size(out/L"campaign-legend184.tga")==18+1184*92*4);
  assets159::Store store;assert(store.load((resources/L"hud-assets159.s2fp").wstring(),1));hud80::NativeFonts fonts;assert(fonts.load_local([&](unsigned id){return store.get(id);}));
- for(auto context:{deck174::Context::Campaign,deck174::Context::RTS,deck174::Context::Possession}){Gdiplus::Bitmap image(1184,92,PixelFormat32bppPARGB);{Gdiplus::Graphics g(&image);g.Clear(Gdiplus::Color(0,0,0,0));assert(deck184::draw_legend(g,context,[&](unsigned i,deck181::Glyph& value){return channel.glyph(i,value);},[&](const wchar_t* text,Gdiplus::RectF bounds,float size){fonts.paint(g,text,bounds,size,Gdiplus::Color(255,242,233,207));}));}save184(image,out/(context==deck174::Context::Campaign?L"campaign.png":context==deck174::Context::RTS?L"battle.png":L"possession.png"));}
+ for(auto context:{deck174::Context::Campaign,deck174::Context::RTS,deck174::Context::Possession}){Gdiplus::Bitmap image(1184,92,PixelFormat32bppPARGB);{Gdiplus::Graphics g(&image);g.Clear(Gdiplus::Color(0,0,0,0));assert(deck184::draw_legend(g,context,[&](unsigned i,deck181::Glyph& value){return channel.glyph(i,value);},[&](const wchar_t* text,Gdiplus::RectF bounds,float size){fonts.paint_caption(g,text,bounds,size,Gdiplus::Color(255,242,233,207));}));}save184(image,out/(context==deck174::Context::Campaign?L"campaign.png":context==deck174::Context::RTS?L"battle.png":L"possession.png"));}
  }
  Gdiplus::GdiplusShutdown(gdi);std::cout<<"PASS production legend184: three native-font/Valve-glyph strips; bounded repeat TGA reuse; no game or Steam execution\n";
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include <intrin.h>
+#include "battle_session_mode.h"
 // Native deployment work (1b6670 -> 14efc0 -> 14ef80) waits on every
 // actor's movement task (3cbe40). Manual control cannot finish its AI slot.
 // Exempt that actor only at the aggregate call. Keep actual movement/task
@@ -9,7 +10,12 @@ static FormationArrival129 original_formation_arrival129;
 static volatile LONG formation_bypasses129;
 static bool formation_owned129(uintptr_t actor){
     __try {
-        if(!actor||!possessed||!possession_lease.active)return false;
+        if(!actor)return false;
+        if(network_pose181::formation_member(actor))return true;
+#ifdef S2UP_REPLAY185_IO
+        if(replay185::formation_member185(actor))return true;
+#endif
+        if(!possessed||!possession_lease.active)return false;
         auto principal=possession_lease.identity.mount;
         if(actor!=possessed&&(!principal||actor!=principal))return false;
         // A dismount camera continuation never grants the old horse manual
@@ -20,7 +26,10 @@ static bool formation_owned129(uintptr_t actor){
            field<unsigned char>(possessed,0xf0)!=1)return false;
         // Full current camera/selection/holder/serial/mount proof, without
         // acquiring authority or tying formation readiness to a weapon pose.
-        return followed(possessed,false,false);
+        // In a network battle only the shared holder check above can
+        // provide an exemption. A camera by itself grants none.
+        return !native_battle_has_network(possession_lease.identity.environment)&&
+               followed(possessed,false,false);
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static bool __fastcall formation_arrival129(void* subject,void*){

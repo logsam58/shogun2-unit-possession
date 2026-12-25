@@ -49,6 +49,7 @@ static void verify_acquisition207(NativeFixture100& f,uintptr_t formation,uintpt
  require(MH_DisableHook(reinterpret_cast<void*>(base+0x459b4d))==MH_OK,"Disable207 radial");
  require(!radial(group+0x628,unit,100,1),"207 old radial omission not reproduced");
  require(MH_EnableHook(reinterpret_cast<void*>(base+0x459b4d))==MH_OK,"Enable207 radial");
+ state->heartbeat=GetTickCount64();
  unsigned calls=0;
  for(unsigned debug:{0u,1u})for(unsigned include:{0u,1u})for(float range:{10.f,30.f,50.f,100.f,250.f}){
   field<unsigned char>(base,0x1a65a90+0x5c)=static_cast<unsigned char>(debug);acquisition207={enemy,0,0,1};
@@ -61,7 +62,8 @@ static void verify_acquisition207(NativeFixture100& f,uintptr_t formation,uintpt
  acquisition207={enemy,0,0,1};require(radial(group+0x628,unit,100,1),"207 owned radial target missing");
  field<uintptr_t>(buffer,0)=unit;field<unsigned>(buffer,0x2800)=1;
  require(MH_DisableHook(reinterpret_cast<void*>(base+0x175360))==MH_OK,"Disable207 score");require(score(enemy,candidates.data(),current,100,0)==0,"207 old score omission not reproduced");
- require(MH_EnableHook(reinterpret_cast<void*>(base+0x175360))==MH_OK,"Enable207 score");require(score(enemy,candidates.data(),current,100,0)==unit,"207 actual native scoring omitted independent target");
+ require(MH_EnableHook(reinterpret_cast<void*>(base+0x175360))==MH_OK,"Enable207 score");
+ state->heartbeat=GetTickCount64();require(score(enemy,candidates.data(),current,100,0)==unit,"207 actual native scoring omitted independent target");
  field<unsigned char>(unit,0x3a2)=1;require(score(enemy,candidates.data(),current,100,0)==0,"207 native target eligibility bypassed");field<unsigned char>(unit,0x3a2)=0;
  field<float>(enemy,0xf78)=0;require(score(enemy,candidates.data(),current,100,0)==0,"207 native ammo/range gate bypassed");field<float>(enemy,0xf78)=100;
  require(score(enemy,candidates.data(),current,10,0)==0,"207 nominal range widened");
@@ -87,6 +89,12 @@ static void verify_acquisition207(NativeFixture100& f,uintptr_t formation,uintpt
  original_search207(search_context.data(),result);require(result[0]==0,"207 original full ranged omission not reproduced");
  for(auto rv:{0x48d6a0u,0x48d860u,0x1752d0u})require(MH_EnableHook(reinterpret_cast<void*>(base+rv))==MH_OK,"Enable208 shared scope");
  auto search=reinterpret_cast<AcquisitionSearch207>(base+0x16aa00);auto depth=motion_callback_depth;
+ // This fixture has no possession worker during hook setup.
+ // Check the expired state separately, then supply a fresh owner for the search.
+ state->heartbeat=GetTickCount64()-501;
+ require(search(search_context.data(),result)==reinterpret_cast<uintptr_t>(result)&&!result[0]&&
+         !acquisition207.kind&&motion_callback_depth==depth,"207 expired ranged ownership accepted");
+ state->heartbeat=GetTickCount64();
  require(search(search_context.data(),result)==reinterpret_cast<uintptr_t>(result)&&result[0]==unit&&!result[1]&&!result[2]&&!acquisition207.kind&&motion_callback_depth==depth,"207 complete native ranged search/scope/ABI failed");
  field<unsigned char>(enemy,0xeb0)=0;search(search_context.data(),result);require(!result[0]&&!acquisition207.kind,"207 bypassed native fire-at-will gate");field<unsigned char>(enemy,0xeb0)=1;
  // Actual native contact gate must inspect the same selected group.
@@ -116,7 +124,12 @@ static void verify_acquisition207(NativeFixture100& f,uintptr_t formation,uintpt
  neighbourhood207_next=base+0x1b89a3;f.jump(0x1b888e,reinterpret_cast<void*>(&record_neighbour207));f.jump(0x1b89bb,reinterpret_cast<void*>(&end_neighbours207));FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(base+0x1b8000),0x1000);
  auto neighbours=reinterpret_cast<AcquisitionNeighbours207>(base+0x1b8740);
  require(MH_DisableHook(reinterpret_cast<void*>(base+0x1b8830))==MH_OK,"Disable207 neighbourhood");neighbourhood207_count=0;acquisition207={};neighbours(context_bytes.data());require(!neighbourhood207_count&&!acquisition207.kind,"207 old melee omission not reproduced");
- require(MH_EnableHook(reinterpret_cast<void*>(base+0x1b8830))==MH_OK,"Enable207 neighbourhood");neighbourhood207_count=0;neighbours(context_bytes.data());require(neighbourhood207_count==1&&neighbourhood207_target==unit&&!acquisition207.kind,"207 native melee candidate/scope restoration failed");
+ require(MH_EnableHook(reinterpret_cast<void*>(base+0x1b8830))==MH_OK,"Enable207 neighbourhood");
+ state->heartbeat=GetTickCount64()-501;
+ neighbourhood207_count=0;neighbours(context_bytes.data());
+ require(!neighbourhood207_count&&!acquisition207.kind&&motion_callback_depth==depth,"207 expired melee ownership accepted");
+ state->heartbeat=GetTickCount64();
+ neighbourhood207_count=0;neighbours(context_bytes.data());require(neighbourhood207_count==1&&neighbourhood207_target==unit&&!acquisition207.kind,"207 native melee candidate/scope restoration failed");
  geometry(independent,120,0);neighbourhood207_count=0;neighbours(context_bytes.data());require(!neighbourhood207_count,"207 native melee distance widened");
  geometry(formation,20,0);neighbourhood207_count=0;neighbours(context_bytes.data());require(neighbourhood207_count==1,"207 ordinary melee formation lost");
  memcpy(reinterpret_cast<void*>(base+0x1b888e),entry,5);memcpy(reinterpret_cast<void*>(base+0x1b89bb),finish,5);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(base+0x1b8000),0x1000);DWORD ignored{};VirtualProtect(reinterpret_cast<void*>(base+0x1b8000),0x1000,previous,&ignored);

@@ -37,8 +37,8 @@ static bool charge_target_locked72(uintptr_t actor,uintptr_t target){
     ReleaseSRWLockShared(&charge_lock146);
     return selected;
 }
-static bool charge_formation147(uintptr_t actor,bool pending){
-    auto task=actor+0x2f8;return field<unsigned char>(actor,0x384)==1&&field<uintptr_t>(task,0)==base+0x15dd5cc&&field<uintptr_t>(task,8)==actor+0x2f0&&field<uintptr_t>(actor,0x2f0)==actor&&field<uintptr_t>(task,0x18)==environment&&(!pending||(!field<unsigned char>(task,0x10)&&!field<unsigned char>(task,0x34)));
+static bool charge_formation147(uintptr_t actor,bool pending,uintptr_t battle=environment){
+    auto task=actor+0x2f8;return field<unsigned char>(actor,0x384)==1&&field<uintptr_t>(task,0)==base+0x15dd5cc&&field<uintptr_t>(task,8)==actor+0x2f0&&field<uintptr_t>(actor,0x2f0)==actor&&field<uintptr_t>(task,0x18)==battle&&(!pending||(!field<unsigned char>(task,0x10)&&!field<unsigned char>(task,0x34)));
 }
 static bool charge_member146(uintptr_t actor){
     if(!charge_input_locked146()||!member_owned130(actor))return false;
@@ -100,7 +100,7 @@ static_assert(sizeof(ChargeList148)==20,"Native entity result ABI");
 using ChargeQuery148=void(__thiscall*)(void*,void*,float,unsigned,unsigned);
 using ChargeEligible148=bool(__thiscall*)(void*,uintptr_t,uintptr_t);
 
-struct CombatPresence73 {uint64_t tick;unsigned lease;bool nearby;};
+struct CombatPresence73 {uint64_t tick;unsigned lease;bool nearby,contact;};
 static CombatPresence73 combat_presence73;
 static CombatPresence73 combat_presence_snapshot73(){
     AcquireSRWLockShared(&charge_lock146);auto result=combat_presence73;ReleaseSRWLockShared(&charge_lock146);
@@ -110,7 +110,13 @@ static bool combat_enemy_near73(){
     const auto sample=combat_presence_snapshot73();
     return sample.nearby&&sample.lease==possession_lease.generation&&GetTickCount64()-sample.tick<=250;
 }
-static bool probe_combat_enemy73(uintptr_t actor){
+static bool combat_step_contact199(){
+    const auto sample=combat_presence_snapshot73();
+    return sample.contact&&sample.nearby&&sample.lease==possession_lease.generation&&GetTickCount64()-sample.tick<=150;
+}
+static bool probe_combat_enemy73(uintptr_t actor,bool* contact=nullptr){
+    if(contact)*contact=false;
+    bool nearby=false;
     // The original 3c2350 close-contact check queries a five-metre radius.
     // Ask the native radial query to filter its grid results by distance.
     using Nearby=void(__thiscall*)(void*,void*,float,unsigned);
@@ -136,30 +142,41 @@ static bool probe_combat_enemy73(uintptr_t actor){
             const auto id=field<unsigned>(side,0x10);
             if(id>31||id==side_id)continue;
             const float dx=field<float>(other,0x48)-x,dy=field<float>(other,0x4c)-y,dz=field<float>(other,0x50)-z;
-            if(dx*dx+dy*dy+dz*dz<range*range)return true;
+            const float distance2=dx*dx+dy*dy+dz*dz;
+            if(!(distance2<range*range))continue;
+            if(!contact)return true;
+            nearby=true;
+            // The cheer exclusion radius includes other men's fights.
+            // Only yield manual walking at the two bodies' contact distance.
+            const float r=field<float>(actor,0x58),other_r=field<float>(other,0x58);
+            if(r>0&&r<=2&&other_r>0&&other_r<=2&&distance2<=(r+other_r)*(r+other_r)){
+                *contact=true;
+                return true;
+            }
         }
     }__finally{if(list.data)reinterpret_cast<void(__cdecl*)(void*)>(base+0xf04d0)(reinterpret_cast<void*>(list.data));}
-    return false;
+    return nearby;
 }
 static void refresh_combat_presence73(){
     const auto actor=locomotion_actor();
-    if(possession_lease.identity.mount||!member_owned130(actor))return;
+    // Share one query for cheers and personal footwork. Neither chooses an opponent.
+    if(!member_owned130(actor))return;
     const auto lease=possession_lease.generation;
     const auto now=GetTickCount64();
     const auto sample=combat_presence_snapshot73();
     if(sample.lease==lease&&now-sample.tick<100)return;
-    bool nearby=false;
-    __try{nearby=probe_combat_enemy73(actor);}__except(EXCEPTION_EXECUTE_HANDLER){}
+    bool nearby=false,contact=false;
+    __try{nearby=probe_combat_enemy73(actor,&contact);}__except(EXCEPTION_EXECUTE_HANDLER){}
     AcquireSRWLockExclusive(&charge_lock146);
-    if(possession_lease.active&&possession_lease.generation==lease)combat_presence73={now,lease,nearby};
+    if(possession_lease.active&&possession_lease.generation==lease)combat_presence73={now,lease,nearby,contact};
     ReleaseSRWLockExclusive(&charge_lock146);
 }
-static bool charge_select148(uintptr_t actor,Charge139& selected,bool& too_close){
+static bool charge_select148(uintptr_t actor,Charge139& selected,bool& too_close,ChargeContext185 ctx=live_charge_context185()){
     ChargeList148 list{};bool found=false;
     __try{
         float range=field<float>(base,0x1a4db40+0x5c),separation=field<float>(base,0x1a4d960+0x5c);
         if(!std::isfinite(range)||range<=0||range>100||!std::isfinite(separation)||separation<=0||separation>=range)return false;
-        auto common=field<uintptr_t>(environment,8),manager=common?field<uintptr_t>(common,0xcc):0;if(!manager)return false;
+        auto common=field<uintptr_t>(ctx.battle,8),manager=common?field<uintptr_t>(common,0xcc):0;if(!manager)return false;
         InterlockedIncrement(&charge_queries148);
         // Original forward perception uses the same 0x71c half-angle as native
         // personal melee awareness. The range is the live stock matchup value.
@@ -186,7 +203,7 @@ static bool charge_select148(uintptr_t actor,Charge139& selected,bool& too_close
         for(unsigned i=0;i<size&&budget;++i){__try{
             auto target=nearest[i];
             Charge139 proof{};
-            if(!charge_bind_target139(proof,target,field<uintptr_t>(target,0x214),&budget))continue;
+            if(!charge_bind_target139(proof,target,field<uintptr_t>(target,0x214),&budget,~0u,ctx))continue;
             InterlockedIncrement(&charge_candidates148);
             // Original charge entry completes immediately inside this live
             // minimum range. Do not skip the nearest real opponent and charge
@@ -204,9 +221,9 @@ static bool charge_select148(uintptr_t actor,Charge139& selected,bool& too_close
 // 184160/174ec0 schedule a live opposing formation before close contact.
 // Its per-soldier tasks (3824d0/3a9dc0) dispatch on their assigned start time.
 // Borrow only that target formation, then choose this soldier's own opponent.
-static bool charge_formation_target149(uintptr_t actor,Charge139& result){
-    const auto squad=field<uintptr_t>(unit,0xb9c);
-    if(!squad_registered130(squad,unit,environment))return false;
+static bool charge_formation_target149(uintptr_t actor,Charge139& result,ChargeContext185 ctx=live_charge_context185()){
+    const auto squad=field<uintptr_t>(ctx.formation,0xb9c);
+    if(!squad_registered130(squad,ctx.formation,ctx.battle))return false;
     const auto members=field<uintptr_t>(squad,0x1c);
     const auto count=field<unsigned>(squad,0x18);
     if(!members||!count||count>2000)return false;
@@ -217,24 +234,24 @@ static bool charge_formation_target149(uintptr_t actor,Charge139& result){
     // Same half angle as the native personal cone used by charge_select148.
     const float forward_cutoff=std::cos(0x71c*turns);
     const float separation=field<float>(base,0x1a4d960+0x5c);
-    const auto common=field<uintptr_t>(environment,8);
+    const auto common=field<uintptr_t>(ctx.battle,8);
     const auto manager=common?field<uintptr_t>(common,0xcc):0;
     if(!manager||!std::isfinite(separation)||separation<=0||!std::isfinite(center_x)||!std::isfinite(center_y)||!std::isfinite(center_z))return false;
     uintptr_t target_unit=0;
     for(unsigned i=0;i<count;++i){
         const auto peer=field<uintptr_t>(members,i*4);
         if(!peer||peer==actor||field<uintptr_t>(peer,0x3b4)!=squad||
-           field<uintptr_t>(peer,0x214)!=unit||field<uintptr_t>(peer,0x28)!=environment||
+           field<uintptr_t>(peer,0x214)!=ctx.formation||field<uintptr_t>(peer,0x28)!=ctx.battle||
            field<unsigned char>(peer,0xf0)!=1)continue;
         const auto table=field<uintptr_t>(peer,0);
         if(!actor152::human(base,table)&&table!=base+0x15e8524)continue;
-        if(charge_formation147(peer,false)&&!field<unsigned char>(peer+0x2f8,0x10))
+        if(charge_formation147(peer,false,ctx.battle)&&!field<unsigned char>(peer+0x2f8,0x10))
             target_unit=field<uintptr_t>(peer+0x2f8,0x24);
         if(!target_unit&&charge_native_task146(peer))
             target_unit=field<uintptr_t>(peer+0x250,0x20);
         if(target_unit)break;
     }
-    if(!target_unit||target_unit==unit||field<uintptr_t>(target_unit,0x14)!=environment)return false;
+    if(!target_unit||target_unit==ctx.formation||field<uintptr_t>(target_unit,0x14)!=ctx.battle)return false;
     const unsigned roster_offset=field<unsigned>(target_unit,0x384)?0x384:0x2bc;
     const auto targets=field<uintptr_t>(target_unit,roster_offset+4);
     const auto target_count=field<unsigned>(target_unit,roster_offset);
@@ -245,7 +262,7 @@ static bool charge_formation_target149(uintptr_t actor,Charge139& result){
     for(unsigned i=0;i<target_count;++i){
         const auto rider=field<uintptr_t>(targets,i*4);
         if(!rider||!actor152::human(base,field<uintptr_t>(rider,0))||
-           field<uintptr_t>(rider,0x214)!=target_unit||field<uintptr_t>(rider,0x28)!=environment||
+           field<uintptr_t>(rider,0x214)!=target_unit||field<uintptr_t>(rider,0x28)!=ctx.battle||
            field<unsigned char>(rider,0xf0)!=1)continue;
         const auto mount=field<uintptr_t>(rider,0x210);
         const auto physical=mount?mount:rider;
@@ -268,7 +285,7 @@ static bool charge_formation_target149(uintptr_t actor,Charge139& result){
     for(unsigned i=0;i<eligible_count;++i){
         const auto& c=candidates[i];
         Charge139 candidate{};
-        if(!charge_bind_target139(candidate,c.actor,target_unit,nullptr,c.index)||
+        if(!charge_bind_target139(candidate,c.actor,target_unit,nullptr,c.index,ctx)||
            !reinterpret_cast<ChargeEligible148>(base+0x3e53d0)(reinterpret_cast<void*>(manager),actor,c.actor))continue;
         candidate.forward_x=(field<float>(c.actor,0x48)-center_x)/c.distance;
         candidate.forward_z=(field<float>(c.actor,0x50)-center_z)/c.distance;
@@ -280,6 +297,104 @@ static bool charge_formation_target149(uintptr_t actor,Charge139& result){
 static bool charge_held149(){
     const auto input=unsigned(InterlockedCompareExchange(&charge_physical_input148,0,0));
     return (input&ChargePrimary199)&&charge_forward_sprint199(input);
+}
+static bool charge_pose_ready185(uintptr_t actor,uintptr_t target,bool mounted){
+    if(field<unsigned>(actor,0x1d0)==16||native_mounted_jump140(actor))return true;
+    // The task can request charge gait before its first native pose update.
+    // Only the original pending foot transition is allowed at contact.
+    if(!mounted&&charge_native_task146(actor)&&field<uintptr_t>(actor,0x26c)==target&&
+       field<unsigned>(actor,0x244)==2&&field<unsigned>(actor,0x1f0)<=7&&
+       !field<uintptr_t>(actor,0x18)&&!field<uintptr_t>(actor,0x688)&&!field<uintptr_t>(actor,0x474)&&
+       !field<unsigned char>(actor,0x488)&&!field<unsigned char>(actor,0x489))
+        reinterpret_cast<UnitTick130>(base+0x3dd9d0)(reinterpret_cast<void*>(actor));
+    return field<unsigned>(actor,0x1d0)==16;
+}
+static bool charge_task_matches185(uintptr_t actor,const Charge139& target){
+    return charge_native_task146(actor)&&field<uintptr_t>(actor,0x26c)==target.target&&
+           field<uintptr_t>(actor,0x270)==target.target_unit;
+}
+static void record_charge185(uintptr_t actor,const Charge139& selected) noexcept {
+    using namespace exactreplay147;
+    const auto scope=replay147::unit_scope;
+    if(!scope.occurrence||scope.boundary!=Boundary::before_unit||scope.unit!=unit)return;
+    __try{
+        uintptr_t rider{};
+        if(!replay185::capturing(environment)||!charge_task_matches185(actor,selected)||
+           !replay_member185(actor,scope.unit,environment,&rider)||actor==rider)return;
+        Event event{};
+        event.kind=Kind::charge185;event.boundary=scope.boundary;event.occurrence=scope.occurrence;
+        event.target=selected.target_serial;event.source=selected.target_unit_serial;
+        event.target_x=selected.forward_x;event.target_z=selected.forward_z;
+        if(rider){event.facing=1;event.proof=field<unsigned>(rider,0x1c8);}
+        replay147::record_action(actor,event,scope.unit);
+    }__except(EXCEPTION_EXECUTE_HANDLER){}
+}
+// One local possession at a time. This is a callback witness for a task we
+// just issued, never a replay pointer or authority to start a later task.
+struct ReplayCharge185 {
+    unsigned epoch{};
+    uintptr_t battle{},actor{},formation{},person{};
+    exactreplay147::Event event{};
+    Charge139 target{};
+};
+static ReplayCharge185 replay_charge_claim185;
+static SRWLOCK replay_charge_lock185=SRWLOCK_INIT;
+static bool replay_charge185(uintptr_t owner,uintptr_t env,uintptr_t actor,const exactreplay147::Event& event){
+    using namespace exactreplay147;
+    uintptr_t rider{};
+    if(!replay185::watching(env)||event.kind!=Kind::charge185||!valid(event)||
+       event.tick!=field<unsigned>(env,0x282bc)||event.unit!=field<unsigned>(owner,4)||
+       event.actor!=field<unsigned>(actor,0x1c8)||!replay_member185(actor,owner,env,&rider)||
+       actor==rider||bool(rider)!=bool(event.facing)||(rider&&field<unsigned>(rider,0x1c8)!=event.proof))return false;
+    const auto person=rider?rider:actor;
+    const auto squad=field<uintptr_t>(actor,0x3b4);
+    const auto minimum=field<float>(base,0x1a4cfe0+0x5c);
+    const auto vx=field<float>(actor,0x8c),vz=field<float>(actor,0x94),speed2=vx*vx+vz*vz;
+    if(!std::isfinite(minimum)||minimum<0||minimum>100||!std::isfinite(speed2)||speed2<minimum*minimum||
+       !root_motion_subject(actor,false)||native_recovery103(actor)||native_mounted_jump140(actor)||
+       wall_subject97(person)||native_airborne_subject99(person)||native_routing(owner)||
+       field<uintptr_t>(actor,0x688)||field<unsigned>(actor,0x1f0)>7||charge_native_task146(actor)||
+       !squad_registered130(squad,owner,env)||squad_matches130(squad,actor)!=1)return false;
+    // Re-run the same perception cone, distance/side checks, native collision
+    // predicate and peer-assignment fallback. Never charge a replacement.
+    const ChargeContext185 context{owner,env,person};
+    Charge139 selected{};bool too_close=false;
+    if(!charge_select148(actor,selected,too_close,context)&&
+       (too_close||!charge_formation_target149(actor,selected,context)))return false;
+    if(selected.target_serial!=event.target||selected.target_unit_serial!=event.source||
+       std::abs(selected.forward_x-event.target_x)>.00001f||std::abs(selected.forward_z-event.target_z)>.00001f||
+       !charge_target139(selected,context)||field<uintptr_t>(actor,0x3b4)!=squad||
+       !squad_registered130(squad,owner,env)||squad_matches130(squad,actor)!=1)return false;
+    const auto action=field<uintptr_t>(field<uintptr_t>(actor,0),0x154);
+    if(action!=base+(rider?0x459ea0:0x3d8dd0))return false;
+    const ChargeIntent139 intent{selected.target,selected.target_unit,event.target_x,event.target_z,0,0,{}};
+    reinterpret_cast<ChargeOrder139>(action)(reinterpret_cast<void*>(actor),&intent);
+    if(!charge_task_matches185(actor,selected))return false;
+    AcquireSRWLockExclusive(&replay_charge_lock185);
+    replay_charge_claim185={replay185::epoch(),env,actor,owner,person,event,selected};
+    ReleaseSRWLockExclusive(&replay_charge_lock185);
+    return true;
+}
+static bool replay_charge_denied185(uintptr_t manager,uintptr_t one,uintptr_t two) noexcept {
+    if(!replay147::playback_session||!one)return false;
+    AcquireSRWLockShared(&replay_charge_lock185);
+    const auto claim=replay_charge_claim185;
+    ReleaseSRWLockShared(&replay_charge_lock185);
+    if(one!=claim.actor||claim.epoch!=replay185::epoch()||claim.battle!=replay147::playback_session)return false;
+    __try{
+        const auto common=field<uintptr_t>(claim.battle,8);
+        if(!common||!manager||field<uintptr_t>(common,0xcc)!=manager||
+           !replay185::formation_member185(one)||field<uintptr_t>(one,0x214)!=claim.formation||
+           field<unsigned>(one,0x1c8)!=claim.event.actor||field<unsigned>(claim.formation,4)!=claim.event.unit||
+           (!charge_task_matches185(one,claim.target)&&!native_mounted_jump140(one)))return false;
+        uintptr_t rider{};
+        if(!replay_member185(one,claim.formation,claim.battle,&rider)||rider==one||
+           (rider?rider:one)!=claim.person||bool(rider)!=bool(claim.event.facing)||
+           (rider&&field<unsigned>(rider,0x1c8)!=claim.event.proof))return false;
+        const ChargeContext185 context{claim.formation,claim.battle,claim.person};
+        if(!charge_target139(claim.target,context))return false;
+        return two!=claim.target.target||!charge_pose_ready185(one,two,claim.event.facing!=0);
+    }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static void charge_try148(){
     auto actor=locomotion_actor();unsigned generation=possession_lease.generation;
@@ -311,6 +426,7 @@ static void charge_try148(){
         // the rider3b9060 task. No copied peer task or unit charge is required.
         auto action=field<uintptr_t>(field<uintptr_t>(actor,0),0x154);
         reinterpret_cast<ChargeOrder139>(action)(reinterpret_cast<void*>(actor),&intent);completed=true;
+        record_charge185(actor,selected);
     }__finally{
         AcquireSRWLockExclusive(&charge_lock146);
         if(c.proof.generation==generation){c.assigning=false;if(!completed)charge_end146();else charge_observe147();}
@@ -329,28 +445,28 @@ static void charge_boundary146(uintptr_t current_unit,bool after){
 }
 static void __fastcall charge_schedule148(void* actor,void*,const void* descriptor){
     auto physical=reinterpret_cast<uintptr_t>(actor);
+#ifdef S2_NETWORK_CHARGE181
+    if(network_charge181::manual(physical))return;
+#endif
+    if(replay185::formation_member185(physical)&&!field<uintptr_t>(physical,0x210))return;
     // Native unit charging remains unchanged for peers. The manually possessed
     // soldier's personal charge is selected above, not inherited from the unit.
     if(member_owned130(physical)&&physical==locomotion_actor()){InterlockedIncrement(&charge_unit_suppressed148);return;}
     original_charge_schedule148(actor,descriptor);
 }
 static void __fastcall charge_contact148(void* context,void*,uintptr_t one,uintptr_t two){
+#ifdef S2_NETWORK_CHARGE181
+    if(network_charge181::contact(context,one,two))return;
+#endif
+    if(replay_charge_denied185(reinterpret_cast<uintptr_t>(context),one,two))return;
     unsigned before=0;bool observe=false;auto manager=reinterpret_cast<uintptr_t>(context);
     __try{auto common=environment?field<uintptr_t>(environment,8):0;
         observe=charge_input_locked146()&&common&&manager==field<uintptr_t>(common,0xcc)&&(one==locomotion_actor()||two==locomotion_actor());
         if(observe){
             auto physical=locomotion_actor();
             if(one==physical&&!charge_target_locked72(physical,two))return;
-            if(one==physical&&field<unsigned>(physical,0x1d0)!=16&&!native_mounted_jump140(physical)){
-                // The task can request charge gait before its first native
-                // pose update. Resolve that pending update at qualified contact.
-                if(!possession_lease.identity.mount&&charge_native_task146(physical)&&
-                   field<uintptr_t>(physical,0x26c)==two&&field<unsigned>(physical,0x244)==2&&
-                   field<unsigned>(physical,0x1f0)<=7&&!field<uintptr_t>(physical,0x18)&&
-                   !field<uintptr_t>(physical,0x688)&&!field<uintptr_t>(physical,0x474)&&
-                   !field<unsigned char>(physical,0x488)&&!field<unsigned char>(physical,0x489))
-                    reinterpret_cast<UnitTick130>(base+0x3dd9d0)(reinterpret_cast<void*>(physical));
-                if(field<unsigned>(physical,0x1d0)!=16){InterlockedIncrement(&charge_pose_wait149);return;}
+            if(one==physical&&!charge_pose_ready185(physical,two,possession_lease.identity.mount!=0)){
+                InterlockedIncrement(&charge_pose_wait149);return;
             }
             before=field<unsigned>(manager,0x14);
         }

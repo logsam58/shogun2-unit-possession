@@ -22,7 +22,7 @@ struct RouteSession152 {
 int main(){try{using namespace qte;PreparedWorld w;unsigned cases=0;
     for(bool attack:{false,true})for(bool during:{false,true})for(unsigned own=0;own<4;++own)for(unsigned enemy=0;enemy<4;++enemy){
         w.initialize(attack,0);w.put(World::unit1+0xcec,during?0u:own);w.put(World::unit2+0xcec,during?0u:enemy);
-        auto ports=w.ports();ports.routing=route_fact152;ports.routed152=route_prepare_test152;
+        auto ports=w.ports();ports.routing=route_fact152;ports.stock_prepare=route_prepare_test152;
         NativeBridge b(w.reader(),w.selection(),ports,World::engine,{0,5,true},true,true,true);w.bridge=&b;auto owner=w.owner();auto before=routed_calls152;
         check(b.prepare(World::witness,1,owner)==0,"Routing prepare failed");
         if(during){check(b.occupied(),"Normal encounter missing prompt");w.put(World::unit1+0xcec,own);w.put(World::unit2+0xcec,enemy);b.frame(owner,.01,false,true,b.snapshot().serial,false,false);}
@@ -48,6 +48,6 @@ int main(){try{using namespace qte;PreparedWorld w;unsigned cases=0;
         check(!after.error&&after.prompt.result==Result::Pending&&after.prompt.serial==prompt.serial,
               "Rejected click changed the answer or QTE lifetime");
     }
-    for(bool own_route:{false,true}){w.initialize(true,0);w.put(World::unit1+0xcec,own_route?2u:0u);w.put(World::unit2+0xcec,own_route?0u:3u);auto ports=w.ports();ports.routing=route_fact152;ports.routed152=route_prepare_test152;NativeBridge b(w.reader(),w.selection(),ports,World::engine,{0,5,true},true,true,true);w.bridge=&b;check(b.prepare(World::witness,1,w.owner(),false)==0&&!b.occupied()&&w.rolls==1,"Routing blocked by QTE cooldown");}
+    for(bool own_route:{false,true}){w.initialize(true,0);w.put(World::unit1+0xcec,own_route?2u:0u);w.put(World::unit2+0xcec,own_route?0u:3u);auto ports=w.ports();ports.routing=route_fact152;ports.stock_prepare=route_prepare_test152;NativeBridge b(w.reader(),w.selection(),ports,World::engine,{0,5,true},true,true,true);w.bridge=&b;check(b.prepare(World::witness,1,w.owner(),false)==0&&!b.occupied()&&w.rolls==1,"Routing blocked by QTE cooldown");}
     std::cout<<"PASS: "<<cases<<" original selected-pair routing cases: broken/shattered player loses, enemy loses, both prioritise player defeat; initial/mid-prompt, one selection, no prompt/hold, ordinary non-routing unchanged. Native preparation/playback are explicit fixture ports.\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -24,6 +24,25 @@ int wmain(int argc,wchar_t** argv){
     auto directory=std::filesystem::path(fixture_path177);auto cache=directory/L"cache";std::filesystem::create_directory(cache);
     TEST("exclusive exact-file reuse",{auto p=cache/L"test.bin";frontend177::exact_file(p.wstring(),"ABC",3);frontend177::exact_file(p.wstring(),"ABC",3);assert(read177(p)==std::vector<unsigned char>({'A','B','C'}));});
     TEST("foreign file preserved",{auto p=cache/L"test.bin";bool refused=false;try{frontend177::exact_file(p.wstring(),"ABD",3);}catch(...){refused=true;}assert(refused&&read177(p)==std::vector<unsigned char>({'A','B','C'}));});
+    {
+        auto stale=directory/L"stale";
+        std::filesystem::create_directory(stale);
+        auto primary=stale/L"deck-native174.vdf";
+        frontend177::exact_file(primary.wstring(),"old",3);
+        auto manifest=frontend177::verified_layout177(stale.wstring());
+        assert(manifest==(stale/L"defaults177"/L"deck-actions174.vdf").wstring());
+        assert(frontend177::verified_layout177(stale.wstring())==manifest);
+        assert(read177(primary)==std::vector<unsigned char>({'o','l','d'}));
+        auto other=directory/L"unavailable";
+        std::filesystem::create_directories(other/L"defaults177");
+        frontend177::exact_file((other/L"deck-actions174.vdf").wstring(),"old",3);
+        auto secondary=other/L"defaults177"/L"deck-actions174.vdf";
+        frontend177::exact_file(secondary.wstring(),"old",3);
+        bool refused=false;
+        try{frontend177::verified_layout177(other.wstring());}catch(const frontend177::LayoutConflict177&){refused=true;}
+        assert(refused&&read177(secondary)==std::vector<unsigned char>({'o','l','d'}));
+        std::cout<<"PASS isolated layout recovery, stale files preserved, bounded fallback\n";
+    }
     ULONG_PTR gdi{};Gdiplus::GdiplusStartupInput input;assert(Gdiplus::GdiplusStartup(&gdi,&input,nullptr)==Gdiplus::Ok);
     UINT count{},size{};assert(Gdiplus::GetImageEncodersSize(&count,&size)==Gdiplus::Ok);std::vector<unsigned char> storage(size);
     auto encoders=reinterpret_cast<Gdiplus::ImageCodecInfo*>(storage.data());assert(Gdiplus::GetImageEncoders(count,size,encoders)==Gdiplus::Ok);

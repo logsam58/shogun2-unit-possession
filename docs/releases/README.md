@@ -1,8 +1,13 @@
+> Current maintained source: v0.38 combines PC and Steam Deck. Use [../../BUILD_STEAM_DECK.md](../../BUILD_STEAM_DECK.md) and [README](../../README.md). Earlier checkpoint and release instructions below are historical.
+
 # Release history
 
-[Current source and Workshop status](../STATUS.md) · [Changelog](../../CHANGELOG.md) · [Validation](../../VALIDATION.md)
+**Current main source is Revision 150.** The [v0.38 tag](v0.38.md) records the prior Workshop build, Revision 142. [Release identity](../current-release.json)
+and [validation](../../VALIDATION.md) define the exact build and evidence.
 
-The [v0.38 tag](v0.38.md) records Revision 142. Later development on `main` is listed in the changelog. Older release notes can refer to retired installation methods. Use [the player guide](../../README.md#installation) to install today.
+Earlier release notes and receipts remain unchanged as historical records.
+They can describe retired installation routes and limitations since superseded
+by the current player guide.
 
 | Versions | Context |
 | --- | --- |

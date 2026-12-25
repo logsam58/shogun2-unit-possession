@@ -23,6 +23,17 @@ static void equipment_mode_reset131();
 // Formation melee mode stays authoritative for the unit order/HUD. Only the
 // owned soldier's safe native pose can temporarily ready its ranged weapon.
 static bool equipment_ranged_selected81(){return ((equipment_slot81==equipment81::Ranged&&!equipment_unit_melee134)||equipment_personal_override214)&&!equipment_ammo_inflight81;}
+// Only used while the physical aim button is down. The next network HUD
+// refresh may still be one frame away when both buttons arrive together.
+// Do not consume a bow press just because the unit is in melee mode. The
+// actor, grant, ammo, reload and personal contact are checked again at fire.
+static bool equipment_fire_input189(){
+    if(equipment_ranged_selected81())return true;
+    const auto lease=equipment_lease81;
+    return network_actor_active()&&state&&state->mode==POSSESSED&&!state->stop&&!state->release&&
+        lease&&unsigned(lease)==state->lease_generation&&equipment_personal152&&equipment_unit_melee134&&
+        !equipment_ammo_inflight81&&network_play181()&&!network_in_exchange181();
+}
 static bool equipment_crouched81(){return equipment_crouch81!=0;}
 static void equipment_arrow_camera123(bool active){
     if(equipment_status81)InterlockedExchange(&equipment_status81->arrow_camera,active?1:0);
@@ -51,6 +62,11 @@ static void equipment_sample_input81(bool focus){
 }
 static EquipmentRequests81 equipment_requests_snapshot81(){
     AcquireSRWLockShared(&equipment_input_lock81);auto request=equipment_requests81;ReleaseSRWLockShared(&equipment_input_lock81);return request;
+}
+static bool personal_sneak173(){
+    if(!equipment_crouch_supported81||!equipment_ranged_selected81())return false;
+    const auto request=equipment_requests_snapshot81();
+    return request.ctrl&&request.lease==state->lease_generation;
 }
 static void equipment_consume81(unsigned lease,unsigned slot,bool tab){
     AcquireSRWLockExclusive(&equipment_input_lock81);

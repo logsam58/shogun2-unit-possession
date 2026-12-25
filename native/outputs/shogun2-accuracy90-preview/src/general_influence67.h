@@ -27,8 +27,21 @@ static bool possessed_general67(PossessionIdentity& identity, float& x, float& z
 static bool possessed_general_ring67(uintptr_t ring, float& x, float& z) {
     __try {
         PossessionIdentity identity{};
-        return ring && unit && field<uintptr_t>(ring, 0) == base + 0x15d352c &&
-            field<uintptr_t>(ring, 0x1c) == unit && possessed_general67(identity, x, z) &&
+        if(!ring || field<uintptr_t>(ring,0)!=base+0x15d352c)return false;
+        const auto source=field<uintptr_t>(ring,0x1c);
+        if(source && native_battle_has_network(field<uintptr_t>(source,0x14))){
+            coop181::World w{};
+            if(!network181::world(&w))return false;
+            for(unsigned i=0;i<coop181::seats;++i){
+                const auto& a=w.players[i];
+                if(a.formation!=source || !a.person || field<uintptr_t>(a.person,0)!=base+0x15dbd68 ||
+                   !network_pose181::current(w,a,i))continue;
+                x=field<float>(a.locomotion,0x48);z=field<float>(a.locomotion,0x50);
+                return std::isfinite(x)&&std::isfinite(z);
+            }
+            return false;
+        }
+        return unit && source==unit && possessed_general67(identity, x, z) &&
             field<uintptr_t>(ring, 0x1c) == identity.unit;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -70,11 +83,22 @@ static GeneralMoraleScan67 original_general_morale67;
 static GeneralMoraleFilter67 original_morale_filter67;
 static GeneralMoraleDistance67 original_morale_distance67;
 
-static GeneralMorale67 nearby_general67(void* context) {
+static GeneralMorale67 nearby_general67(void* context,const coop181::Actor* shared=nullptr) {
     __try {
         PossessionIdentity identity{};
         float x{}, z{};
-        if (!possessed_general67(identity, x, z)) return {};
+        if(shared){
+            const auto actor=shared->person,body=shared->locomotion;
+            if(!actor || !body || field<uintptr_t>(actor,0)!=base+0x15dbd68 ||
+               field<unsigned>(actor,0x1c8)!=shared->lease.actor ||
+               field<unsigned char>(actor,0xf0)!=1 || field<unsigned char>(body,0xf0)!=1 ||
+               field<uintptr_t>(actor,0x214)!=shared->formation ||
+               field<uintptr_t>(body,0x214)!=shared->formation ||
+               field<unsigned>(shared->formation,4)!=shared->lease.unit)return {};
+            identity.environment=field<uintptr_t>(actor,0x28);identity.unit=shared->formation;
+            x=field<float>(body,0x48);z=field<float>(body,0x50);
+            if(!std::isfinite(x)||!std::isfinite(z))return {};
+        }else if (!possessed_general67(identity, x, z)) return {};
         const auto receiver = field<uintptr_t>(reinterpret_cast<uintptr_t>(context), 4);
         if (!receiver || receiver == identity.unit ||
             field<uintptr_t>(receiver, 0x14) != identity.environment) return {};
@@ -93,13 +117,35 @@ static GeneralMorale67 nearby_general67(void* context) {
     }
 }
 
+struct GeneralSources181 {
+    GeneralMorale67 items[coop181::seats]{};
+    unsigned count{};
+};
+static thread_local GeneralSources181 shared_generals181;
 static void __fastcall scan_general_morale67(void* context, void*) {
     const auto saved = general_morale67;
-    general_morale67 = nearby_general67(context);
+    const auto sources=shared_generals181;
+    general_morale67={};shared_generals181={};
+    __try {
+        const auto receiver=field<uintptr_t>(uintptr_t(context),4);
+        const auto env=receiver?field<uintptr_t>(receiver,0x14):0;
+        if(native_battle_has_network(env)){
+            coop181::World w{};
+            if(network181::world(&w) && w.battle==env){
+                for(unsigned i=0;i<coop181::seats;++i){
+                    const auto& a=w.players[i];
+                    if(!a.person || field<uintptr_t>(a.person,0)!=base+0x15dbd68 ||
+                       !network_pose181::current(w,a,i))continue;
+                    const auto v=nearby_general67(context,&a);
+                    if(v.source)shared_generals181.items[shared_generals181.count++]=v;
+                }
+            }
+        }else general_morale67 = nearby_general67(context);
+    } __except(EXCEPTION_EXECUTE_HANDLER){general_morale67={};shared_generals181={};}
     __try {
         original_general_morale67(context);
     } __finally {
-        general_morale67 = saved;
+        general_morale67 = saved;shared_generals181=sources;
     }
 }
 
@@ -108,6 +154,10 @@ static bool __stdcall filter_general_morale67(uintptr_t bounds, uintptr_t candid
     const auto& scope = general_morale67;
     if (scope.source && scope.source == candidate && scope.bounds == bounds)
         return scope.distance < range;
+    for(unsigned i=0;i<shared_generals181.count;++i){
+        const auto& g=shared_generals181.items[i];
+        if(g.source==candidate&&g.bounds==bounds)return g.distance<range;
+    }
     return original_morale_filter67(bounds, candidate, range, include_radius);
 }
 
@@ -116,6 +166,10 @@ static float __fastcall distance_general_morale67(void* context, void*, uintptr_
     if (scope.source && scope.source == candidate &&
         field<uintptr_t>(reinterpret_cast<uintptr_t>(context), 4) == scope.receiver)
         return scope.distance;
+    for(unsigned i=0;i<shared_generals181.count;++i){
+        const auto& g=shared_generals181.items[i];
+        if(g.source==candidate&&field<uintptr_t>(uintptr_t(context),4)==g.receiver)return g.distance;
+    }
     return original_morale_distance67(context, candidate);
 }
 

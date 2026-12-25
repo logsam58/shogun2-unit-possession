@@ -8,10 +8,11 @@
   float right[]={std::cos(heading),0.f,-std::sin(heading)};
   float up[]={-std::sin(heading)*std::sin(pitch),std::cos(pitch),-std::cos(heading)*std::sin(pitch)};
   float pivot[]={4.f,5.f,6.f};for(unsigned i=0;i<3;++i){field<float>(cam,8+i*4)=pivot[i];field<float>(cam,0x14+i*4)=pivot[i]+forward[i];field<float>(cam,0x58+i*4)=up[i];}
-  view_camera152(cam);capture_aim_frame(cam);ViewRay actual{};require(read_aim_frame(actual),"Scroll lost actual aim capture");
+  boom197=true;view_camera152(cam);capture_aim_frame(cam);ViewRay actual{};require(read_aim_frame(actual),"Scroll lost actual aim capture");
   float side=0,depth=0,height=0;
   for(unsigned i=0;i<3;++i){float relative=pivot[i]-actual.origin[i];side+=relative*right[i];depth+=relative*forward[i];height+=relative*up[i];require(std::abs(actual.direction[i]-forward[i])<.00001f,"Framing rotated aim");}
-  require(depth>0&&std::abs(side/depth+.25f)<.0001f&&std::abs(height/depth+.08f)<.0001f,"Zoom/collision centred marker on soldier");
+  if(blocked&&notch<2)require(shoulder_at_eye197(possession_lease.generation)&&depth==0&&side==0&&height==0,"Near obstruction put camera inside the head");
+  else require(depth>0&&std::abs(side/depth+.25f)<.0001f&&std::abs(height/depth+.08f)<.0001f,"Zoom/collision centred marker on soldier");
   ++cases203;
  }
  float forward[]={0,0,1},up[]={0,1,0},delta[3],length{};

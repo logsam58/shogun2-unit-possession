@@ -48,6 +48,7 @@ static void command_native_cancel100(){
 static bool command_native_ready100(HWND window){
     if(!state||!native_window_proc||window!=input_window||GetCurrentThreadId()!=state->window_thread||!possession_lease.active||
        !enabled||state->stop||state->release||state->mode!=POSSESSED||!followed(possessed,false)||!camera_owned(possession_lease.identity.camera)||dead_view())return false;
+    if(network_actor_active()&&(!network_owner181()||network_in_exchange181()))return false;
     melee60::Request commitment{};return !melee_request(commitment)&&!wall_subject97(possessed)&&!native_airborne_subject99(possessed)&&!native_recovery103(possessed);
 }
 // Same target refresh/provider update as the native frame path1101b90.

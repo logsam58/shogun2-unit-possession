@@ -1,0 +1,23 @@
+Developed with AI assistance. Load first in your mod list.
+
+[h1]Command the army. Then join the fight.[/h1]
+Take control of a soldier in a single-player land battle or siege. Ride with your cavalry, defend the walls or give orders from the ranks. Switch between first and third person and return to overhead command whenever you like.
+
+[h2]Get started[/h2]
+Enable just one Unit Possession build. Select your unit, point at a soldier and press [b]Caps Lock on PC or Y on Deck[/b]. Press the same button to return to the overhead camera.
+
+[list]
+[*][b]Melee[/b] — Center the dot on your opponent and tap left mouse or RT. On green, press it again to attack or use right mouse or LT to defend.
+[*][b]Charge[/b] — In melee mode, sprint straight toward an enemy and hold left mouse or RT with aim released. Use Shift on PC or click L3 to toggle sprint on Deck.
+[*][b]Cheer[/b] — Stand still away from combat and hold left mouse or RT for half a second.
+[*][b]Ranged[/b] — Hold right mouse or LT to aim. Fire with left mouse or RT. For bows, hold then release the fire button while still aiming. You can walk while aiming or reloading.
+[*][b]AI Commander[/b] — In overhead view, hold Right Alt or tap L3 once your army is registered in battle. When reinforcing another clan, you can delegate your own troops. Check Mixed when another wave arrives.
+[/list]
+
+[h2]Steam Deck[/h2]
+Run the Windows game through Proton. Choose Unit Possession Layout in Steam's controller settings. Hold View for the in-game guide.
+
+Multiplayer and naval possession are unsupported in this release. Controller transitions, visual glitches, large-battle slowdowns and occasional crashes remain under investigation.
+
+Unofficial fan mod using resources from your own copy of Shogun 2.
+[url=https://steamcommunity.com/workshop/filedetails/discussion/3825625050/564798191048897978/]Bug reports[/url] | [url=https://github.com/logsam58/shogun2-unit-possession]Source repository[/url]

@@ -46,6 +46,9 @@ static std::string utf8(const std::wstring& value){
     if(n<=0)throw std::runtime_error("Controller path conversion failed");std::string result(size_t(n),'\0');
     WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,value.data(),int(value.size()),result.data(),n,nullptr,nullptr);return result;
 }
+struct LayoutConflict177 : std::runtime_error {
+    LayoutConflict177():std::runtime_error("Existing controller cache differs; preserved"){}
+};
 static void exact_file(const std::wstring& path,const void* data,size_t size){
     deck174::paths::plain(path);
     HANDLE file=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
@@ -53,7 +56,7 @@ static void exact_file(const std::wstring& path,const void* data,size_t size){
         if(GetLastError()!=ERROR_FILE_EXISTS)throw std::runtime_error("Controller cache unavailable");
         std::ifstream stream(path,std::ios::binary);std::vector<char> bytes(size+1);
         stream.read(bytes.data(),std::streamsize(bytes.size()));
-        if(size_t(stream.gcount())!=size||memcmp(bytes.data(),data,size))throw std::runtime_error("Existing controller cache differs; preserved");
+        if(size_t(stream.gcount())!=size||memcmp(bytes.data(),data,size))throw LayoutConflict177();
         return;
     }
     DWORD written{};bool ok=WriteFile(file,data,DWORD(size),&written,nullptr)&&written==size&&FlushFileBuffers(file);CloseHandle(file);
@@ -80,14 +83,29 @@ static void mirror_configurator_layout() noexcept {
         write_configurator_layout(root);
     }catch(...){} // A read-only library or foreign layout must not break input.
 }
+static std::wstring verified_layout177(const std::wstring& original){
+    const auto materialize=[](const std::wstring& folder){
+        exact_file(folder+L"\\deck-actions174.vdf",defaults175::manifest,sizeof(defaults175::manifest)-1);
+        exact_file(folder+L"\\deck-native174.vdf",defaults175::bindings,sizeof(defaults175::bindings)-1);
+        return folder+L"\\deck-actions174.vdf";
+    };
+    try{return materialize(original);}
+    catch(const LayoutConflict177&){
+        // Keep both VDFs together. Preserve the old layout and glyph path.
+        // One fallback only. Refuse foreign files there as well.
+        const auto fallback=original+L"\\defaults177";
+        deck174::paths::plain(fallback);
+        if(!CreateDirectoryW(fallback.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)
+            throw std::runtime_error("Controller fallback directory unavailable");
+        return materialize(fallback);
+    }
+}
 static bool prepare(bool deferred_lease=false){
     if(!device192::enabled())return false;
     if(prepared)return owner==GetCurrentThreadId();owner=GetCurrentThreadId();failed=false;
     directory=own165()+L".deck177";deck174::paths::plain(directory);
     if(!CreateDirectoryW(directory.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)throw std::runtime_error("Controller directory unavailable");
-    exact_file(directory+L"\\deck-actions174.vdf",defaults175::manifest,sizeof(defaults175::manifest)-1);
-    exact_file(directory+L"\\deck-native174.vdf",defaults175::bindings,sizeof(defaults175::bindings)-1);
-    manifest=directory+L"\\deck-actions174.vdf";
+    manifest=verified_layout177(directory);
     mirror_configurator_layout();
     if(!deferred_lease&&!lease.acquire(deck177::Owner::Frontend))throw std::runtime_error("Another native frontend controller is active");
     prepared=true;glyphs_ready=glyph_error=false;glyph_attempts=0;next_glyph=0;last_poll=next_attempt=0;normalizer.reset();return true;

@@ -1,3 +1,4 @@
+#include "../../../common/coop_trace_ring.h"
 #include "qte_service94.h"
 #include "../../../deck/channel181.h"
 #include "../../../common/runtime_storage166.h"
@@ -23,6 +24,7 @@
 #include "native_effective_combat.h"
 #include "../../shogun2-possession-cleanup-v46/vendor/include/MinHook.h"
 using namespace qte;
+#include "replay_record185.h"
 static HMODULE module;
 static uint32_t engine;
 static Status* state;
@@ -70,6 +72,8 @@ static BattleEpoch151 battle_epoch151;
 static volatile LONG delivery_address,suppressed_prompts;
 static __declspec(align(8)) volatile LONG64 delivery_lease212,delivery_generation212;
 static melee60::Submit submit_commitment;
+using PossessionTargetFn174=uint32_t(__cdecl*)(uint32_t,uint32_t,uint32_t,uint32_t,uint32_t*);
+static PossessionTargetFn174 possession_target174;
 static melee60::Request commitment;
 static NativeActor committed_player,committed_enemy;
 static __declspec(thread) bool owns_coordinator;
@@ -88,6 +92,7 @@ static bool reserve_pair(void*,const WitnessKey& key,const NativeActor& player,c
        !admission.acquire(key,delivery_clock.tick))return false;
     AcquireSRWLockExclusive(&reservation_lock);
     committed_player=player;committed_enemy=enemy;
+    replayfight185::reserve(key,player,enemy);
     InterlockedExchange64(&delivery_lease212,LONG64(key.pair.lease));
     InterlockedExchange64(&delivery_generation212,LONG64(key.generation));
     InterlockedExchange(&delivery_address,LONG(key.address));
@@ -145,6 +150,48 @@ static double wall(){LARGE_INTEGER value;QueryPerformanceCounter(&value);return 
 static bool read_bytes(void*,uint32_t address,void* out,size_t size){SIZE_T n=0;return
     ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(address),out,size,&n)&&n==size;}
 static Reader reader(){return {read_bytes,nullptr};}
+static coop_trace::Writer coop_melee_trace;
+static SRWLOCK coop_witness_lock = SRWLOCK_INIT;
+
+static void coop_trace_witness(uint32_t witness, uint64_t generation, unsigned phase, unsigned native_answer) {
+    if(!coop_melee_trace.on() || !generation) return;
+    auto r = reader();
+    uint32_t battle{}, common{}, network_session{}, native_tick{}, actors[2]{}, count{}, outcome{};
+    uint8_t playing{};
+    if(!r.get(witness+4,battle) || !battle || !r.get(battle+8,common) || !common ||
+       !r.get(common+0x50,native_tick) || !r.get(battle+0x28248,network_session) ||
+       !r.get(witness+0xd1,playing) || !r.get(witness+0x38,count)) return;
+    if(phase == 2 && !playing && !native_answer) return;
+    if(count == 2) {
+        if(!r.get(witness+0x30,actors)) return;
+    } else {
+        if(phase != 1 || !r.get(witness+0x24,count) || count != 2 || !r.get(witness+0x10,actors)) return;
+    }
+    NativeActor first{}, second{};
+    if(!combat_identity(r,actors[0],engine,first,false) || !combat_identity(r,actors[1],engine,second,false) ||
+       !first.serial || !second.serial || first.serial == second.serial || first.side == second.side ||
+       !r.get(witness+0x80,outcome)) return;
+    const unsigned event_phase = phase == 2 && (native_answer & 0xff) ? 3 : phase;
+    // Only one record per phase and native witness life, even if several engine
+    // workers service it. The generation is local evidence, not a network ID.
+    struct Seen { uint64_t generation{}; unsigned phases{}; };
+    static Seen seen[1024]{};
+    if(!TryAcquireSRWLockExclusive(&coop_witness_lock)) return;
+    auto& prior = seen[generation % 1024];
+    if(prior.generation != generation) prior = {generation,0};
+    const bool first_phase = !(prior.phases & (1u << event_phase));
+    prior.phases |= 1u << event_phase;
+    ReleaseSRWLockExclusive(&coop_witness_lock);
+    if(!first_phase) return;
+    coop_trace::Event event{};
+    event.kind=coop_trace::Witness; event.network=network_session?1:0; event.tick=native_tick;
+    event.value[0]=event_phase; event.value[1]=first.serial; event.value[2]=second.serial;
+    event.value[3]=first.unit_serial; event.value[4]=second.unit_serial; event.value[5]=outcome;
+    event.value[6]=unsigned(generation); event.value[7]=unsigned(generation>>32);
+    event.value[8]=playing; event.value[9]=native_answer & 0xff;
+    r.get(battle+0x282bc,event.value[10]);
+    coop_melee_trace.write(event);
+}
 static bool focused();
 static bool possession_snapshot93(observation::PossessionPrefix& p);
 static void clear_commitment(){commitment={};if(submit_commitment)submit_commitment(&commitment);}
@@ -178,16 +225,19 @@ static void publish_commitment(){
     }
     commitment.heartbeat=GetTickCount64();if(submit_commitment&&!submit_commitment(&commitment)){++state->faults;state->stop=1;}
 }
-static bool facing_ready(void*,uint32_t player,uint32_t opponent){
+static bool facing_ready_for(Session& source,uint32_t player,uint32_t opponent){
     float p[3]{},e[3]{};uint16_t pb{},eb{};auto r=reader();
     for(unsigned i=0;i<3;++i)if(!r.get(player+0x48+i*4,p[i])||!r.get(opponent+0x48+i*4,e[i])||!std::isfinite(p[i])||!std::isfinite(e[i]))return false;
     if(!r.get(player+0x64,pb)||!r.get(opponent+0x64,eb))return false;
-    const auto shown=session->publication(GetCurrentProcessId(),wall()).prompt;
+    const auto shown=source.publication(GetCurrentProcessId(),wall()).prompt;
     if(uint64_t(InterlockedCompareExchange64(&presented_serial,0,0))!=shown.serial||
        GetTickCount64()-uint64_t(InterlockedCompareExchange64(&presented_tick,0,0))>100)return false;
     constexpr float tolerance=.261799388f;
     return melee60::angle_error(melee60::facing(p[0],p[2],e[0],e[2]),pb)<=tolerance&&
         melee60::angle_error(melee60::facing(e[0],e[2],p[0],p[2]),eb)<=tolerance;
+}
+static bool facing_ready(void*,uint32_t player,uint32_t opponent){
+    return facing_ready_for(*session,player,opponent);
 }
 static void sample_playback(uint32_t address){
     if(!owns_coordinator||address!=playback.address||playback.removed_wall||lifetimes.get(address)!=playback.generation)return;
@@ -226,8 +276,17 @@ static uint32_t fps_camera_actor(uint64_t* lease=nullptr,CameraScope121* scope12
     if(p.magic!=0x31504353||p.version!=46||p.pid!=GetCurrentProcessId()||
        !p.ready||p.stop||p.release||p.mode!=2||!p.lease_generation||GetTickCount64()-p.heartbeat>1000)return 0;
     uint32_t root{},env{},manager{},camera{},actor{},table{},serial{},unit{},id{};auto r=reader();uint8_t alive{};
-    if(!r.get(engine+0x1bc8180,root)||!r.get(root+0x110,env)||!r.get(env+0x281fc,manager)||
-       !r.get(manager+0x8e0,camera)||!r.get(camera+0x188,actor))return 0;
+    if(!r.get(engine+0x1bc8180,root)||!r.get(root+0x110,env)||!env)return 0;
+    // Keep the online exclusion in the same fresh read as the camera manager.
+    // On a sparse mapping require both fields before admitting solo combat.
+    std::array<uint32_t,20> battle_view{};
+    static_assert(0x281fc+sizeof(battle_view)-4==0x28248);
+    uint32_t network_session{};
+    if(r.get(env+0x281fc,battle_view)){
+        manager=battle_view.front();
+        network_session=battle_view.back();
+    }else if(!r.get(env+0x281fc,manager)||!r.get(env+0x28248,network_session))return 0;
+    if(network_session||!r.get(manager+0x8e0,camera)||!r.get(camera+0x188,actor))return 0;
     // One fresh actor prefix replaces four separate reads. Dependent pointers
     // and the unit serial still come from the current camera/lease; nothing
     // is retained across callbacks. Preserve sparse-readable fallback.
@@ -366,7 +425,9 @@ static void release_excluded213(void*,uint32_t witness,uint32_t actor){
     native_release_actor(reinterpret_cast<void*>(witness),reinterpret_cast<void*>(actor));
 }
 static bool retain_selected_pair(void*,uint32_t witness,const NativeActor& player,const NativeActor& enemy){
-    return strictmelee::retain_selected(reader(),write_local,nullptr,engine,witness,player,enemy,native_release_actor?release_excluded213:nullptr);
+    const bool retained=strictmelee::retain_selected(reader(),write_local,nullptr,engine,witness,player,enemy,native_release_actor?release_excluded213:nullptr);
+    if(retained)replayfight185::retained(player);
+    return retained;
 }
 static void candidate_scope(uint32_t address,uint64_t generation){
     // Called under the coordinator; native worker TLS alone is not a lifetime.
@@ -387,11 +448,14 @@ static bool effective_pair(void*,uint32_t player,uint32_t enemy,float& own,float
         else InterlockedIncrement(&effective_score_rejected);return ok;}
     __except(EXCEPTION_EXECUTE_HANDLER){InterlockedIncrement(&effective_score_rejected);return false;}
 }
+#include "network_qte181.h"
 static int __fastcall score_hook(void* self,void*,void* a,void* b,void* pair,uint32_t debug){
     InterlockedIncrement(&active_callbacks);int answer{};
     __try{
         answer=native_score(self,a,b,pair,debug);
-        if(enabled&&owns_coordinator&&candidate_witness&&scoped(candidate_witness)){
+        if(enabled && coop_melee181::current)
+            coop_melee181::score(uint32_t(self),uint32_t(a),uint32_t(b),uint32_t(pair));
+        else if(enabled&&owns_coordinator&&candidate_witness&&scoped(candidate_witness)){
             effective::Capture value;
             if(effective::capture(reader(),engine,candidate_witness,candidate_generation,uint32_t(self),uint32_t(a),uint32_t(b),uint32_t(pair),value)&&
                effective::belongs(reader(),engine,value)&&
@@ -404,9 +468,24 @@ static int __fastcall score_hook(void* self,void*,void* a,void* b,void* pair,uin
         }
     }__finally{InterlockedDecrement(&active_callbacks);}return answer;
 }
-static Owner owner(uint32_t env,uint32_t witness){Owner result;ClockFrame clock;
+// A preparing pair can be aligning before the engine installs backlinks.
+// Only the current reservation can establish identity in that interval.
+static bool aligning_owner175(uint32_t env,uint32_t witness,uint64_t generation,uint64_t battle,
+                              uint64_t lease,uint32_t actor,NativeActor& identity){
+    if(!owns_coordinator||!session||!generation||!waiting_for_alignment(witness))return false;
+    const auto key=session->key();
+    const auto pair=pair_reservation();
+    if(key.address!=witness||key.generation!=generation||key.pair.battle!=battle||key.pair.lease!=lease||
+       pair.address!=witness||pair.generation!=generation||pair.lease!=lease||pair.player.address!=actor||
+       !admission.matches(witness,generation)||!live_reservation212(pair)||
+       !session->waiting_pair175(env,pair.player,pair.enemy))return false;
+    return combat_identity(reader(),actor,engine,identity)&&same_actor(identity,pair.player);
+}
+static Owner owner(uint32_t env,uint32_t witness,uint64_t generation=0){Owner result;ClockFrame clock;
     if(!clock_frame(env,clock)){InterlockedIncrement(owner_rejected+1);return result;}
     result.battle=clock.battle;result.environment=env;
+    uint32_t network_session{};
+    if(!reader().get(env+0x28248,network_session)||network_session)return result;
     if(!possession||state->stop){InterlockedIncrement(owner_rejected+2);return result;}
     observation::PossessionPrefix p{};
     if(!possession_snapshot93(p)){result.observation_busy93=true;InterlockedIncrement(owner_rejected+3);return result;}
@@ -415,8 +494,8 @@ static Owner owner(uint32_t env,uint32_t witness){Owner result;ClockFrame clock;
     if(!p.ready||p.stop||p.release||p.mode!=2||!p.lease_generation||GetTickCount64()-p.heartbeat>1000){
         InterlockedIncrement(owner_rejected+5);return result;}
     auto r=reader();uint32_t actor=owned_combat_actor(witness),mount{};NativeActor identity;
-    if(!actor||
-       !actor_identity(r,actor,witness,engine,identity,true)){
+    if(!actor||(!actor_identity(r,actor,witness,engine,identity,true)&&
+       !aligning_owner175(env,witness,generation,clock.battle,p.lease_generation,actor,identity))){
         InterlockedIncrement(owner_rejected+6);return result;}
     uint64_t camera_lease{};auto camera_actor=fps_camera_actor(&camera_lease);uint32_t camera_serial{};
     if(!camera_actor||!r.get(camera_actor+0x1c8,camera_serial)||camera_serial!=p.actor_id||
@@ -438,6 +517,7 @@ static uint32_t prepare_port(void*,uint32_t address){
         if(phase==melee60::Off)clear_commitment();
         else {commitment.phase=phase;publish_commitment();}
     }
+    replayfight185::note(duelrec185::prepare);
     __try{answer=native_prepare(reinterpret_cast<void*>(address));sample_playback(address);
         if(owns_coordinator&&address==playback.address&&!playback.prepare_return_valid&&lifetimes.get(address)==playback.generation){
             playback.prepare_return=answer;playback.prepare_return_valid=true;++playback.revision;}}
@@ -458,6 +538,7 @@ static uint32_t continue_verdict(uint32_t address,uint64_t generation){
 static uint32_t update_port(void*,uint32_t address){
     if(scoped(address)&&!approved(address,lifetimes.get(address)))return reject_melee();
     auto before=protected_update;protected_update=address;uint32_t answer{};
+    replayfight185::note(duelrec185::update);
     __try{answer=native_update(reinterpret_cast<void*>(address));sample_playback(address);}
     __finally{protected_update=before;}return answer;}
 static uint32_t retarget_port(void*,uint32_t address,const NativeVerdict& desired,const NativePlan* plans){
@@ -473,6 +554,7 @@ static uint32_t retarget_port(void*,uint32_t address,const NativeVerdict& desire
     completed.prompt.active=true;completed.occupied=1;transport::publish(completion_publication,completed);
     observation::animation_snapshot(reader(),address,playback.before_variant);
     uint32_t prior=replay_parent;bool prior_retarget=retargeting;replay_parent=address;retargeting=true;uint32_t answer=1,stage=0;
+    replayfight185::resolving(desired);
     __try{answer=retarget::rebuild(address,desired,plans,retarget_ports,stage);
         if((answer&0xff)==0&&!seal_authorization(address,key.generation,desired)){answer=reject_melee();retire_authorization(address,key.generation);}
         if((answer&0xff)==0){commitment.phase=melee60::Aligning;publish_commitment();}else clear_commitment();
@@ -482,10 +564,12 @@ static uint32_t retarget_port(void*,uint32_t address,const NativeVerdict& desire
     __finally{replay_parent=prior;retargeting=prior_retarget;}
     return answer;
 }
-static void drain_input(){AcquireSRWLockExclusive(&click_lock);Click value;
+static void drain_input(Session* target){
+    AcquireSRWLockExclusive(&click_lock);Click value;
     if(queued.overflowed()){queued.clear();InterlockedIncrement(&state->dropped);}
-    while(queued.pop(value))session->enqueue(value);ReleaseSRWLockExclusive(&click_lock);
-    session->levels((deck181::key_state(VK_LBUTTON)&0x8000)!=0,(deck181::key_state(VK_RBUTTON)&0x8000)!=0);
+    while(queued.pop(value))target->enqueue(value);ReleaseSRWLockExclusive(&click_lock);
+    const auto buttons=deck181::mouse_buttons184();
+    target->levels(buttons.left,buttons.right);
 }
 static void show_interruption102(transport::Payload feedback){
     auto& prompt=feedback.prompt;
@@ -517,34 +601,96 @@ static void drain_removals(){AcquireSRWLockExclusive(&click_lock);
         if(admission.removed(value.address,value.generation,delivery_clock)){clear_reservation(value.address,value.generation);clear_commitment();}
         playback_removed102(value.address,value.generation);}
     ReleaseSRWLockExclusive(&click_lock);}
-static void publish(){auto data=session->publication(GetCurrentProcessId(),wall());
+static void publish(){
+    if(coop_melee181::publish_local())return;
+    auto data=session->publication(GetCurrentProcessId(),wall());
+    if(coop_melee_trace.on()) {
+        coop_trace::Event event{};
+        event.kind = coop_trace::Prompt;
+        event.tick = unsigned(delivery_clock.tick);
+        event.value[0] = unsigned(data.prompt.serial);
+        event.value[1] = unsigned(data.prompt.result);
+        event.value[2] = data.prompt.active;
+        event.value[3] = commitment.phase;
+        event.value[4] = commitment.player;
+        event.value[5] = commitment.opponent;
+        static coop_trace::Event previous{};
+        if(std::memcmp(event.value,previous.value,sizeof(event.value))) {
+            previous = event;
+            coop_melee_trace.write(event);
+        }
+    }
     auto canceled=session->cancellation_stats92();InterlockedExchange(&canceled_total92,LONG(canceled.total));InterlockedExchange(&canceled_reason92,LONG(canceled.reason));InterlockedExchange64(&canceled_serial92,LONG64(canceled.serial));
     auto reg=session->registration_stats92();InterlockedExchange(&registration_ready92,LONG(reg.ready));InterlockedExchange(&registration_waiting92,LONG(reg.waiting));InterlockedExchange(&registration_rejected92,LONG(reg.rejected));InterlockedExchange(&registration_reason92,LONG(reg.reason_mask));
     publish_interruption102();
     publish_commitment();
     transport::publish(publication,data);InterlockedExchange(&pending_address,LONG(session->key().address));
     state->mode=data.occupied?1:0;if(data.error){state->faults=LONG(data.error);InterlockedExchange(&state->stop,1);}}
-// A selected routing encounter uses the retained native pair lifecycle and
-// adapter alignment channel. No visible prompt or QTE admission is created.
-static volatile LONG routing_prepares152,routing_transitions152;
-static uint64_t routed_generation152(uint32_t address){
+// The camera actor can be the rider while the combat actor is the mount.
+// The camera actor is always the possessed human. The target is the native
+// physical participant, which can be the horse of a validated rider.
+static uint32_t attack_target174(void*,const Owner& owner,uint32_t token,NativeActor& target){
+    observation::PossessionPrefix p{};
+    if(!possession_target174||!owner.verified_melee||!possession_snapshot93(p)||
+       p.lease_generation!=owner.lease||p.unit_id!=owner.actor.unit_serial)return 0;
+    uint32_t words[6]={target.address,target.serial,target.unit,target.unit_serial,target.side,target.kind};
+    const auto result=possession_target174(p.lease_generation,p.actor_id,p.unit_id,token,words);
+    if(!token&&result)target={words[0],words[1],words[2],words[3],words[4],0.f,words[5]};
+    return result;
+}
+// Routing retains the unprompted native lifecycle and alignment path.
+static volatile LONG stock_prepares172,routing_transitions152;
+static __declspec(thread) bool stock_replayed172;
+static uint64_t selected_generation172(uint32_t address){
     return candidate_witness==address&&lifetimes.matches140(address,candidate_generation)?candidate_generation:0;
 }
 
-static uint32_t routed_prepare152(void*,uint32_t address,const NativeActor& player,const NativeActor& enemy,const NativeVerdict& desired,const NativePlan* plans){
+static uint32_t stock_prepare172(void*,uint32_t address,const NativeActor& player,const NativeActor& enemy,const NativeVerdict& desired,const NativePlan* plans){
     uint64_t lease{};auto physical=owned_combat_actor(address,&lease);auto r=reader();NativeActor current,opponent;uint32_t table{},env{};
-    auto generation=routed_generation152(address);
+    auto generation=selected_generation172(address);
+    NativeActor opponent_rider{};
     if(!owns_coordinator||!generation||!lease||physical!=player.address||
        !combat_identity(r,physical,engine,current)||!same_actor(current,player)||
        !combat_identity(r,enemy.address,engine,opponent)||!same_actor(opponent,enemy)||player.side==enemy.side||player.unit==enemy.unit||
+       (enemy.kind==Horse&&!horse_rider(r,engine,enemy,opponent_rider))||
        !r.get(address,table)||!r.get(address+4,env)||!env)return 1;
     if(plans){admission.removed(address,generation,delivery_clock);clear_reservation(address,generation);retire_authorization(address,generation);}
     stock_charge_clear140();stock_charge140={address,table,env,generation,lease,generation|(uint64_t(1)<<63),player,false};
+    stock_charge140.selected_enemy=enemy;
+    stock_charge140.selected_rider=opponent_rider;
     if(!stock_charge_current140(address,generation)){stock_charge_clear140();return 1;}
-    if(plans)InterlockedIncrement(&routing_transitions152);else InterlockedIncrement(&routing_prepares152);
-    auto prior_scope=stock_charge_scope140,prior_parent=replay_parent;stock_charge_scope140=address;replay_parent=address;uint32_t answer=1;bool completed=false;
-    __try{if(plans){uint32_t stage{};answer=retarget::rebuild(address,desired,plans,retarget_ports,stage,true);}else answer=native_prepare(reinterpret_cast<void*>(address));if(answer&0xff)stock_charge_clear140();else{stock_charge_heartbeat140();if(commitment.serial==stock_charge140.serial)publish_commitment();}completed=true;}
-    __finally{stock_charge_scope140=prior_scope;replay_parent=prior_parent;if(!completed)stock_charge_clear140();}
+    if(plans)InterlockedIncrement(&routing_transitions152);
+    else InterlockedIncrement(&stock_prepares172);
+    const auto prior_scope=stock_charge_scope140,prior_parent=replay_parent;
+    const bool missed_before=selector_missed,replayed_before=stock_replayed172;
+    stock_charge_scope140=address;replay_parent=address;
+    selector_missed=false;stock_replayed172=false;
+    uint32_t answer=1;bool completed=false;
+    __try{
+        if(plans){
+            uint32_t stage{};
+            replayfight185::resolving(desired,true);
+            answer=retarget::rebuild(address,desired,plans,retarget_ports,stage,true);
+        }else answer=native_prepare(reinterpret_cast<void*>(address));
+        if(selector_missed||!stock_replayed172)answer=reject_melee();
+        if(!(answer&0xff)&&waiting_for_alignment(address)){
+            stock_charge140.pending_enemy=enemy;
+            stock_charge140.pending_verdict=desired;
+            if(!pending_player_pair172())answer=reject_melee();
+        }
+        if(answer&0xff)stock_charge_clear140();
+        else{
+            stock_charge_heartbeat140();
+            if(!stock_charge140.pending_enemy.address&&!stock_charge140.registered){
+                stock_charge_clear140();answer=reject_melee();
+            }else if(commitment.serial==stock_charge140.serial)publish_commitment();
+        }
+        completed=true;
+    }__finally{
+        stock_charge_scope140=prior_scope;replay_parent=prior_parent;
+        selector_missed=missed_before;stock_replayed172=replayed_before;
+        if(!completed)stock_charge_clear140();
+    }
     return answer;
 }
 static uint32_t controlled(uint32_t address,uint64_t generation,bool updating){
@@ -581,10 +727,10 @@ static uint32_t controlled(uint32_t address,uint64_t generation,bool updating){
         if(owned||address==uint32_t(pending_address))return 0;
         return updating?update_port(nullptr,address):prepare_port(nullptr,address);
     }
-    InterlockedExchange(&last_environment,LONG(env));delivery_clock=clock;drain_input();
+    InterlockedExchange(&last_environment,LONG(env));delivery_clock=clock;drain_input(session);
     const auto before=session->publication(GetCurrentProcessId(),wall());
     if(state->stop)session->release();
-    Owner current=owner(env,address);
+    Owner current=owner(env,address,generation);
     if(owned&&(!focused()||clock.step<=0||clock.speed<=0))return 0;
     if(current.observation_busy93&&address==session->key().address)return 0;
     if(owned&&!current.verified_melee){
@@ -628,7 +774,9 @@ static uint32_t controlled(uint32_t address,uint64_t generation,bool updating){
     if(before.occupied&&!after.occupied)++resolutions;
     drain_removals();publish();return answer;
 }
+#include "replay_play185.h"
 static uint32_t contact_dispatch(uint32_t address,bool updating){
+    if(enabled&&(replayfight185::conflict(address)||coop_melee181::conflict(address)))return 1;
     const auto pair=pair_reservation();
     if(enabled&&reservation::overlaps(reader(),engine,pair.address,address,pair.player,pair.enemy)&&live_reservation212(pair)){
         InterlockedIncrement(&contacts_blocked);return 1; // Native removes this foreign contact, not the owned pair.
@@ -648,6 +796,9 @@ static uint32_t __fastcall avoid_pair_hook(void* self,void*,void* other){
     __try{
         const auto pair=pair_reservation();auto held=pair.address,one=uint32_t(self),two=uint32_t(other);
         uint8_t playing{};
+        if(enabled && (replayfight185::protects(one,two)||coop_melee181::protect_approach(one,two))){
+            InterlockedIncrement(&preplay_avoidance_blocked);return 0;
+        }
         if(enabled&&held&&held==protected_update&&reader().get(held+0xd1,playing)&&!playing&&
            ((one==pair.player.address&&two==pair.enemy.address)||(two==pair.player.address&&one==pair.enemy.address))&&
            reservation::owns(reader(),engine,held,pair.player)&&reservation::owns(reader(),engine,held,pair.enemy)&&live_reservation212(pair)){
@@ -659,6 +810,8 @@ static uint32_t __fastcall avoid_pair_hook(void* self,void*,void* other){
     }__finally{InterlockedDecrement(&active_callbacks);}return answer;
 }
 static uint32_t dispatch_current(uint32_t address,uint64_t generation,bool updating){
+    uint32_t shared_answer{};
+    if(enabled && coop_melee181::handle(address,generation,updating,shared_answer))return shared_answer;
     if(!enabled)return updating?native_update(reinterpret_cast<void*>(address)):native_prepare(reinterpret_cast<void*>(address));
     const auto pair=pair_reservation();
     if(reservation::overlaps(reader(),engine,pair.address,address,pair.player,pair.enemy)&&live_reservation212(pair)){
@@ -670,6 +823,7 @@ static uint32_t dispatch_current(uint32_t address,uint64_t generation,bool updat
         return updating?native_update(reinterpret_cast<void*>(address)):native_prepare(reinterpret_cast<void*>(address));
     }
     owns_coordinator=true;uint32_t answer=0;
+    if(replayfight185::current)replayfight185::current->considered=true;
     __try{answer=controlled(address,generation,updating);}
     __finally{owns_coordinator=false;InterlockedExchange(&coordinator,0);}return answer;
 }
@@ -678,21 +832,50 @@ static uint32_t dispatch(uint32_t address,uint64_t generation,bool updating){
     // frames. Its old TLS candidate is not the current native score caller.
     const auto previous_witness=candidate_witness;const auto previous_generation=candidate_generation;
     candidate_witness=0;candidate_generation=0;uint32_t answer{};
-    __try{answer=dispatch_current(address,generation,updating);}
-    __finally{candidate_witness=previous_witness;candidate_generation=previous_generation;}
+    const auto* old_capture=replayfight185::current;
+    auto* old_vote=qte::recorded_vote185;
+    replayfight185::Observed trace{};
+    replayfight185::current=nullptr;qte::recorded_vote185=nullptr;
+    __try{
+        uint32_t env{};
+        const unsigned mode=enabled&&replayfight185::exchange&&reader().get(address+4,env)?
+            replayfight185::call(duelrec185::Op::state,env):0u;
+        if((mode&3u)==duelrec185::watch){
+            // The spectator has no live lease and never receives a prompt.
+            if(replayfight185::conflict(address))answer=1;
+            else if(!replayfight185::playback(env,mode>>2,address,generation,updating,answer))
+                answer=updating?native_update(reinterpret_cast<void*>(address)):native_prepare(reinterpret_cast<void*>(address));
+        }else{
+            if(mode==duelrec185::live){
+                replayfight185::open(trace,env,address,generation,updating);
+                replayfight185::current=&trace;qte::recorded_vote185=&trace.vote;
+            }
+            answer=dispatch_current(address,generation,updating);
+            if(mode==duelrec185::live){
+                replayfight185::declined(trace,answer);
+                replayfight185::close(trace,answer,replayfight185::follows(trace,answer));
+            }
+        }
+    }__finally{
+        replayfight185::current=const_cast<replayfight185::Observed*>(old_capture);qte::recorded_vote185=old_vote;
+        candidate_witness=previous_witness;candidate_generation=previous_generation;
+    }
     return answer;
 }
 static uint32_t __fastcall prepare_hook(void* self,void*){InterlockedIncrement(&active_callbacks);InterlockedIncrement(state->calls);
     uint32_t address=uint32_t(self),answer=0;auto caller=uintptr_t(_ReturnAddress());
     auto generation=lifetimes.get(address,caller==engine+0x3e210e);
-    __try{answer=dispatch(address,generation,false);}
+    __try{answer=dispatch(address,generation,false);if(!(answer&0xff))coop_trace_witness(address,generation,1,answer);}
     __finally{InterlockedDecrement(&active_callbacks);}return answer;}
 static uint32_t __fastcall update_hook(void* self,void*){InterlockedIncrement(&active_callbacks);InterlockedIncrement(state->calls+1);
     uint32_t address=uint32_t(self),answer=0;auto generation=lifetimes.get(address);
-    __try{answer=dispatch(address,generation,true);}
+    __try{answer=dispatch(address,generation,true);coop_trace_witness(address,generation,2,answer);}
     __finally{InterlockedDecrement(&active_callbacks);}return answer;}
 static void __fastcall remove_hook(void* self,void*,void* witness){InterlockedIncrement(&active_callbacks);InterlockedIncrement(state->calls+2);
     uint32_t address=uint32_t(witness);auto generation=lifetimes.get(address);
+    if(replayfight185::exchange)replayfight185::remove(address,generation);
+    coop_melee181::removed(address,generation);
+    coop_trace_witness(address,generation,4,0);
     retire_authorization(address,generation);
     if(enabled&&!InterlockedCompareExchange(&coordinator,1,0)){
         drain_removals();stock_charge_removed140(address,generation);session->removed(address,generation);
@@ -711,7 +894,9 @@ static void __fastcall release_actor_hook(void* witness,void*,void* actor){
     InterlockedIncrement(&active_callbacks);
     __try{
         const auto pair=pair_reservation();
-        if(enabled&&reservation::preserve_release(reader(),engine,pair.address,uint32_t(witness),uint32_t(actor),pair.player,pair.enemy)&&live_reservation212(pair)){
+        if(enabled&&(replayfight185::conflict(uint32_t(witness),uint32_t(actor))||
+           coop_melee181::conflict(uint32_t(witness),uint32_t(actor))||
+           (reservation::preserve_release(reader(),engine,pair.address,uint32_t(witness),uint32_t(actor),pair.player,pair.enemy)&&live_reservation212(pair)))){
             InterlockedIncrement(&foreign_releases_preserved);return;
         }
         native_release_actor(witness,actor);
@@ -721,7 +906,9 @@ static uint32_t __fastcall target_hook(void* witness,void*,uint32_t actor,uint32
     InterlockedIncrement(&active_callbacks);uint32_t answer=0;
     __try{
         const auto pair=pair_reservation();
-        if(enabled&&reservation::preserve_release(reader(),engine,pair.address,uint32_t(witness),actor,pair.player,pair.enemy)&&live_reservation212(pair)){
+        if(enabled&&(replayfight185::conflict(uint32_t(witness),actor)||
+           coop_melee181::conflict(uint32_t(witness),actor)||
+           (reservation::preserve_release(reader(),engine,pair.address,uint32_t(witness),actor,pair.player,pair.enemy)&&live_reservation212(pair)))){
             InterlockedIncrement(&conflicts_blocked);return 0;
         }
         if(enabled&&scoped(uint32_t(witness))&&!stock_charge_target_scope140(uint32_t(witness))&&!approved(uint32_t(witness),lifetimes.get(uint32_t(witness)))&&
@@ -755,13 +942,26 @@ static bool selector_contains122(void*const* begin,void*const* end){
     // participants. Neither stale snapshot values nor failed bulk reads grant it.
     return possible&&selector_contains_proved122(begin,end);
 }
+static bool selected_replay172(uint32_t caller,uint32_t context,uint32_t begin,uint32_t end,
+                               uint32_t flags,uint32_t flags2,NativeVerdict& verdict){
+    if(!owns_coordinator||!replay_parent||
+       !session->try_replay(replay_parent,caller,context,begin,end,flags,flags2,verdict))return false;
+    if(stock_charge_scope140==replay_parent)stock_replayed172=true;
+    return true;
+}
 static NativeVerdict* __fastcall select_hook(void* self,void*,NativeVerdict* output,
     void*const* begin,void*const* end,uint32_t flags,uint32_t flags2){
     InterlockedIncrement(&active_callbacks);InterlockedIncrement(state->calls+3);NativeVerdict* answer=nullptr;
     __try{
         NativeVerdict verdict;
-        if(owns_coordinator&&replay_parent&&output&&session->try_replay(replay_parent,
-           uint32_t(uintptr_t(_ReturnAddress())-engine),uint32_t(self),uint32_t(begin),uint32_t(end),flags,flags2,verdict)){
+        if(output&&replayfight185::selected(uint32_t(uintptr_t(_ReturnAddress())-engine),
+            uint32_t(self),uint32_t(begin),uint32_t(end),flags,flags2,verdict)){
+            *output=verdict;answer=output;
+        }else if(output&&coop_melee181::replay(uint32_t(uintptr_t(_ReturnAddress())-engine),
+            uint32_t(self),uint32_t(begin),uint32_t(end),flags,flags2,verdict)){
+            *output=verdict;answer=output;
+        }else if(output&&selected_replay172(uint32_t(uintptr_t(_ReturnAddress())-engine),
+           uint32_t(self),uint32_t(begin),uint32_t(end),flags,flags2,verdict)){
             const double now=wall();auto completed=session->publication(GetCurrentProcessId(),now);
             const auto& resolved=completed.prompt;
             // Special stock verdict replays are not QTE answers and must not
@@ -839,7 +1039,7 @@ static bool acknowledged_image106(const overlay106::Ack& ack,overlay106::Key key
     Frame93 image;if(!images113.read(ack,key,battle,serial,wall(),image))return false;
     drawn_prompt106=image.shown;drawn_wall106=image.submitted;return true;
 }
-static Draw96 draw(const Snapshot& prompt,uint64_t lease,uint64_t battle){
+static Draw96 draw(const Snapshot& prompt,uint64_t lease,uint64_t battle,bool submitted){
     game=gamewindow105::refresh(game,GetCurrentProcessId());
     if(InterlockedExchange(&display_reset105,0))surface93.clear();
     if(!prompt.active||!focused()||!IsWindow(game)||IsIconic(game))return Draw96::Hidden;
@@ -856,7 +1056,7 @@ static Draw96 draw(const Snapshot& prompt,uint64_t lease,uint64_t battle){
     const int size=int(std::ceil(320.f*scale));if(!surface93.ensure(size))return Draw96::Hidden;
     memset(surface93.pixels,0,size_t(size)*size*4);
     {Gdiplus::Bitmap image(size,size,size*4,PixelFormat32bppPARGB,static_cast<BYTE*>(surface93.pixels));
-     Gdiplus::Graphics graphics(&image);graphics.ScaleTransform(scale,scale);render(graphics,160,160,prompt);}
+     Gdiplus::Graphics graphics(&image);graphics.ScaleTransform(scale,scale);render(graphics,160,160,prompt,submitted);}
     POINT pos={corner.x+client.right/2-size/2,corner.y+int(std::lround(hudlayout108::qte_anchor_y(float(client.bottom))))-size/2},origin{};SIZE extent={size,size};
     if(use_native){
         overlay106::Frame f{};f.key={unsigned(lease),p.actor_id,p.unit_id};f.width=f.height=size;f.view_width=client.right;f.view_height=client.bottom;f.rect_count=1;
@@ -917,7 +1117,9 @@ static DWORD WINAPI render_worker(void*){
                 else if(sample_publication97(completion_publication,done,now)&&done.prompt.serial>=data.prompt.serial&&
                         now-done.published_wall<.45&&transport::presentation(done,now,shown)){show=true;data=done;}
             }
-            bool click_freeze105=false;
+            const bool network_meter=show&&coop_melee181::paired(data);
+            bool click_freeze105=network_meter&&shown.result==Result::Pending&&
+                                 data.anchor.horizon==data.anchor.simulation;
             if(show&&shown.result==Result::Pending&&!shown.paused){transport::Payload frozen;
                 if(sample_publication97(freeze_publication93,frozen,now)&&frozen.prompt.serial==shown.serial&&
                    frozen.lease==data.lease&&frozen.anchor.battle==data.anchor.battle&&now>=frozen.published_wall&&now-frozen.published_wall<.12){shown=frozen.prompt;click_freeze105=true;}
@@ -929,7 +1131,7 @@ static DWORD WINAPI render_worker(void*){
             // image alone briefly; never publish or score a speculative frame.
             auto drawn=Draw96::Hidden;
             if(!state->stop){
-                if(show)drawn=draw(shown,data.lease,data.anchor.battle);
+                if(show)drawn=draw(shown,data.lease,data.anchor.battle,network_meter&&click_freeze105);
                 else if(!sampled&&last_publication96>0&&now-last_publication96<.1&&
                         focused()&&IsWindow(game)&&!IsIconic(game))drawn=Draw96::Waiting;
             }
@@ -981,6 +1183,9 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
         request_rts=reinterpret_cast<uint32_t(__cdecl*)()>(GetProcAddress(movement,"PossessionRTS63"));
         if(!request_rts)request_rts=reinterpret_cast<uint32_t(__cdecl*)()>(GetProcAddress(movement,"_PossessionRTS63"));
         require(request_rts!=nullptr,"QTE79 RTS recovery port missing");
+        possession_target174=reinterpret_cast<PossessionTargetFn174>(GetProcAddress(movement,"PossessionTarget174"));
+        if(!possession_target174)possession_target174=reinterpret_cast<PossessionTargetFn174>(GetProcAddress(movement,"_PossessionTarget174"));
+        require(possession_target174!=nullptr,"Melee targeting requires the matching possession adapter");
         require(submit_commitment!=nullptr,"QTE79 requires its possession preview adapter; restart with the preview build before loading");
         swprintf_s(name,L"Local\\Shogun2PossessionPOC46-%lu",GetCurrentProcessId());HANDLE map=OpenFileMappingW(FILE_MAP_READ,FALSE,name);require(map!=nullptr,"Possession is not loaded");
         possession=static_cast<const observation::PossessionPrefix*>(MapViewOfFile(map,FILE_MAP_READ,0,0,sizeof *possession));require(possession!=nullptr,"Possession channel failed");CloseHandle(map);
@@ -1010,7 +1215,7 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
         require(!memcmp(reinterpret_cast<void*>(engine+0x3e1930),release_actor_sig,sizeof release_actor_sig)&&
             !memcmp(reinterpret_cast<void*>(engine+0x3e18f0),release_aux_sig,sizeof release_aux_sig),"Native pair release differs");
         retarget_ports={native_prepare,native_release_actor,reinterpret_cast<retarget::ReleaseAux>(engine+0x3e18f0),engine};
-        session=new Session(reader(),selection_ports.calls(),{nullptr,prepare_port,update_port,routing,facing_ready,retarget_port,effective_pair,retain_selected_pair,routed_prepare152,reserve_pair},engine,{0,5,true},true,true,true,true,true);
+        session=new Session(reader(),selection_ports.calls(),{nullptr,prepare_port,update_port,routing,facing_ready,retarget_port,effective_pair,retain_selected_pair,stock_prepare172,reserve_pair,attack_target174},engine,{0,5,true},true,true,true,true,true);
         wchar_t path[MAX_PATH];GetModuleFileNameW(module,path,MAX_PATH);std::wstring folder=path;folder=folder.substr(0,folder.find_last_of(L'\\'));
         log_file<<std::setprecision(12);
         // The renderer reacquires a replaced window and waits through minimization.
@@ -1018,7 +1223,11 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
         render_initialized=CreateEventW(nullptr,TRUE,FALSE,nullptr);require(render_initialized!=nullptr,"Renderer event failed");
         renderer=CreateThread(nullptr,0,render_worker,nullptr,0,nullptr);require(renderer!=nullptr,"Renderer thread failed");
         require(WaitForSingleObject(render_initialized,5000)==WAIT_OBJECT_0&&render_ready,"Renderer initialization failed");
-        enabled=1;require(MH_EnableHook(MH_ALL_HOOKS)==MH_OK,"QTE hook enable failed");state->ready=1;
+        replayfight185::connect(movement);
+        coop_melee_trace.open(L"Melee");
+        enabled=1;require(MH_EnableHook(MH_ALL_HOOKS)==MH_OK,"QTE hook enable failed");
+        coop_melee181::connect(movement);
+        state->ready=1;
         bool previous_left=false,previous_right=false,previous_focus=false;uint64_t next_log=0,logged_serial=0,logged_acquisitions=0,logged_resolutions=0,logged_playback=0;
         PlaybackWatch recorded_playback;
         uint32_t recorded_phase=melee60::Off,logged_phase=melee60::Off;
@@ -1028,7 +1237,9 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
         overlay106::Reader input_surface113;
         while(true){const double poll93=wall();LONG64 poll_us93=LONG64((poll93-previous_poll93)*1e6);previous_poll93=poll93;InterlockedExchange64(&last_input_us93,poll_us93);if(poll_us93>max_input_us93)InterlockedExchange64(&max_input_us93,poll_us93);state->heartbeat=GetTickCount64();
             ++input_polls94;
-            bool focus=focused(),left=focus&&(deck181::key_state(VK_LBUTTON)&0x8000),right=focus&&(deck181::key_state(VK_RBUTTON)&0x8000);
+            const bool focus=focused();
+            const auto buttons=focus?deck181::mouse_buttons184():deck181::MouseButtons184{};
+            const bool left=buttons.left,right=buttons.right;
             if(cadence94.due(poll93,focus!=previous_focus||state->stop)){
                 ++service_runs94;
             uint32_t root=0,env=0,manager=0,camera=0,actor=0;
@@ -1051,7 +1262,9 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
             transport::Payload data;Snapshot shown;bool show=transport::read(publication,data)&&transport::presentation(data,wall(),shown);
             const bool input_changed=left!=previous_left||right!=previous_right||focus!=previous_focus;
             bool click_queued=false;double click_simulation=0;Frame93 click_image113{};uint64_t click_number113=0;bool direct_ack113=false;double click_wall113=0;
-            if(show&&(left!=previous_left||right!=previous_right)){Click click;Frame93 drawn;
+            const PromptInput184 input(left,right,focus,previous_left||buttons.seed_left,
+                                       previous_right||buttons.seed_right,previous_focus);
+            if(show&&input.changed){Click click;Frame93 drawn;
                 click_wall113=wall();
                 AcquireSRWLockShared(&frame_lock93);drawn=frame93;ReleaseSRWLockShared(&frame_lock93);
                 observation::PossessionPrefix current113{};overlay106::Ack ack113;
@@ -1061,10 +1274,15 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
                     direct_ack113=true;click_number113=ack113.number;
                 }
                 click_image113=drawn;
-                if(frame_click93(data,drawn,click_wall113,left,right,focus,click)){
-                    AcquireSRWLockExclusive(&click_lock);click_queued=queued.push(click);ReleaseSRWLockExclusive(&click_lock);click_simulation=click.simulation;
+                if(input.sample(data,drawn,click_wall113,click,direct_ack113&&coop_melee181::paired(data))){
+                    if(coop_melee181::paired(data))
+                        click_queued=coop_melee181::press(data,click);
+                    else {
+                        AcquireSRWLockExclusive(&click_lock);click_queued=queued.push(click);ReleaseSRWLockExclusive(&click_lock);
+                    }
+                    click_simulation=click.simulation;
                     if(click_queued){InterlockedIncrement(&click_frames93);InterlockedExchange64(&clicked_frame_age_us93,LONG64((click_wall113-drawn.submitted)*1e6));InterlockedExchange(&clicked_frame_inside93,in_success_zone(drawn.shown)?1:0);
-                        if(!click.paused&&((left&&!previous_left)||(right&&!previous_right))){auto freeze=data;freeze.prompt=drawn.shown;freeze.published_wall=wall();transport::publish(freeze_publication93,freeze);}
+                        if(!click.paused&&input.pressed.any()){auto freeze=data;freeze.prompt=drawn.shown;freeze.published_wall=wall();transport::publish(freeze_publication93,freeze);}
                     }
                 }else InterlockedIncrement(&stale_frames93);
             }
@@ -1118,7 +1336,7 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
                 <<",\"prompt_serial\":"<<(show?shown.serial:0)<<",\"prompt_action\":"<<(show?uint32_t(shown.action):0)
                 <<",\"player\":"<<player_address<<",\"player_polls\":"<<player_polls<<",\"filtered\":"<<foreign_filtered<<",\"clock_rejected\":"<<clock_rejected
                 <<",\"delivery_witness\":"<<delivery_address<<",\"suppressed_prompts\":"<<suppressed_prompts
-                <<",\"contacts_blocked\":"<<contacts_blocked<<",\"preplay_avoidance_blocked\":"<<preplay_avoidance_blocked<<",\"conflicts_blocked\":"<<conflicts_blocked<<",\"foreign_releases_preserved\":"<<foreign_releases_preserved<<",\"unapproved_melee_rejected\":"<<melee_rejected<<",\"native_score_samples\":"<<native_score_samples<<",\"stock_charge_prepares140\":"<<stock_charge_prepares140<<",\"stock_charge_updates140\":"<<stock_charge_updates140<<",\"routing_prepares152\":"<<routing_prepares152<<",\"routing_transitions152\":"<<routing_transitions152
+                <<",\"contacts_blocked\":"<<contacts_blocked<<",\"preplay_avoidance_blocked\":"<<preplay_avoidance_blocked<<",\"conflicts_blocked\":"<<conflicts_blocked<<",\"foreign_releases_preserved\":"<<foreign_releases_preserved<<",\"unapproved_melee_rejected\":"<<melee_rejected<<",\"native_score_samples\":"<<native_score_samples<<",\"stock_charge_prepares140\":"<<stock_charge_prepares140<<",\"stock_charge_updates140\":"<<stock_charge_updates140<<",\"stock_prepares172\":"<<stock_prepares172<<",\"routing_transitions152\":"<<routing_transitions152
                 <<",\"score_capture_rejected\":"<<score_capture_rejected<<",\"effective_score_rejected\":"<<effective_score_rejected
                 <<",\"score_metrics_valid\":"<<metrics_valid<<",\"score_player\":"<<metrics.player<<",\"score_enemy\":"<<metrics.opponent<<",\"score_generation\":"<<metrics.generation
                 <<",\"player_power\":"<<metrics.own<<",\"enemy_power\":"<<metrics.enemy<<",\"player_margin\":"<<metrics.detail.own_margin<<",\"enemy_margin\":"<<metrics.detail.enemy_margin
@@ -1138,13 +1356,13 @@ static DWORD WINAPI worker(void*){void* targets[10]{};bool hooked=false;HANDLE r
             if(state->stop&&request_rts)request_rts();
             if(state->stop&&!pending_address&&!fps_actor())break;input_wait93.seconds(.001);
         }
-        clear_commitment();enabled=0;require(MH_DisableHook(MH_ALL_HOOKS)==MH_OK,"QTE restoration failed");
+        coop_melee181::stop();clear_commitment();enabled=0;require(MH_DisableHook(MH_ALL_HOOKS)==MH_OK,"QTE restoration failed");
         while(active_callbacks)Sleep(1);
         for(unsigned i=6;i<10;++i)require(!memcmp(targets[i],signatures[i],8),"Native extra hook restoration differs");
         for(unsigned i=0;i<6;++i){memcpy(state->restored_code+i*16,targets[i],16);require(!memcmp(state->original_code+i*16,state->restored_code+i*16,16),"QTE original code differs");}
         InterlockedExchange(&render_stop,1);if(renderer){WaitForSingleObject(renderer,1500);CloseHandle(renderer);renderer=nullptr;}
         state->ready=0;state->mode=DISABLED;
-    }catch(const std::exception& error){startup167::remember(error.what());if(!pending_address){enabled=0;if(hooked)MH_DisableHook(MH_ALL_HOOKS);}if(state){state->error=1;state->ready=0;}if(log_file)log_file<<"{\"error\":\""<<error.what()<<"\"}\n";}
+    }catch(const std::exception& error){coop_melee181::stop();startup167::remember(error.what());if(!pending_address){enabled=0;if(hooked)MH_DisableHook(MH_ALL_HOOKS);}if(state){state->error=1;state->ready=0;}if(log_file)log_file<<"{\"error\":\""<<error.what()<<"\"}\n";}
     InterlockedExchange(&render_stop,1);return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){module=instance;HANDLE thread=CreateThread(nullptr,0,worker,nullptr,0,nullptr);if(!thread)return FALSE;CloseHandle(thread);}return TRUE;}

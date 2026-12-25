@@ -53,7 +53,7 @@ struct Chord {unsigned scan{},control{};};
 inline constexpr Chord chords[]={{0x1e,1},{0x1c,0},{0x13,0},{0x21,0},{0x22,0},{0x22,1},
  {2,0},{3,0},{4,0},{5,0},{2,1},{3,1},{4,1},{5,1}};
 inline constexpr unsigned WheelHeld=254,WheelUp=250,WheelDown=251,WheelLeft=252,WheelRight=253;
-inline constexpr unsigned CommanderPage=245,WalkPace=246;
+inline constexpr unsigned CommanderPage=245; // 246 reserved for the retired Follow Me walk override.
 inline int wheel_sector(const Frame& f,float threshold){
  const auto v=f.right_stick;
  return deck174::unit(v)?commander76::order_point(v.x,-v.y,threshold):-1;

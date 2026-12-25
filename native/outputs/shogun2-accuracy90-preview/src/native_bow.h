@@ -64,16 +64,20 @@ static void capture_aim_frame(uintptr_t camera){
         InterlockedIncrement(&aim_sequence);MemoryBarrier();memcpy(&aim_frame,&frame,sizeof(frame));MemoryBarrier();InterlockedIncrement(&aim_sequence);
     }__except(EXCEPTION_EXECUTE_HANDLER){InterlockedExchange(&state->release,1);state->shot_error=94;}
 }
-static bool read_aim_frame(ViewRay& ray,bool presentation101=false){
+static bool read_aim_frame(ViewRay& ray,bool presentation101=false,bool* retry181=nullptr){
+    if(retry181)*retry181=false;
     (void)presentation101; // Compatibility argument: every consumer now proves the same lease.
     for(unsigned i=0;i<4;++i){
         LONG seq=aim_sequence;if(seq&1)continue;
         AimFrame frame{};MemoryBarrier();memcpy(&frame,&aim_frame,sizeof(frame));MemoryBarrier();
         if(seq!=aim_sequence)continue;
-        if(frame.actor!=possessed||frame.env!=environment||GetTickCount64()-frame.tick>250)return false;
+        if(frame.actor!=possessed||frame.env!=environment)return false;
         if(!possession_lease.active||frame.lease101!=possession_lease.generation||frame.serial101!=possession_lease.identity.actor_id||frame.unit101!=possession_lease.identity.unit_id)return false;
+        if(GetTickCount64()-frame.tick>250){if(retry181)*retry181=true;return false;}
         ray=frame.ray;return true;
     }
+    // A busy publisher can be sampled again. A different actor never can.
+    if(retry181)*retry181=true;
     return false;
 }
 static void manual_accuracy(void* pool,void* launch,float angle){
@@ -144,6 +148,20 @@ static bool weapon_ready_held(){
     return equipment_ranged_selected81()&&!changing_ammo&&state->aiming&&(deck181::key_state(VK_RBUTTON)&0x8000)!=0;
 }
 #include "native_accuracy90.h"
+#ifdef S2UP_REPLAY185_IO
+namespace replay185 {
+enum class LandPose : unsigned short { stop=1, change, play, choose, reload, hold, revolver };
+static void land_pose(uintptr_t actor,LandPose op,unsigned value=0,unsigned option=0) noexcept;
+static bool land_ticket(const uint32_t* payload,uintptr_t common) noexcept;
+static void land_deliver(const uint32_t* payload,uintptr_t common,bool deliver);
+static void land_fired(uintptr_t actor,uintptr_t formation,uintptr_t env,const uint32_t* payload,
+                       float speed,float spread,float before,float after,const float* velocity,float duration,
+                       uintptr_t record,unsigned rounds) noexcept;
+static bool land_reload_seen(uintptr_t actor) noexcept;
+static bool land_ranged_subject(uintptr_t subject) noexcept;
+static bool land_clock(uintptr_t actor,uintptr_t clip=0,unsigned frame=0) noexcept;
+}
+#endif
 static void manual_bow_apply(const uint32_t* payload,uintptr_t context){
     alignas(16) unsigned char parameters[0x48]{},launch[0x80]{};
     __try {
@@ -159,6 +177,10 @@ static void manual_bow_apply(const uint32_t* payload,uintptr_t context){
             InterlockedExchange(&state->weapon_phase,0);state->aim_pose=0;++state->shots_canceled;
             using StopPose=void(__thiscall*)(void*);
             using ReadyPose=void(__thiscall*)(void*,unsigned,unsigned,unsigned);
+#ifdef S2UP_REPLAY185_IO
+            replay185::land_pose(actor,replay185::LandPose::stop);
+            replay185::land_pose(actor,replay185::LandPose::change,equipment81::lower_mode(weapon_mounted(),equipment_crouched81()));
+#endif
             reinterpret_cast<StopPose>(base+0x3ca920)(reinterpret_cast<void*>(payload[11]));
             reinterpret_cast<ReadyPose>(base+0x3e3f50)(reinterpret_cast<void*>(payload[11]),equipment81::lower_mode(weapon_mounted(),equipment_crouched81()),0,0);
             return;
@@ -178,12 +200,16 @@ static void manual_bow_apply(const uint32_t* payload,uintptr_t context){
         // The native arrow record still supplies gravity during projectile flight.
         bool direct=personal_direct_projectile(record);
         parameters[0x44]=direct?1:0;state->direct_fire=direct?1:0;
-        reinterpret_cast<Launch>(base+0x40e9d0)(launch,reinterpret_cast<void*>(context),reinterpret_cast<void*>(record),parameters,bow_speed142(record,field<float>(record,0x6c)));
+        const float launch_speed=bow_speed142(record,field<float>(record,0x6c));
+        reinterpret_cast<Launch>(base+0x40e9d0)(launch,reinterpret_cast<void*>(context),reinterpret_cast<void*>(record),parameters,launch_speed);
         if(!reinterpret_cast<Ballistic>(base+0x420050)(launch,aim)){state->shot_error=76;return;}
         float solved_velocity[3];memcpy(solved_velocity,launch+0x50,sizeof(solved_velocity));
         uint32_t accuracy_lease=state->lease_generation;accuracy90::Envelope accuracy{};
         if(!measure_accuracy90(actor,context,record,launch,accuracy)){state->shot_error=105;publish_accuracy90(nullptr,record,6);return;}
         if(state->lease_generation!=accuracy_lease){state->shot_error=106;return;}
+#ifdef S2UP_REPLAY185_IO
+        const auto rounds_before=field<unsigned>(actor,0x394);
+#endif
         if(!reinterpret_cast<Consume>(base+0x1a9290)(reinterpret_cast<void*>(unit))){state->shot_error=73;return;}
         manual_accuracy(reinterpret_cast<void*>(field<uintptr_t>(context,0x9c)),launch,accuracy.half_angle);
         publish_accuracy90(&accuracy,record,0,accuracy_lease);
@@ -206,6 +232,12 @@ static void manual_bow_apply(const uint32_t* payload,uintptr_t context){
         if(!std::isfinite(duration)||duration<0||duration>300){state->shot_error=86;InterlockedExchange(&state->release,1);return;}
         schedule_personal_reload65(reinterpret_cast<NativeReloadSchedule65>(base+0x3ea970),actor,record,duration);
         state->ammo_after=field<float>(unit,0xf78);++state->shots_spawned;state->shot_error=0;
+#ifdef S2UP_REPLAY185_IO
+        // The animation marker is the shot. The queued camera ray can be
+        // many ticks older, and the player may have lowered the weapon.
+        replay185::land_fired(actor,unit,env,payload,launch_speed,accuracy.half_angle,
+            state->ammo_before,state->ammo_after,state->shot_velocity,duration,record,rounds_before);
+#endif
     }__except(EXCEPTION_EXECUTE_HANDLER){state->shot_error=75;InterlockedExchange(&state->release,1);}
 }
 static bool is_ticket(const uint32_t* payload,void* context){
@@ -219,8 +251,33 @@ static bool is_ticket(const uint32_t* payload,void* context){
         !memcmp(payload+12,&ticket_speed161,sizeof(float));}
     __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
+static void coop_trace_shot(const uint32_t* payload, unsigned phase, bool personal) {
+    if(!coop_adapter_trace.on()) return;
+    coop_trace::Event event{};
+    if(!coop_trace_clock(event.tick, event.network)) return;
+    __try {
+        if(!payload || !payload[11] || (!event.network && payload[11] != possessed)) return;
+        const auto actor = uintptr_t(payload[11]);
+        const auto formation = field<uintptr_t>(actor, 0x214);
+        if(!formation || !actor152::human(base, field<uintptr_t>(actor, 0))) return;
+        event.kind = coop_trace::Shot;
+        event.value[0] = phase;
+        event.value[1] = field<unsigned>(actor, 0x1c8);
+        event.value[2] = field<unsigned>(formation, 4);
+        event.value[3] = payload[0];
+        event.value[4] = personal;
+        const float ammo = field<float>(formation, 0xf78);
+        event.value[5] = std::isfinite(ammo) && ammo >= 0 && ammo < 100000 ? unsigned(ammo) : UINT_MAX;
+        event.value[6] = state->shots_spawned;
+        event.value[7] = state->shot_error;
+        coop_adapter_trace.write(event);
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+}
 static void __cdecl bow_dispatch(const uint32_t* payload,void* context){
-    if(state&&state->fire_ticket){
+#ifdef S2UP_REPLAY185_IO
+    if(replay185::land_ticket(payload,reinterpret_cast<uintptr_t>(context)))return;
+#endif
+    if(state&&!network_actor_active()&&state->fire_ticket){
         bool owned=false,deliver=false;
         AcquireSRWLockExclusive(&ticket_lock161);
         if((state->fire_ticket==ShotPending161||state->fire_ticket==ShotCanceled161)&&is_ticket(payload,context)){
@@ -230,13 +287,20 @@ static void __cdecl bow_dispatch(const uint32_t* payload,void* context){
         }
         ReleaseSRWLockExclusive(&ticket_lock161);
         if(owned){
+            coop_trace_shot(payload,1,true);
+#ifdef S2UP_REPLAY185_IO
+            replay185::land_deliver(payload,reinterpret_cast<uintptr_t>(context),deliver);
+#else
             if(deliver)begin_weapon(payload,reinterpret_cast<uintptr_t>(context));
             else ++state->shots_canceled;
+#endif
             InterlockedExchange(&state->fire_ticket,0);
             return;
         }
     }
+    coop_trace_shot(payload,1,false);
     original_bow_dispatch(payload,context);
+    coop_trace_shot(payload, 2, false);
 }
 static bool queue_bow(uintptr_t){
     alignas(16) unsigned char context[16]{},goal[24]{},packet[QUEUE_CAPACITY+4]{};

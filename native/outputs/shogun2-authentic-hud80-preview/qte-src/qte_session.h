@@ -42,7 +42,7 @@ class Session {
                 continue;
             }
             bridge_.input_sample(click.paused?0.:std::max(0.,click.simulation-processed_),click.serial,
-                                 click.left,click.right,click.paused,click.focused,click.visible93?&click.shown93:nullptr);
+                                 click.left,click.right,click.paused,click.focused,click.visible93?&click.shown93:nullptr,click.eligible);
             if(!click.paused)processed_=std::max(processed_,click.simulation);
         }
         // Clicks use the facts governing their displayed window BEFORE native
@@ -60,6 +60,9 @@ public:
             OutcomeBindings outcomes={},bool clock_verified=false,bool preserve_special=false,bool prepared_mode=false,bool strict=false,bool presented_input93=false):
         bridge_(reader,selection,calls,engine,outcomes,preserve_special,prepared_mode,strict),clock_verified_(clock_verified),strict_(strict),presented_input93_(presented_input93){}
     void levels(bool left,bool right){left_=left;right_=right;}
+    bool waiting_pair175(uint32_t env,const NativeActor& player,const NativeActor& enemy){
+        return bridge_.waiting_pair175(env,player,enemy);
+    }
     bool enqueue(const Click& click){return clicks_.push(click);}
     uint32_t prepare(uint32_t witness,uint64_t generation,Owner owner,const ClockFrame& frame,bool focused,bool allow_prompt=true){
         if(owner.observation_busy93&&bridge_.occupied())return 0;

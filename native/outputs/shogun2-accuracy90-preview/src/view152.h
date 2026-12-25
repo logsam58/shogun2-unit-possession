@@ -36,6 +36,13 @@ struct Input {
 static SRWLOCK view_lock152=SRWLOCK_INIT;
 static view152::Input view_input152;
 static volatile LONG third_person152;
+// A wall can force the shoulder camera all the way to the eyes. Keep the
+// user's perspective selection, but hide the local head in that close view.
+// Render callbacks read a generation, never a cached soldier pointer.
+static volatile LONG close_shoulder197;
+static bool shoulder_at_eye197(unsigned lease){
+    return lease&&unsigned(InterlockedCompareExchange(&close_shoulder197,0,0))==lease;
+}
 static volatile LONG default_third_person160;
 static void view_default160(bool third){InterlockedExchange(&default_third_person160,third?1:0);}
 static unsigned view_lease152;
@@ -59,6 +66,6 @@ static void view_request152(){
     AcquireSRWLockExclusive(&view_lock152);++view_input152.toggles;ReleaseSRWLockExclusive(&view_lock152);
 }
 static void view_wheel152(short delta){AcquireSRWLockExclusive(&view_lock152);view_input152.wheel=std::clamp(view_input152.wheel+int(delta),-12000,12000);ReleaseSRWLockExclusive(&view_lock152);}
-static void view_reset152(){AcquireSRWLockExclusive(&view_lock152);view_input152.toggles=0;view_input152.wheel=0;eye_yaw152=eye_pitch152=0;orbit_held154=false;orbit_yaw154=orbit_pitch154=0;view_lease152=0;InterlockedExchange(&third_person152,0);ReleaseSRWLockExclusive(&view_lock152);}
+static void view_reset152(){AcquireSRWLockExclusive(&view_lock152);view_input152.toggles=0;view_input152.wheel=0;eye_yaw152=eye_pitch152=0;orbit_held154=false;orbit_yaw154=orbit_pitch154=0;view_lease152=0;InterlockedExchange(&third_person152,0);InterlockedExchange(&close_shoulder197,0);ReleaseSRWLockExclusive(&view_lock152);}
 
 static bool view_held152(){AcquireSRWLockShared(&view_lock152);bool held=view_input152.held;ReleaseSRWLockShared(&view_lock152);return held;}

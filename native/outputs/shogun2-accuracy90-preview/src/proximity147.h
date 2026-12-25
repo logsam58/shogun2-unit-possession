@@ -54,7 +54,9 @@ static bool proximity_retire147(Proximity147& p){
     if(field<uintptr_t>(p.unit,0xb9c)==p.independent)return false;
     if(field<unsigned>(p.independent,0x18))return false;
     using Retire=bool(__thiscall*)(void*,uintptr_t);
+    const auto retired=capture_squad148(p.unit,p.environment,p.independent);
     if(!reinterpret_cast<Retire>(base+0x169130)(reinterpret_cast<void*>(p.unit+0xb64),p.independent))return false;
+    record_formation148(p.actor,exactreplay147::Kind::retire_squad,retired);
     p.independent=0;InterlockedIncrement(&proximity_retired147);return true;
 }
 static bool proximity_transfer147(Proximity147& p,uintptr_t target,bool returning=false){
@@ -72,6 +74,10 @@ static bool proximity_transfer147(Proximity147& p,uintptr_t target,bool returnin
     // The native regroup path clears the old task and requests a new slot.
     // The release caller already excludes combat, recovery and special motion.
     const bool reset_formation=returning&&(source==target||officer);
+    const auto from=capture_squad148(p.unit,p.environment,source);
+    const auto to=capture_squad148(p.unit,p.environment,target);
+    record_formation148(p.actor,exactreplay147::Kind::transfer_member,{to.key,membership_proof148(from,to)},
+                        from.key,reset_formation?1u:0u);
     original_member_transfer130(reinterpret_cast<void*>(target),p.actor,reset_formation?1u:0u);
     return field<uintptr_t>(p.actor,0x3b4)==target&&squad_matches130(target,p.actor)==1;
 }
@@ -145,6 +151,61 @@ static bool proximity_identity147(const Proximity147& p,uintptr_t current){
         unit_member130(current,p.actor)&&field<unsigned>(p.actor,0x1c8)==p.actor_id&&field<uintptr_t>(p.actor,0x20c)==p.config&&
         field<uintptr_t>(p.actor,0x214)==current&&field<unsigned char>(p.actor,0xf0)==1;
 }
+// Older Testing replays can carry a reform event. Live release never sends one.
+struct ReformPoint70 {float position[3];uintptr_t surface;unsigned surface_id;};
+struct ReformDestination70 {
+    uintptr_t unit_reference;
+    ReformPoint70 point;
+    unsigned short facing, reserved;
+    float width;
+};
+struct ReformList70 {unsigned capacity,count;const ReformDestination70* entries;};
+static_assert(sizeof(ReformPoint70)==20&&sizeof(ReformDestination70)==32&&sizeof(ReformList70)==12);
+
+static uintptr_t formation_wall_slot_surface156(uintptr_t native_unit){
+    if(!unit_wall_assigned156(native_unit)||field<unsigned>(native_unit,0x9ec))return 0;
+    const auto pose=field<uintptr_t>(native_unit,0x440);
+    return pose&&!field<uintptr_t>(pose,0x20)?field<uintptr_t>(pose,0x1c):0;
+}
+
+static bool prepare_reform70(uintptr_t native_unit,uintptr_t formation,ReformDestination70& destination){
+    // 42dfd0 reads the stock unit pose at +440. Reuse that exact point,
+    // heading and width in the single-unit apply path of 45e930.
+    if(field<uintptr_t>(native_unit,0xb9c)!=formation||field<unsigned>(native_unit,0x9ec))return false;
+    const auto pose=field<uintptr_t>(native_unit,0x440);
+    // Keep silent ground reform off walls and other local coordinate frames.
+    if(!pose||field<uintptr_t>(pose,0x1c)||field<uintptr_t>(pose,0x20)||!field<uintptr_t>(native_unit,0xc))return false;
+    destination.unit_reference=native_unit+0xc;
+    memcpy(&destination.point,reinterpret_cast<const void*>(pose+0x10),sizeof destination.point);
+    destination.width=field<float>(pose,0x24);
+    destination.facing=field<unsigned short>(pose,0x28);
+    return std::isfinite(destination.point.position[0])&&std::isfinite(destination.point.position[1])&&
+        std::isfinite(destination.point.position[2])&&std::isfinite(destination.width)&&destination.width>0;
+}
+static uint32_t reform_proof148(const ReformDestination70& order) noexcept {
+    uint32_t value=2166136261u;
+    for(float number:{order.point.position[0],order.point.position[1],order.point.position[2],order.width}){
+        uint32_t bits{};
+        memcpy(&bits,&number,sizeof bits);
+        value=(value^bits)*16777619u;
+    }
+    value=(value^order.facing)*16777619u;
+    value=(value^order.point.surface_id)*16777619u;
+    value=(value^uint32_t(order.point.surface!=0))*16777619u;
+    return value?value:1;
+}
+static bool apply_reform70(uintptr_t env,uintptr_t native_unit,const ReformDestination70& destination){
+    const unsigned char apply[]={0x83,0xec,0x64,0x53,0x8b,0x5c,0x24,0x78};
+    const unsigned char move[]={0x81,0xec,0x94,0,0,0,0x56,0x8b,0xf1};
+    if(memcmp(reinterpret_cast<const void*>(base+0x4668f0),apply,sizeof apply)||
+       memcmp(reinterpret_cast<const void*>(base+0x187000),move,sizeof move))return false;
+    // The caller's acknowledgment, UI marker and move sound are outside
+    // 4668f0. The empty queue starts the original append immediately.
+    const ReformList70 groups{},units{1,1,&destination};
+    using Apply=void(__stdcall*)(uintptr_t,unsigned,unsigned,const ReformList70*,const ReformList70*,unsigned);
+    reinterpret_cast<Apply>(base+0x4668f0)(env,0,1,&groups,&units,1);
+    return field<unsigned>(native_unit,0x9ec)==1;
+}
 // Preserve the live squad and task when a nearby member is engaged.
 static bool formation_engaged162(const Proximity147& p){
     for(unsigned offset:{0x384u,0x2bcu}){
@@ -166,95 +227,79 @@ static bool formation_engaged162(const Proximity147& p){
     return false;
 }
 
-static void proximity_sync147(uintptr_t current,uintptr_t env,uintptr_t phase,unsigned phase_id){
-    // Invoked only inside the native unit callback's existing member lock.
-    for(auto& p:proximity_records147)if(p.actor){
-        if(p.environment!=env||p.phase!=phase||phase_id<5||phase_id>8){proximity_forget147(p);continue;}
-        if(p.unit!=current)continue;
-        if(!proximity_identity147(p,current)){if(proximity_retire147(p))proximity_forget147(p);continue;}
-        if(!member_owned130(p.actor)||p.actor!=locomotion_actor()||p.generation!=possession_lease.generation){
-            // Record wall evidence before waiting for combat or the camera
-            // to release the actor. It may already be gone on the next tick.
-            p.wall_assigned=p.wall_assigned||protected_formation159(current,p.actor);
-            if((dismount_native_motion143()&&current==unit)||field<uintptr_t>(p.actor,0x18)||field<uintptr_t>(p.actor,0x688)||native_recovery103(p.actor)||wall_subject97(p.actor)||native_airborne_subject99(p.actor)||native_routing(current))continue;
-            auto target=squad_registered130(p.formation,current,env)?p.formation:field<uintptr_t>(current,0xb9c);
-            const bool on_wall=unit_wall_assigned156(current);
-            bool preserve_assignment=p.wall_assigned;
-            if(preserve_assignment)target=assigned_squad159(p,target);
-            if(target==p.independent){
-                // Last surviving soldier: create the ordinary native formation
-                // through its own factory, then let native main-group selection
-                // choose it. Never leave b9c pointing into a retired pool slot.
-                using Policy=unsigned(__thiscall*)(void*);using Factory=uintptr_t(__thiscall*)(void*,unsigned);
-                auto policy=reinterpret_cast<Policy>(base+0x1672b0)(reinterpret_cast<void*>(current));
-                target=reinterpret_cast<Factory>(base+0x166d60)(reinterpret_cast<void*>(current),policy);
-                if(!squad_registered130(target,current,env)){InterlockedIncrement(&proximity_errors147);continue;}
+// The army, slot and surface decisions are identical for both delivery
+// modes. Only solo may consult a local camera transition or pending release.
+static bool return_proximity181(Proximity147& p,bool local){
+    const auto current=p.unit,env=p.environment;
+    // Record wall evidence before waiting for combat or the camera
+    // to release the actor. It may already be gone on the next tick.
+    p.wall_assigned=p.wall_assigned||protected_formation159(current,p.actor);
+    if((local&&dismount_native_motion143()&&current==unit)||field<uintptr_t>(p.actor,0x18)||field<uintptr_t>(p.actor,0x688)||native_recovery103(p.actor)||wall_subject97(p.actor)||native_airborne_subject99(p.actor)||native_routing(current))return false;
+    auto target=squad_registered130(p.formation,current,env)?p.formation:field<uintptr_t>(current,0xb9c);
+    const bool on_wall=unit_wall_assigned156(current);
+    bool preserve_assignment=p.wall_assigned;
+    if(preserve_assignment)target=assigned_squad159(p,target);
+    if(target==p.independent){
+        // Last surviving soldier: create the ordinary native formation
+        // through its own factory, then let native main-group selection
+        // choose it. Never leave b9c pointing into a retired pool slot.
+        using Policy=unsigned(__thiscall*)(void*);using Factory=uintptr_t(__thiscall*)(void*,unsigned);
+        auto policy=reinterpret_cast<Policy>(base+0x1672b0)(reinterpret_cast<void*>(current));
+        target=reinterpret_cast<Factory>(base+0x166d60)(reinterpret_cast<void*>(current),policy);
+        if(!squad_registered130(target,current,env)){InterlockedIncrement(&proximity_errors147);return false;}
+        record_formation148(p.actor,exactreplay147::Kind::create_squad,capture_squad148(current,env,target),policy,3);
+    }
+    bool within=false;
+    const bool release_in_range=p.joined&&target==p.formation&&field<uintptr_t>(p.actor,0x3b4)==target&&
+        proximity_near147(p,target,within)&&within;
+    // The unit thread can see a pending release before the input
+    // thread drops the lease. Keep the near record until that handoff.
+    if(!preserve_assignment&&release_in_range&&has_surface_members159(p)){
+        p.wall_assigned=preserve_assignment=true;
+        target=assigned_squad159(p,target);
+    }
+    if(!preserve_assignment&&release_in_range&&formation_engaged162(p))
+        preserve_assignment=true;
+    if(local&&(release_in_range||preserve_assignment)&&state->release&&state->mode==POSSESSED&&
+       possession_lease.active&&p.generation==possession_lease.generation&&p.actor==locomotion_actor())return false;
+    if(target!=p.independent&&proximity_transfer147(p,target,!preserve_assignment)){
+        if(preserve_assignment){
+            // Keep the live wall assignment and any player order.
+            // If the soldier already has a valid on-wall slot, let
+            // the normal actor update request just that soldier's route.
+            const auto pose=field<uintptr_t>(current,0x440);
+            if(on_wall&&pose&&!field<uintptr_t>(pose,0x20)&&!field<unsigned>(current,0x9ec)){
+                const auto surface=field<uintptr_t>(pose,0x1c);
+                if(surface)reissue_formation_slot68(p.actor,target,current,env,surface);
             }
-            bool within=false;
-            const bool release_in_range=p.joined&&target==p.formation&&field<uintptr_t>(p.actor,0x3b4)==target&&
-                proximity_near147(p,target,within)&&within;
-            // The unit thread can see a pending release before the input
-            // thread drops the lease. Keep the near record until that handoff.
-            if(!preserve_assignment&&release_in_range&&has_surface_members159(p)){
-                p.wall_assigned=preserve_assignment=true;
-                target=assigned_squad159(p,target);
-            }
-            if(!preserve_assignment&&release_in_range&&formation_engaged162(p))
-                preserve_assignment=true;
-            if((release_in_range||preserve_assignment)&&state->release&&state->mode==POSSESSED&&
-               possession_lease.active&&p.generation==possession_lease.generation&&p.actor==locomotion_actor())continue;
-            if(target!=p.independent&&proximity_transfer147(p,target,!preserve_assignment)){
-                if(preserve_assignment){
-                    // Keep the live wall assignment and any player order.
-                    // If the soldier already has a valid on-wall slot, let
-                    // the normal actor update request just that soldier's route.
-                    const auto pose=field<uintptr_t>(current,0x440);
-                    if(on_wall&&pose&&!field<uintptr_t>(pose,0x20)&&!field<unsigned>(current,0x9ec)){
-                        const auto surface=field<uintptr_t>(pose,0x1c);
-                        if(surface)reissue_formation_slot68(p.actor,target,current,env,surface);
-                    }
-                }else if(!field<unsigned>(current,0x9ec)){
-                    // Release never issues a walk to the entire unit, even
-                    // when no wall marker survived. Reuse only this actor's slot.
-                    reissue_formation_slot68(p.actor,target,current,env,0,release_in_range);
-                }
-                if(field<uintptr_t>(current,0xb9c)==p.independent)reinterpret_cast<UnitTick130>(base+0x16b180)(reinterpret_cast<void*>(current));
-                if(proximity_retire147(p))proximity_forget147(p);
-            }
+        }else if(!field<unsigned>(current,0x9ec)){
+            // Release never issues a walk to the entire unit, even
+            // when no wall marker survived. Reuse only this actor's slot.
+            reissue_formation_slot68(p.actor,target,current,env,0,release_in_range);
         }
+        if(field<uintptr_t>(current,0xb9c)==p.independent){
+            const auto old=capture_squad148(current,env,p.independent);
+            reinterpret_cast<UnitTick130>(base+0x16b180)(reinterpret_cast<void*>(current));
+            const auto selected=capture_squad148(current,env,field<uintptr_t>(current,0xb9c));
+            record_formation148(p.actor,exactreplay147::Kind::reselect_main,selected,old.key);
+        }
+        return proximity_retire147(p);
     }
-    auto actor=locomotion_actor();
-    if(current!=unit||!actor||!proximity_capable147(current,env))return;
-    const bool eligible=proximity_eligible147(actor);
-    if(!eligible&&(!member_owned130(actor)||!keep_wall_member157(actor)))return;
-    auto p=proximity_find147(actor);
-    if(!p){
-        auto formation=field<uintptr_t>(current,0xb9c);if(!squad_registered130(formation,current,env))return;
-        for(auto& slot:proximity_records147)if(!slot.actor){p=&slot;break;}
-        if(!p){InterlockedIncrement(&proximity_errors147);return;}
-        *p={env,phase,current,actor,field<uintptr_t>(actor,0x20c),formation,0,field<unsigned>(current,4),field<unsigned>(actor,0x1c8),possession_lease.generation,0,true};InterlockedIncrement(&proximity_count147);
-        // Capture a peer-only posting once. On exit that evidence may already
-        // have disappeared because a new native order is being applied.
-        p->wall_assigned=protected_formation159(current,actor)||has_surface_members159(*p);
-    }
-    if(!proximity_identity147(*p,current))return;
-    bool protected_surface=protected_formation159(current,actor);
-    p->wall_assigned=p->wall_assigned||protected_surface;
-    if(!eligible)return;
+    return false;
+}
+static void reconcile_proximity181(Proximity147& record){
+    auto p=&record;
+    const auto actor=p->actor,current=p->unit,env=p->environment;
     if(p->independent&&!squad_registered130(p->independent,current,env))p->independent=0;
     if(p->independent&&field<uintptr_t>(actor,0x3b4)!=p->independent){
         // Do not lose the only reference to an empty registered group when
         // native regrouping has moved its actor. Retire it before replacement.
         if(!proximity_retire147(*p))p->independent=0; // Native adopted a nonempty/main group.
     }
-    InterlockedExchange(&proximity_generation147,LONG(p->generation));
-    InterlockedExchange(&proximity_joined_generation147,p->joined?LONG(p->generation):0);
-    if(charge_input_locked146()){
-        auto target=charge_squad147(actor);if(target&&!proximity_transfer147(*p,target))InterlockedIncrement(&proximity_errors147);return;
-    }
-    if(charge_native_task146(actor)||native_mounted_jump140(actor))return;
-    const bool personal_wall=climb_independent200(actor);
-    auto now=GetTickCount64();if(!personal_wall&&now-p->checked<100)return;p->checked=now;
+}
+static void update_proximity181(Proximity147& record,bool protected_surface,bool personal_wall){
+    auto p=&record;
+    const auto actor=p->actor,current=p->unit,env=p->environment;
     auto main=field<uintptr_t>(current,0xb9c);if(main==p->independent)main=p->formation;
     // A unit can have several occupied sections while only a peer still
     // has a wall slot. Check before replacing a live secondary squad.
@@ -278,6 +323,7 @@ static void proximity_sync147(uintptr_t current,uintptr_t env,uintptr_t phase,un
         using Factory=uintptr_t(__thiscall*)(void*,unsigned,uintptr_t,unsigned,unsigned);
         p->independent=reinterpret_cast<Factory>(base+0x1668e0)(reinterpret_cast<void*>(current+0xb64),2,current,0,0);
         if(!squad_registered130(p->independent,current,env)){p->independent=0;InterlockedIncrement(&proximity_errors147);return;}
+        record_formation148(p->actor,exactreplay147::Kind::create_squad,capture_squad148(current,env,p->independent),0,2);
         InterlockedIncrement(&proximity_created147);
     }
     auto target=within?p->formation:p->independent;
@@ -288,7 +334,46 @@ static void proximity_sync147(uintptr_t current,uintptr_t env,uintptr_t phase,un
         // empty pooled object across native regrouping/lifetime reuse.
         if(!proximity_retire147(*p))p->independent=0; // Native controller adopted it; engine owns it.
     }
-    InterlockedExchange(&proximity_joined_generation147,within?LONG(p->generation):0);
+}
+static void proximity_sync147(uintptr_t current,uintptr_t env,uintptr_t phase,unsigned phase_id){
+    // Invoked only inside the native unit callback's existing member lock.
+    for(auto& p:proximity_records147)if(p.actor){
+        if(p.environment!=env||p.phase!=phase||phase_id<5||phase_id>8){proximity_forget147(p);continue;}
+        if(p.unit!=current)continue;
+        if(!proximity_identity147(p,current)){if(proximity_retire147(p))proximity_forget147(p);continue;}
+        if(!member_owned130(p.actor)||p.actor!=locomotion_actor()||p.generation!=possession_lease.generation){
+            if(return_proximity181(p,true))proximity_forget147(p);
+        }
+    }
+    auto actor=locomotion_actor();
+    if(current!=unit||!actor||!proximity_capable147(current,env))return;
+    const bool eligible=proximity_eligible147(actor);
+    if(!eligible&&(!member_owned130(actor)||!keep_wall_member157(actor)))return;
+    auto p=proximity_find147(actor);
+    if(!p){
+        auto formation=field<uintptr_t>(current,0xb9c);if(!squad_registered130(formation,current,env))return;
+        for(auto& slot:proximity_records147)if(!slot.actor){p=&slot;break;}
+        if(!p){InterlockedIncrement(&proximity_errors147);return;}
+        *p={env,phase,current,actor,field<uintptr_t>(actor,0x20c),formation,0,field<unsigned>(current,4),field<unsigned>(actor,0x1c8),possession_lease.generation,0,true};InterlockedIncrement(&proximity_count147);
+        // Capture a peer-only posting once. On exit that evidence may already
+        // have disappeared because a new native order is being applied.
+        p->wall_assigned=protected_formation159(current,actor)||has_surface_members159(*p);
+    }
+    if(!proximity_identity147(*p,current))return;
+    bool protected_surface=protected_formation159(current,actor);
+    p->wall_assigned=p->wall_assigned||protected_surface;
+    if(!eligible)return;
+    reconcile_proximity181(*p);
+    InterlockedExchange(&proximity_generation147,LONG(p->generation));
+    InterlockedExchange(&proximity_joined_generation147,p->joined?LONG(p->generation):0);
+    if(charge_input_locked146()){
+        auto target=charge_squad147(actor);if(target&&!proximity_transfer147(*p,target))InterlockedIncrement(&proximity_errors147);return;
+    }
+    if(charge_native_task146(actor)||native_mounted_jump140(actor))return;
+    const bool personal_wall=climb_independent200(actor);
+    auto now=GetTickCount64();if(!personal_wall&&now-p->checked<100)return;p->checked=now;
+    update_proximity181(*p,protected_surface,personal_wall);
+    InterlockedExchange(&proximity_joined_generation147,p->joined?LONG(p->generation):0);
 }
 static uintptr_t independent_group_locked65(uintptr_t actor){
     auto p=proximity_find147(actor);
@@ -315,7 +400,11 @@ static uintptr_t __fastcall target_squad147(void* context,void*){
         auto current=reinterpret_cast<uintptr_t>(context),target=field<uintptr_t>(current,0x34);
         // Resolve an EXISTING native actor target. Never choose a new enemy,
         // waive range/visibility, or redirect a formation-wide target.
-        if(target&&(target==possessed||target==locomotion_actor())&&field<uintptr_t>(current,0x24)==unit){
+        if(target && network_members181::active){
+            uintptr_t physical{},battle{},rider{};
+            const auto group=network_members181::lookup(field<uintptr_t>(current,0x24),physical,battle,&rider);
+            if(group && (target==physical || target==rider))return group;
+        }else if(target&&(target==possessed||target==locomotion_actor())&&field<uintptr_t>(current,0x24)==unit){
             auto physical=locomotion_actor();if(member_owned130(physical)){
                 auto squad=proximity_squad147(physical);if(squad&&field<uintptr_t>(physical,0x3b4)==squad)return squad;
             }

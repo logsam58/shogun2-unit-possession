@@ -3,11 +3,14 @@
 #include "protocol.h"
 inline bool mounted_forward95(unsigned input){return (input&(FORWARD|BACKWARD))==FORWARD;}
 inline bool mounted_backward95(unsigned input){return (input&(FORWARD|BACKWARD))==BACKWARD;}
-inline unsigned personal_travel_input91(unsigned held,bool follow,bool aiming,bool mounted){
-    const bool translating=bool(held&FORWARD)!=bool(held&BACKWARD)||
+inline bool manual_translation173(unsigned held,bool mounted=false){
+    return bool(held&FORWARD)!=bool(held&BACKWARD)||
         (!mounted&&(bool(held&LEFT)!=bool(held&RIGHT)));
-    if(mounted&&mounted_backward95(held))return held&~RUN;
-    return follow&&!aiming&&translating&&!(held&WALK_OVERRIDE)?held|RUN:held;
+}
+// A formation order can change the unit's pace, never the player's input.
+inline unsigned personal_travel_input91(unsigned held,bool walk_only,bool mounted){
+    if(walk_only||(held&WALK_OVERRIDE)||(mounted&&mounted_backward95(held)))return held&~RUN;
+    return held;
 }
 struct Intent { float x,z; short turn; };
 inline Intent steering_view(unsigned input,float a,float dt,float speed) {

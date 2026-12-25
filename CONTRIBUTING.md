@@ -1,6 +1,6 @@
 # Contributing
 
-Start with the [developer reading path](docs/README.md), [build guide](BUILD_STEAM_DECK.md),
+Start with the [developer reading path](docs/README.md), [build guide](BUILD_AND_TEST.md),
 [source map](SOURCE_MAP.md) and [native contracts](docs/public-release/NATIVE_CONTRACTS.md).
 Work on a branch; describe the trigger, change, meaningful checks, untested
 boundaries and gameplay risks. Keep the player README focused on playing.

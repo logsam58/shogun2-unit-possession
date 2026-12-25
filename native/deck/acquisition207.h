@@ -7,12 +7,18 @@ using AcquisitionSearch207=uintptr_t(__thiscall*)(void*,void*);
 using AcquisitionNeighbours207=void(__thiscall*)(void*);
 static AcquisitionSearch207 original_search207;
 static AcquisitionNeighbours207 original_neighbours207;
+static bool acquisition_observes207(uintptr_t battle){
+#ifdef S2_NETWORK_MEMBERS181
+    if(acquisition_shared203())return network_members181::observes(battle);
+#endif
+    return battle==environment;
+}
 static uintptr_t __fastcall search207(void* context,void*,void* result){
     const auto saved=acquisition207;acquisition207={};
     InterlockedIncrement(&motion_callback_depth);
     __try{
         __try{auto p=reinterpret_cast<uintptr_t>(context);
-            if(field<uintptr_t>(p,0xc)==environment)acquisition207={field<uintptr_t>(p,0x10),0,0,1};
+            if(acquisition_observes207(field<uintptr_t>(p,0xc)))acquisition207={field<uintptr_t>(p,0x10),0,0,1};
         }__except(EXCEPTION_EXECUTE_HANDLER){}
         return original_search207(context,result);
     }__finally{acquisition207=saved;InterlockedDecrement(&motion_callback_depth);}
@@ -26,27 +32,27 @@ static void __fastcall neighbours207(void* context,void*){
     }__finally{acquisition207=saved;InterlockedDecrement(&motion_callback_depth);}
 }
 static uintptr_t independent207(uintptr_t target,uintptr_t primary){
-    if(!acquisition207.kind||!target||target!=unit||acquisition207.observer==target)return 0;
-    auto actor=locomotion_actor();
-    if(!member_owned130(actor)||!proximity_independent200(actor)||field<uintptr_t>(target,0xb9c)!=primary||!squad_registered130(primary,target,environment))return 0;
-    auto independent=field<uintptr_t>(actor,0x3b4),observer=acquisition207.observer;
+    if(!acquisition207.kind||!target||acquisition207.observer==target)return 0;
+    uintptr_t actor{},battle{};
+    const auto independent=acquisition_lookup203(target,actor,battle),observer=acquisition207.observer;
+    if(!independent||field<uintptr_t>(target,0xb9c)!=primary||!squad_registered130(primary,target,battle))return 0;
     if(independent==primary||field<unsigned>(independent,0x18)!=1||squad_matches130(independent,actor)!=1)return 0;
     uintptr_t side=acquisition207.side;
     if(acquisition207.kind==3){
         // Shared cone queries carry a side, not an observing unit. The exact
         // visible-enemy list below remains authoritative for hostility.
         auto own_side=field<uintptr_t>(actor,0x44);
-        if(!side||!own_side||field<uintptr_t>(side,0)!=environment||
+        if(!side||!own_side||field<uintptr_t>(side,0)!=battle||
            field<unsigned>(side,0x10)>31||field<unsigned>(own_side,0x10)>31||
            field<unsigned>(side,0x10)==field<unsigned>(own_side,0x10))return 0;
     }else{
-        if(!observer||field<uintptr_t>(observer,0x14)!=environment)return 0;
+        if(!observer||field<uintptr_t>(observer,0x14)!=battle)return 0;
         auto group=field<uintptr_t>(observer,0xb9c);
-        if(!squad_registered130(group,observer,environment))return 0;
+        if(!squad_registered130(group,observer,battle))return 0;
         auto count=field<unsigned>(group,0x18),members=field<uintptr_t>(group,0x1c);
         if(!count||count>1000||!members)return 0;
         auto member=field<uintptr_t>(members,0);
-        if(!acquisition_enemy203(member,actor))return 0;
+        if(!acquisition_enemy203(member,actor,target,battle))return 0;
         side=field<uintptr_t>(member,0x44);
     }
     // Native visible-enemy list also respects alliance/visibility decisions.
@@ -84,7 +90,7 @@ static bool intersects_cone207(uintptr_t group,uintptr_t cone){
 }
 static uintptr_t __cdecl cone_group207(uintptr_t target,uintptr_t primary,uintptr_t cone){
     __try{
-        if((acquisition207.kind!=1&&acquisition207.kind!=3)||target!=unit)return primary;
+        if((acquisition207.kind!=1&&acquisition207.kind!=3)||!acquisition_possible203(target))return primary;
         acquisition207.chosen=0;auto independent=independent207(target,primary);
         if(!independent||!cone||!intersects_cone207(independent,cone))return primary;
         if(intersects_cone207(primary,cone)&&!closer207(primary,independent,cone))return primary;
@@ -93,7 +99,7 @@ static uintptr_t __cdecl cone_group207(uintptr_t target,uintptr_t primary,uintpt
 }
 static uintptr_t __cdecl radial_group207(uintptr_t target,uintptr_t primary,uintptr_t observer_geometry,float range,unsigned include_radius){
     __try{
-        if(acquisition207.kind!=1||target!=unit||observer_geometry!=field<uintptr_t>(acquisition207.observer,0xb9c)+0x628)return primary;
+        if(acquisition207.kind!=1||!acquisition_possible203(target)||observer_geometry!=field<uintptr_t>(acquisition207.observer,0xb9c)+0x628)return primary;
         auto independent=independent207(target,primary);if(!independent)return primary;
         if(acquisition207.probe==independent)return independent;
         acquisition207.chosen=0;if(!closer207(primary,independent)||!std::isfinite(range)||range<0)return primary;
@@ -145,12 +151,26 @@ static uintptr_t __cdecl neighbour_group207(uintptr_t target){
     return primary;
 }
 
+// On a paired battle any peer's detached soldier can be a candidate.
+// The helpers apply the per-target filter and full membership proof.
+// Branch only after pushfd and leave the intercepted register layout intact.
 static uintptr_t cone207_resume;
-static __declspec(naked) void cone207(){__asm{
+static __declspec(naked) void cone207(){
+#ifdef S2_NETWORK_MEMBERS181
+ using network_members181::active;
+#endif
+ __asm{
  mov esi,dword ptr [edx+0xb9c]
  pushfd
+#ifdef S2_NETWORK_MEMBERS181
+ cmp dword ptr [active],0
+ jne candidate207
+#endif
  cmp edx,dword ptr [unit]
  jne ordinary207
+#ifdef S2_NETWORK_MEMBERS181
+candidate207:
+#endif
  pushad
  mov ebp,esp
  sub esp,528
@@ -173,11 +193,22 @@ ordinary207:
 }}
 
 static uintptr_t radial207_resume;
-static __declspec(naked) void radial207(){__asm{
+static __declspec(naked) void radial207(){
+#ifdef S2_NETWORK_MEMBERS181
+ using network_members181::active;
+#endif
+ __asm{
  mov esi,dword ptr [eax+0xb9c]
  pushfd
+#ifdef S2_NETWORK_MEMBERS181
+ cmp dword ptr [active],0
+ jne candidate207
+#endif
  cmp eax,dword ptr [unit]
  jne ordinary207
+#ifdef S2_NETWORK_MEMBERS181
+candidate207:
+#endif
  pushad
  mov ebp,esp
  sub esp,528
@@ -202,10 +233,21 @@ ordinary207:
 }}
 
 static uintptr_t score207_resume;
-static __declspec(naked) void score207(){__asm{
+static __declspec(naked) void score207(){
+#ifdef S2_NETWORK_MEMBERS181
+ using network_members181::active;
+#endif
+ __asm{
  pushfd
+#ifdef S2_NETWORK_MEMBERS181
+ cmp dword ptr [active],0
+ jne candidate207
+#endif
  cmp esi,dword ptr [unit]
  jne ordinary207
+#ifdef S2_NETWORK_MEMBERS181
+candidate207:
+#endif
  pushad
  mov ebp,esp
  sub esp,528
@@ -229,10 +271,21 @@ ordinary207:
 }}
 
 static uintptr_t score_contact207_resume;
-static __declspec(naked) void score_contact207(){__asm{
+static __declspec(naked) void score_contact207(){
+#ifdef S2_NETWORK_MEMBERS181
+ using network_members181::active;
+#endif
+ __asm{
  pushfd
+#ifdef S2_NETWORK_MEMBERS181
+ cmp dword ptr [active],0
+ jne candidate207
+#endif
  cmp esi,dword ptr [unit]
  jne ordinary207
+#ifdef S2_NETWORK_MEMBERS181
+candidate207:
+#endif
  pushad
  mov ebp,esp
  sub esp,528
@@ -256,10 +309,21 @@ ordinary207:
 }}
 
 static uintptr_t neighbour207_resume;
-static __declspec(naked) void neighbour207(){__asm{
+static __declspec(naked) void neighbour207(){
+#ifdef S2_NETWORK_MEMBERS181
+ using network_members181::active;
+#endif
+ __asm{
  pushfd
+#ifdef S2_NETWORK_MEMBERS181
+ cmp dword ptr [active],0
+ jne candidate207
+#endif
  cmp edi,dword ptr [unit]
  jne ordinary207
+#ifdef S2_NETWORK_MEMBERS181
+candidate207:
+#endif
  pushad
  mov ebp,esp
  sub esp,528

@@ -5,7 +5,7 @@ namespace qte {
 inline std::unique_ptr<hud80::Assets> renderer_assets;
 inline bool renderer_failed=false;
 inline void release_renderer(){renderer_assets.reset();renderer_failed=false;}
-inline void render(Gdiplus::Graphics& g,float x,float y,const Snapshot& s){
+inline void render(Gdiplus::Graphics& g,float x,float y,const Snapshot& s,bool submitted=false){
     if(!s.active||renderer_failed)return;
     if(!renderer_assets){
         HMODULE owner=nullptr;
@@ -16,6 +16,6 @@ inline void render(Gdiplus::Graphics& g,float x,float y,const Snapshot& s){
     }
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-    hud80::qte_meter(g,*renderer_assets,x,y,s);
+    hud80::qte_meter(g,*renderer_assets,x,y,s,submitted);
 }
 }

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cmath>
 // Verified RVA3aa718..3aa76d. The native negative timestep is read directly;
 // acceleration scales with surface/fatigue/incline, deceleration does not.
 inline float native_speed_step(float previous,float target,float scaled_acceleration,
@@ -28,3 +29,27 @@ inline unsigned native_surface_column(bool mounted,unsigned subtype,bool infantr
     if(vehicle)return 0x18;
     return 0;
 }
+
+// 367600 adds the local contact velocity (+70/+74) to the intent once.
+// Do not subtract that same correction from every subsequent acceleration
+// step. Carry only an exact one-step match. If the body hit an obstruction,
+// changed direction or was moved by any other solver, use measured travel.
+struct StepPressure185 {
+    float plan{},x{},z{},expected_x{},expected_z{};
+    void remember(float speed,float dx,float dz,float push_x,float push_z) noexcept {
+        *this={};
+        if(!(speed>0&&speed<=100)||!(push_x*dx+push_z*dz<0)||
+           !std::isfinite(push_x)||!std::isfinite(push_z))return;
+        plan=speed;x=dx;z=dz;
+        expected_x=speed*dx+push_x;expected_z=speed*dz+push_z;
+    }
+    float resume(float previous,float vx,float vz,float dx,float dz) const noexcept {
+        if(!(plan>previous))return previous;
+        const auto along=x*dx+z*dz;
+        if(!(along>=.98f&&along<=1.001f))return previous;
+        // The original solver differences two world coordinates. Allow for
+        // float rounding at the far edge of a battle map, never a blocked step.
+        if(!(std::fabs(vx-expected_x)<=.01f&&std::fabs(vz-expected_z)<=.01f))return previous;
+        return std::max(previous,plan*std::min(1.f,along));
+    }
+};

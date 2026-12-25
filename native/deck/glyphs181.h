@@ -39,7 +39,9 @@ inline bool controller_present(){Sample s;return read_sample(presentation_pid()?
 inline int key_glyph(const wchar_t* text){
  using deck174::Button;if(!text)return -1;
  struct Pair{const wchar_t* key;int glyph;};
- const Pair map[]={{L"Q",int(Button::L1)},{L"E",int(Button::R1)},{L"Z",int(Button::R1)},{L"C",int(Button::R1)},
+ const Pair map[]={{L"L1",int(Button::L1)},{L"R4",int(Button::R4)},{L"R5",int(Button::R5)},
+  {L"A",int(Button::A)},{L"Y",int(Button::Y)},{L"Up",int(Button::Up)},{L"Down",int(Button::Down)},
+  {L"Q",int(Button::L1)},{L"E",int(Button::R1)},{L"Z",int(Button::R1)},{L"C",int(Button::R1)},
   {L"R",int(Button::R1)},{L"F10",int(Button::Y)},{L"P",int(Button::R3)},{L"R3",int(Button::R3)},{L"1",int(Button::X)},
   {L"F",int(Button::A)},{L"T",int(Button::Up)},{L"G",int(Button::Down)},{L"3",int(Button::R5)},{L"4",int(Button::R4)},{L"CTRL",int(Button::B)},
   {L"SHIFT",int(Button::L3)},{L"ORBIT",int(Button::L4)},{L"R1",int(Button::R1)},{L"L5",int(Button::L5)},{L"W",26},{L"S",26},{L"RT",25},{L"LT",24},{L"LMB",25},{L"RMB",24}};
@@ -47,8 +49,8 @@ inline int key_glyph(const wchar_t* text){
 }
 inline const wchar_t* key_label(const wchar_t* label){
  if(!controller_present())return label;
- const wchar_t* names[]={L"A",L"B",L"X",L"Y",L"LB",L"RB",L"L3",L"R3",L"DP-U",L"DP-D",L"DP-L",L"DP-R",L"View",L"Menu",L"L4",L"L5",L"R4",L"R5",L"LP",L"RP",L"LP",L"RP",L"LS",L"RS",L"LT",L"RT",L"LS",L"RS",L"LP",L"RP"};
- if(wcscmp(label,L"C")==0||wcscmp(label,L"E")==0||wcscmp(label,L"Z")==0||wcscmp(label,L"R")==0)return L"RB + RS";
+ const wchar_t* names[]={L"A",L"B",L"X",L"Y",L"L1",L"R1",L"L3",L"R3",L"DP-U",L"DP-D",L"DP-L",L"DP-R",L"View",L"Menu",L"L4",L"L5",L"R4",L"R5",L"LP",L"RP",L"LP",L"RP",L"LS",L"RS",L"LT",L"RT",L"LS",L"RS",L"LP",L"RP"};
+ if(wcscmp(label,L"C")==0||wcscmp(label,L"E")==0||wcscmp(label,L"Z")==0||wcscmp(label,L"R")==0)return L"R1 + RS";
  int i=key_glyph(label);return i>=0&&i<int(glyph_count)?names[i]:label;
 }
 inline bool draw_key(Gdiplus::Graphics& paint,const wchar_t* label,Gdiplus::RectF bounds){

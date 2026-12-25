@@ -114,7 +114,9 @@ struct CardPreload {
 static CardPreload card_preload;
 static void preload_cards(){
     try{
-        auto env=read<uintptr_t>(read<uintptr_t>(base+0x1bc8180)+0x110);
+        const auto root=read<uintptr_t>(base+0x1bc8180);
+        if(!root||read<unsigned>(root+0x540)==1){card_preload={};return;}
+        auto env=read<uintptr_t>(root+0x110);
         auto common=read<uintptr_t>(env+8),phase=read<uintptr_t>(common+0xb4);
         unsigned id=read<unsigned>(phase+0x14);
         if(id!=3&&(id<5||id>8)){card_preload={};return;}
@@ -166,7 +168,9 @@ static void preload_cards(){
 static bool measure(){deck181::Sample controller;if(deck181::read_sample(pid,controller)&&controller.context==unsigned(deck174::Context::Menu))return false;
     Status s{};if(!snapshot(s)||s.magic!=POC_MAGIC||s.version!=46||s.size!=sizeof s||s.pid!=pid)return false;
     uint64_t now=GetTickCount64();if(!s.ready||s.stop||s.release||s.mode!=POSSESSED||now<s.heartbeat||now-s.heartbeat>1000)return false;
-    uintptr_t env=read<uintptr_t>(read<uintptr_t>(base+0x1bc8180)+0x110);
+    const auto root=read<uintptr_t>(base+0x1bc8180);
+    if(!root||read<unsigned>(root+0x540)==1)return false;
+    uintptr_t env=read<uintptr_t>(root+0x110);
     uintptr_t common=read<uintptr_t>(env+8),phase=read<uintptr_t>(common+0xb4);
     unsigned phase_id=read<unsigned>(phase+0x14);if(phase_id<5||phase_id>8)return false;
     uintptr_t manager=read<uintptr_t>(env+0x281fc),camera=read<uintptr_t>(manager+0x8e0);
@@ -186,7 +190,7 @@ static bool measure(){deck181::Sample controller;if(deck181::read_sample(pid,con
         if(visibility_mapping148)visibility_shared148=static_cast<const hudvisibility148::Shared*>(MapViewOfFile(visibility_mapping148,FILE_MAP_READ,0,0,sizeof(hudvisibility148::Shared)));
         if(visibility_mapping148&&!visibility_shared148){CloseHandle(visibility_mapping148);visibility_mapping148=nullptr;}
     }
-    hudvisibility148::read(visibility_shared148,pid,d.hidden);
+    hudvisibility148::read(visibility_shared148,pid,d.hidden,&d.balance200);
     d.fatigue=read<unsigned char>(unit+0xd3c)?0:read<unsigned>(unit+0xd34);d.morale=read<unsigned>(unit+0xce8);
     unsigned routing=read<unsigned>(unit+0xcec);d.routing=read<unsigned char>(phase+0x2778)!=0&&(routing==2||routing==3);
     d.men=read<unsigned>(unit+0x2bc);d.initial=read<unsigned>(unit+0xcbc);
@@ -441,7 +445,7 @@ static int preview(int argc,wchar_t** argv){
     require(hidden_preset||command_preset||climb_preset||ranged||combat||qte_active||(wcscmp(argv[3],L"clean")==0||wcscmp(argv[3],L"melee")==0),"Unknown preview preset");
     hud80::View v;v.fixture=true;v.unit=hud80::unit_art(ranged?L"Inf_Missile_Bow_Ashigaru":L"Inf_Sword_Katana_Samurai");require(v.unit!=nullptr,"Fixture catalog entry missing");
     v.abilities_known=true;v.abilities.count=1;v.abilities.selected=0;v.abilities.items[0]={argc>=7?unsigned(_wtoi(argv[6])):39,ability141::Available,0};
-    v.hidden=hidden_preset;
+    v.hidden=hidden_preset;v.balance200=.62f;
     require(ability141::art(v.abilities.items[0].id)!=nullptr,"Unknown ability preview");
     if(v.abilities.items[0].id==35)v.abilities.items[0].flags|=ability141::Targeted;
     if(argc>=8)v.abilities.error=unsigned(_wtoi(argv[7]));
@@ -449,7 +453,7 @@ static int preview(int argc,wchar_t** argv){
     v.commands_known=true;v.commands.fire_mode=1;v.equipment_known=true;v.has_ranged=ranged;v.slot=ranged?2:1;v.styles=ranged?3:0;v.ammunition=L"Fire arrows";
     v.climb_mode=wcscmp(argv[3],L"climb-near")==0?1:wcscmp(argv[3],L"climb-top")==0?2:wcscmp(argv[3],L"climb-active")==0?3:wcscmp(argv[3],L"climb-crest")==0?4:0;
     if(wcscmp(argv[3],L"melee")==0){v.unit=hud80::unit_art(L"Inf_Missile_Bow_Ashigaru");v.has_ranged=true;v.slot=1;}
-    v.controller_ui=bow_deck;
+    v.controller_ui=bow_deck;hudlayout108::deck_ui192=bow_deck;
     v.arrow_camera=wcscmp(argv[3],L"arrow-camera")==0;
     v.launcher_sight=rocket?LauncherSight123::Rocket:mortar?LauncherSight123::Mortar:LauncherSight123::None;
     v.ranged=ranged;v.bow=ranged&&!gun&&!bomb&&!mortar&&!rocket&&!fots;v.kind=v.bow?1:gun||fots?2:3;

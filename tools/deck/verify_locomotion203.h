@@ -18,8 +18,8 @@
   else require(field<unsigned>(a,0x1d0)==(mode==4?1u:0u),"No actual movement produced walking pose");
   require(field<unsigned>(a,0x244)==gait&&field<unsigned>(a,0x1d8)==77,"Pose handoff changed animation clock");++checked203;
  }
- // The engine may keep the same combat idle active over several movement updates.
- // Do not interrupt it or replace the pose every frame while combat owns it.
+ // A clip ID alone is insufficient. Even repeated travel must preserve an
+ // unverified combat idle with no valid animation frames on the current rig.
  const auto saved_combat_clip=clip;const auto saved_combat_slot=clips[431];
  const auto combat_clip=P::ptr(clip);
  field<unsigned>(combat_clip,0)=431;clips[431]=combat_clip;
@@ -34,7 +34,7 @@
  }
  clips[431]=saved_combat_slot;memcpy(clip.data(),saved_combat_clip.data(),clip.size());
  field<uintptr_t>(a,0x474)=0;
- std::cout<<"PASS possession63: active combat-idle clip survives repeated motion updates\n";
+ std::cout<<"PASS possession63: unverified combat idle survives repeated motion updates\n";
  // Release through production weapon_tick and the original state change.
  auto old_reload203=original_reload_tick;
  original_reload_tick=reinterpret_cast<RangedAction>(&fixture_reload203);
@@ -115,7 +115,21 @@
  }
  combat_presence73={};
  std::cout<<"PASS combat gait73: native close combat shuffle, unchanged blend, sprint, leaving range, lease and rig guards.\n";
- for(unsigned mode:{8u,9u,11u,29u,30u,44u}){field<unsigned>(a,0x1f0)=mode;field<unsigned>(a,0x1d0)=99;tick203(reinterpret_cast<void*>(a));require(field<unsigned>(a,0x1d0)==99,"Combat/mount pose forced");}
+ // Formation tasks can supply ready or volley stance after the player has
+ // started moving. Verify both the stationary case and the next real step.
+ field<unsigned>(a,0x1b4)=1;field<uintptr_t>(a,0x474)=0;
+ for(unsigned mode:{8u,9u,10u,14u,15u,16u,17u})for(unsigned run:{0u,1u}){
+  state->heartbeat=GetTickCount64();state->input=FORWARD|(run?RUN:0);
+  field<unsigned>(a,0x1f0)=mode;field<unsigned>(a,0x1d0)=99;
+  fixture_vx203=fixture_vz203=0;tick203(reinterpret_cast<void*>(a));
+  require(field<unsigned>(a,0x1f0)==mode&&field<unsigned>(a,0x1d0)==99,"Blocked travel canceled ready stance");
+  fixture_vx203=2;tick203(reinterpret_cast<void*>(a));
+  const auto stance=field<unsigned>(a,0x1f0);
+  require((stance==0||stance==4)&&field<unsigned>(a,0x1d0)==(stance==4?(run?14u:9u):(run?13u:8u)),
+          "Inherited combat stance froze walking or sprinting");++checked203;
+ }
+ state->input=FORWARD;
+ for(unsigned mode:{11u,12u,13u,29u,30u,44u}){field<unsigned>(a,0x1f0)=mode;field<unsigned>(a,0x1d0)=99;tick203(reinterpret_cast<void*>(a));require(field<unsigned>(a,0x1d0)==99,"Combat/mount pose forced");}
  field<unsigned>(a,0x1f0)=0;field<unsigned>(a,0x1d0)=99;state->aiming=1;tick203(reinterpret_cast<void*>(a));require(field<unsigned>(a,0x1d0)==99,"Aiming pose forced");state->aiming=0;
  state->release=1;tick203(reinterpret_cast<void*>(a));require(field<unsigned>(a,0x1d0)==99,"Released pose forced");state->release=0;
  field<uintptr_t>(a,0x474)=P::ptr(clip);tick203(reinterpret_cast<void*>(a));require(field<unsigned>(a,0x1d0)==99,"Explicit native clip overwritten");field<uintptr_t>(a,0x474)=0;

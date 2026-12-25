@@ -25,37 +25,13 @@ static bool native_movement_signatures(uintptr_t b){
 }
 static bool native_sprint_requested133(unsigned input){return (input&RUN)!=0;}
 static bool squad_registered130(uintptr_t squad,uintptr_t native_unit,uintptr_t env);
-static void match_formation_pace72(bool running,float& walk,float& speed){
-    // The native main-squad planner uses 18b310(gait, false) with the
-    // current formation pace factors. The player's current squad may be
-    // independent. Rapid Advance already has a separate peer-speed rule.
-    __try{
-        if(rapid_advance_active132())return;
-        const auto squad=field<uintptr_t>(unit,0xb9c);
-        if(!squad_registered130(squad,unit,environment))return;
-        const auto count=field<unsigned>(squad,0x18);
-        const auto members=field<uintptr_t>(squad,0x1c);
-        if(!count||count>1000||!members)return;
-        const auto lead=field<uintptr_t>(members,0);
-        if(!lead||field<uintptr_t>(lead,0x214)!=unit||field<uintptr_t>(lead,0x28)!=environment||
-           field<uintptr_t>(lead,0x3b4)!=squad||!field<uintptr_t>(lead,0x20c))return;
-        using SquadSpeed=float(__thiscall*)(void*,unsigned,unsigned);
-        const auto pace=reinterpret_cast<SquadSpeed>(base+0x18b310);
-        const float next_walk=pace(reinterpret_cast<void*>(squad),0,0);
-        const float next_speed=running?pace(reinterpret_cast<void*>(squad),1,0):next_walk;
-        if(next_walk>0&&next_walk<=100&&next_speed>0&&next_speed<=100){
-            walk=next_walk;speed=next_speed;
-        }
-    }__except(EXCEPTION_EXECUTE_HANDLER){}
-}
 static bool read_native_movement(unsigned input,float& speed,float& turn_rate){
     __try {
         if(!followed(possessed,false))return false;
-        // Native squad18b310 uses the actual entity configuration, the unit's
-        // live22c multiplier, and the stock global walk/run coefficients. The
-        // unit-only18b470 getters omit that last factor and use unit aggregate
-        // configf9c. The current main formation supplies the two pace factors
-        // when usable. Shift still selects the gait independently of orders.
+        // Use this soldier's 18b310 individual rate. The formation planner
+        // reads its lead member and also applies unit +bb0 and squad +2774
+        // for alignment. Those factors belong to followers, even while the
+        // player is inside the main formation or leading a Follow Me order.
         bool running=native_sprint_requested133(input)&&reinterpret_cast<UnitRunAllowed>(base+0x15cb80)(reinterpret_cast<void*>(unit));
         auto config=locomotion_config();float factor=field<float>(unit,0x22c);
         float walk_factor=field<float>(base,0x18d1c80+0x5c),run_factor=field<float>(base,0x18d1ce0+0x5c);
@@ -64,7 +40,6 @@ static bool read_native_movement(unsigned input,float& speed,float& turn_rate){
         float walk=float(raw_walk*factor)*walk_factor;
         speed=running?float(raw_run*factor)*run_factor:walk;
         if(!std::isfinite(walk)||!std::isfinite(speed)||walk<0||speed<0||walk>100||speed>100)return false;
-        match_formation_pace72(running,walk,speed);
         // Exact native UTF-16 entity keys and DB values were read back from the
         // current infantry. Config+6c stores turn_speed converted to radians/s.
         // Read this soldier's configuration, never substitute another unit's rig.
@@ -77,52 +52,74 @@ static bool read_native_movement(unsigned input,float& speed,float& turn_rate){
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 
-#include "rapid_pace136.h"
-
-static void match_formation_run91(uintptr_t actor,unsigned input,Intent direction,float& speed){
-    // Follow Me uses the native run target to lead the formation. Reading
-    // back its followers here would feed the old slower pace into that order.
-    if(state->follow||!(input&RUN)||(!direction.x&&!direction.z))return;
-    __try{
-        if(rapid_advance_active132()||
-           !reinterpret_cast<UnitRunAllowed>(base+0x15cb80)(reinterpret_cast<void*>(unit)))return;
-        const auto main=field<uintptr_t>(unit,0xb9c);
-        if(!squad_registered130(main,unit,environment))return;
-        const float radius=field<float>(main,0x670);
-        if(!std::isfinite(radius)||radius<=0||radius>1024)return;
-        const auto count=field<unsigned>(unit,0x2bc);
-        const auto roster=field<uintptr_t>(unit,0x2c0);
-        if(!roster||count<3||count>2000)return;
-        const float x=field<float>(actor,0x48),z=field<float>(actor,0x50);
-        const auto surface=field<uintptr_t>(actor,0x10);
-        // 3da2a0 shows per-soldier running adjustments beyond 18b310.
-        // Compare actual planar travel of nearby, co-directional runners on
-        // matching ground. Local grade, braking and collision stay native.
-        float paces[32]{};
-        unsigned valid=0;
-        const unsigned probes=std::min(count,32u);
-        for(unsigned i=0;i<probes;++i){
-            const auto rider=field<uintptr_t>(roster,(i*count/probes)*sizeof(uintptr_t));
-            uintptr_t peer{};
-            float observed{};
-            if(!rapid_peer_speed136(rider,observed,&peer)||
-               field<uintptr_t>(peer,0x3b4)!=main||field<unsigned>(peer,0x244)!=1||
-               field<uintptr_t>(peer,0x688)||field<uintptr_t>(peer,0x18)||
-               field<uintptr_t>(peer,0x10)!=surface||field<unsigned>(peer,0x1b4)!=state->ground_type)continue;
-            const float dx=field<float>(peer,0x48)-x,dz=field<float>(peer,0x50)-z;
-            const float along=field<float>(peer,0x8c)*direction.x+field<float>(peer,0x94)*direction.z;
-            const float grade=field<float>(peer,0x1b8)-state->terrain_grade;
-            if(!(dx*dx+dz*dz<=radius*radius)||!(std::fabs(grade)<=.05f)||
-               !(along>=observed*.9f))continue;
-            paces[valid++]=observed;
+// 366a10 publishes completed horizontal velocity at +8c/+94. That rate
+// already includes surface, fatigue and slope. Never multiply it by a
+// second soldier's local penalties. Keep the local rate when no same-gait
+// rank is advancing, and never let a regroup or charge choose our gait.
+static float marching_speed199(uintptr_t battle,uintptr_t formation,uintptr_t actor,
+                               Intent direction,bool running,float factor,float personal){
+    __try {
+        if(!(personal>0&&personal<=100&&factor>0&&std::isfinite(factor)))return personal;
+        const auto squad=field<uintptr_t>(formation,0xb9c);
+        const bool registered=squad_registered130(squad,formation,battle);
+        // The native roster survives temporary squad detachment. Mounted
+        // units list riders there, so use the original squad for horses.
+        const auto count=field<unsigned>(formation,0x2bc);
+        const bool roster=count>1&&count<=1000&&field<uintptr_t>(formation,0x2c0)&&
+            actor152::human(base,field<uintptr_t>(actor,0));
+        if(!roster&&!registered)return personal;
+        const auto list=roster?formation+0x2bc:squad+0x18;
+        const auto total=field<unsigned>(list,0),rows=field<uintptr_t>(list,4);
+        if(!rows||!total||total>1000)return personal;
+        const auto config=field<uintptr_t>(actor,0x20c);
+        const float nominal=personal/factor;
+        if(!(nominal>0&&nominal<=100))return personal;
+        // 18b310 and 1bd930: squad alignment may legitimately exceed
+        // individual speed. Large increases require native order support.
+        float ordered=nominal;
+        if(registered){
+            const float scale=field<float>(formation,0xbb0)*field<float>(squad,0x2774);
+            if(scale>1&&scale<=1.4f)ordered=nominal*scale;
         }
-        if(valid<3||field<unsigned>(unit,0x2bc)!=count||field<uintptr_t>(unit,0x2c0)!=roster||
-           field<uintptr_t>(unit,0xb9c)!=main)return;
-        std::sort(paces,paces+valid);
-        speed=paces[valid/2];
-    }__except(EXCEPTION_EXECUTE_HANDLER){}
+        float rates[21]{};
+        const unsigned size=std::min(total,21u);
+        unsigned n=0,others=0;
+        for(unsigned i=0;i<size;++i){
+            const auto peer=field<uintptr_t>(rows,(i*total/size)*4);
+            if(!peer||peer==actor)continue;
+            ++others;
+            if(field<uintptr_t>(peer,0x214)!=formation||field<uintptr_t>(peer,0x28)!=battle||
+               (!roster&&field<uintptr_t>(peer,0x3b4)!=squad)||
+               field<uintptr_t>(peer,0x20c)!=config||field<unsigned char>(peer,0xf0)!=1||
+               field<uintptr_t>(peer,0x18)||field<uintptr_t>(peer,0x688)||
+               field<unsigned>(peer,0x244)!=unsigned(running))continue;
+            const float x=field<float>(peer,0x8c),z=field<float>(peer,0x94);
+            const float cap=field<float>(peer,0x110);
+            if(!std::isfinite(x)||!std::isfinite(z)||!(cap>0&&cap<=100))continue;
+            const float actual=std::hypot(x,z);
+            // A rank fans out on bends and uneven ground. Its members
+            // need not track the camera direction to within a few degrees.
+            if(!(actual>0&&actual<=100&&x*direction.x+z*direction.z>=.5f*actual))continue;
+            const float rate=std::min(actual,cap);
+            if(rate>std::max(nominal*1.10f,ordered+.001f))continue;
+            rates[n++]=rate;
+        }
+        if(!n||n<std::min(others,3u)||n<=others/2||
+           field<unsigned>(list,0)!=total||field<uintptr_t>(list,4)!=rows||
+           field<uintptr_t>(formation,0xb9c)!=squad)return personal;
+        std::sort(rates,rates+n);
+        const float median=.5f*(rates[(n-1)/2]+rates[n/2]);
+        return std::max(personal,median);
+    }__except(EXCEPTION_EXECUTE_HANDLER){return personal;}
 }
 
+#include "rapid_pace136.h"
+
+static void replay_record_motion147(uintptr_t actor,float x,float z,uint16_t facing);
+static void apply_native_intent147(uintptr_t actor,float x,float z,uint16_t facing){
+    const float target[2]={x,z};
+    reinterpret_cast<NativeIntent>(base+0x3936f0)(reinterpret_cast<void*>(actor),target,facing);
+}
 static bool issue_native_intent(uintptr_t actor,const Intent& intent,unsigned bearing){
     float x=field<float>(actor,0x48),z=field<float>(actor,0x50);
     float target[2]={x+intent.x,z+intent.z};
@@ -137,5 +134,7 @@ static bool issue_native_intent(uintptr_t actor,const Intent& intent,unsigned be
     state->native_intent_x=field<float>(actor,0xd8);state->native_intent_z=field<float>(actor,0xe0);
     if(state->native_intent_flag!=1||!std::isfinite(state->native_intent_magnitude)||
         !std::isfinite(state->native_intent_x)||!std::isfinite(state->native_intent_z))return false;
-    ++state->native_intent_calls;return true;
+    ++state->native_intent_calls;
+    replay_record_motion147(actor,target[0],target[1],static_cast<uint16_t>(heading));
+    return true;
 }

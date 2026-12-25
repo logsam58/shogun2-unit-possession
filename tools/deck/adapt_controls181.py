@@ -33,13 +33,6 @@ def generate(snapshot):
   .replace('static bool overlay_key106(', '#include "../../../deck/overlay_gate181.h"\nstatic bool overlay_key106(')
   .replace('    auto key=frame.key;', '    auto key=frame.key;\n    if(layer==4&&key.lease==188&&!key.actor&&!key.unit)return deck_help_gate188();\n    if(layer==overlay106::HUD&&key.lease==186&&!key.actor&&!key.unit)return deck_header_gate186();')
   .replace('            deck175::poll(self_module);','            if(device192::enabled()&&focus)capture_weapon_mouse(GetForegroundWindow());\n            deck175::poll(self_module);')
-  .replace('                if(down(VK_SHIFT))input|=RUN;',
-   '                if(down(VK_SHIFT))input|=RUN;\n'
-   '                if(state->follow){\n'
-   '                    deck181::Sample pace;\n'
-   '                    if(deck181::read_sample(GetCurrentProcessId(),pace)&&deck181::controller_held(pace,deck183::WalkPace)&&\n'
-   '                       pace.lease==state->lease_generation&&pace.actor==state->actor_id&&pace.unit==state->unit_id)input|=WALK_OVERRIDE;\n'
-   '                }')
   .replace('static void mouse_look101(int dx,int dy,','static void mouse_look101(float dx,float dy,')
   .replace('            const bool gameplay214=focus&&!native_modal214();',
    '            deck181::Sample pointer_sample181;\n'
@@ -48,8 +41,7 @@ def generate(snapshot):
    '            if(campaign_pointer181)InterlockedExchange(&state->release,1);\n'
    '            const bool gameplay214=focus&&!campaign_pointer181&&!native_modal214();')
   .replace('if(gameplay214&&state->mode==POSSESSED&&!state->release&&!state->stop){',
-   'if(gameplay214&&state->mode==POSSESSED&&!state->release&&!state->stop&&\n'
-   '               (!device192::enabled()||deck175::possession_cursor181())){')
+   'if(gameplay214&&possession_pointer184(input_window)){')
   .replace('mouse_look101(dx,dy,input,elapsed);','const auto deck_look201=deck175::controller181::look201.take();\n                        if(!device192::enabled()||dx||dy||deck_look201.x||deck_look201.y||(input&(TURN_LEFT|TURN_RIGHT)))mouse_look101(float(dx)+deck_look201.x,float(dy)+deck_look201.y,input,elapsed);'))
  # The exact owned-camera guard precedes the new analog integration. PC mouse,
  # trackpad still takes its existing consumer and sensitivity path.

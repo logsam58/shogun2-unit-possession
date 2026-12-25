@@ -1,10 +1,11 @@
 #include "adapter.cpp"
 static uintptr_t fixture_projectile81;static bool fixture_kneel81=true;
 static unsigned fixture_changes81,fixture_mode81;
+static bool fixture_refuse194;
 static void* __fastcall fixture_projectile_get81(void*,void*){return reinterpret_cast<void*>(fixture_projectile81);}
 static bool __fastcall fixture_ability81(void*,void*,unsigned id){return id==57&&fixture_kneel81;}
 static void __fastcall fixture_stop81(void*,void*){}
-static void __fastcall fixture_change81(void* actor,void*,unsigned mode,unsigned,unsigned){++fixture_changes81;fixture_mode81=mode;field<unsigned>(reinterpret_cast<uintptr_t>(actor),0x1f0)=mode;}
+static void __fastcall fixture_change81(void* actor,void*,unsigned mode,unsigned,unsigned){++fixture_changes81;if(fixture_refuse194)return;fixture_mode81=mode;field<unsigned>(reinterpret_cast<uintptr_t>(actor),0x1f0)=mode;}
 static void jump81(unsigned char* destination,const void* target){destination[0]=0xe9;auto relative=uint32_t(reinterpret_cast<uintptr_t>(target)-reinterpret_cast<uintptr_t>(destination)-5);memcpy(destination+1,&relative,4);}
 int main(){void* memory=nullptr;try{
     memory=VirtualAlloc(nullptr,0x1d88000,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);require(memory!=nullptr,"Fixture allocation failed");base=reinterpret_cast<uintptr_t>(memory);
@@ -24,10 +25,62 @@ int main(){void* memory=nullptr;try{
     for(unsigned i=0;i<4;++i){auto r=reinterpret_cast<uintptr_t>(records.data()+i*8);field<unsigned>(r,0)=ids[i];field<uintptr_t>(r,4)=reinterpret_cast<uintptr_t>(asset_bytes.data());clips[ids[i]]=r;}
     original_change=reinterpret_cast<ChangeState>(&fixture_change81);
     equipment_requests81={42,0,0,true};require(equipment_prepare_motion81()&&equipment_crouch_supported81&&fixture_mode81==9,"Ctrl failed to select native kneeling posture");
+    state->input=LEFT|RUN;
+    require(!equipment_prepare_motion81()&&fixture_mode81==8&&foot_aim_exit203(possessed,8)&&personal_sneak173(),
+        "Moving did not free kneeling posture for sneak");
+    require(walk_only173()&&personal_travel_input91(state->input,walk_only173(),false)==LEFT,
+        "Crouched movement inherited a sprint");
+    state->aiming=1;
+    for(unsigned pose:{0u,2u,1u}){
+        state->input=LEFT;
+        state->aim_pose=pose;
+        state->fire_request=1;
+        const auto before=fixture_changes81;
+        require(!equipment_prepare_motion81(),"Walking aim unexpectedly knelt");
+        state->input=0;
+        require(!equipment_prepare_motion81()&&state->fire_request==1&&state->aim_pose==pose&&
+            fixture_changes81==before,"Stopping during aim discarded the click or restarted the pose");
+    }
+    state->aiming=0;
+    require(equipment_prepare_motion81()&&fixture_mode81==9&&!state->fire_request,"Aim release failed to cancel and resume held kneel");
+    state->weapon_phase=WEAPON_RELOAD;state->input=FORWARD|RUN;
+    require(equipment_prepare_motion81()&&walk_only173()&&manual_translation173(state->input)&&fixture_mode81==9,
+        "Walking interrupted a committed kneeling reload");
+    state->input=0;
+    std::cout<<"PASS 173: held kneel, moving sneak, stationary return and reload ownership.\n";
     unsigned changes=fixture_changes81;state->weapon_phase=WEAPON_DRAW;equipment_requests81.ctrl=false;
     require(equipment_prepare_motion81()&&fixture_changes81==changes,"Ctrl release interrupted committed shot");
     state->weapon_phase=0;require(!equipment_prepare_motion81()&&fixture_mode81==8,"Ctrl release failed to stand");
     field<unsigned>(possessed,0x1f0)=9;require(!equipment_prepare_motion81()&&fixture_mode81==8,"Native unit kneeling left personal walking in a kneeling pose");
+    // A stationary rifleman can crouch after raising. No order is issued
+    // and the formation's ability, ammunition and melee flag remain intact.
+    const auto before194=unit_bytes;
+    state->aiming=1;state->aim_pose=AIM_READY;field<unsigned>(possessed,0x1f0)=14;
+    equipment_requests81.ctrl=true;changes=fixture_changes81;
+    for(auto offset:{0x18,0x688}){
+        field<uintptr_t>(possessed,offset)=unit;
+        require(!equipment_prepare_motion81()&&fixture_changes81==changes&&state->aim_pose==AIM_READY,
+                "Kneel overwrote protected action");
+        field<uintptr_t>(possessed,offset)=0;
+    }
+    require(equipment_prepare_motion81()&&fixture_mode81==9&&!state->aim_pose,"Kneel ignored while holding aim");
+    field<unsigned>(possessed,0x1f0)=15;state->aim_pose=AIM_READY;changes=fixture_changes81;
+    require(equipment_prepare_motion81()&&fixture_changes81==changes&&state->aim_pose==AIM_READY,
+            "Kneeling hold restarted");
+    equipment_requests81.ctrl=false;state->fire_request=1;
+    require(equipment_prepare_motion81()&&fixture_changes81==changes&&state->fire_request,
+            "Crouch release consumed an early shot");
+    state->fire_request=0;
+    require(!equipment_prepare_motion81()&&fixture_mode81==8,"Standing aim release failed");
+    state->aiming=0;equipment_requests81.ctrl=true;fixture_refuse194=true;
+    require(!equipment_prepare_motion81()&&!equipment_crouch81,"Rejected stance published");
+    fixture_refuse194=false;
+    require(equipment_prepare_motion81()&&fixture_mode81==9,"Rejected stance was never retried");
+    field<unsigned>(possessed,0x1f0)=8;
+    require(equipment_prepare_motion81()&&field<unsigned>(possessed,0x1f0)==9,"Unit standing overrode crouch");
+    equipment_requests81.ctrl=false;
+    require(!equipment_prepare_motion81()&&unit_bytes==before194,"Personal kneel altered unit state");
+    std::cout<<"PASS 194: held aim, pending shot, blocked or displaced stance, unchanged formation.\n";
     fixture_kneel81=false;equipment_requests81.ctrl=true;changes=fixture_changes81;
     require(!equipment_prepare_motion81()&&!equipment_crouch_supported81&&fixture_changes81==changes,"Locked kneeling ability granted");fixture_kneel81=true;
     auto reload=clips[138];clips[138]=0;require(!equipment_prepare_motion81()&&!equipment_crouch_supported81,"Missing kneel reload accepted");clips[138]=reload;

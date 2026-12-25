@@ -1,27 +1,34 @@
-# Developer guide
+# Developer documentation
 
-**[Playing the mod? Start with installation and controls.](../README.md)**
+[Regular 200](../README.md) combines PC and Steam Deck support, experimental campaign multiplayer and single-player land replays. Start with the [build guide](../BUILD_STEAM_DECK.md) and [version record](STATUS.md). Numbered filenames reflect development history.
 
-The same source builds the PC and Steam Deck runtime. [Version status](STATUS.md) distinguishes the source on `main`, the verified Workshop download and historical tags.
+## Reading path
 
-## Start here
-
-| I want to… | Open |
+| Task | Start with |
 | --- | --- |
-| Find a component | [Source map](../SOURCE_MAP.md) · [Native entry points](../native/README.md) |
-| Understand the runtime | [Architecture](ARCHITECTURE.md) · [Ownership and native interfaces](public-release/NATIVE_CONTRACTS.md) |
-| Build or test a change | [Current build instructions](../BUILD_STEAM_DECK.md) · [Dependencies](LOCAL_DEPENDENCIES.md) · [Tool guide](../tools/README.md) |
-| Track a regression | [Changelog](../CHANGELOG.md) · [Validation](../VALIDATION.md) · [Known issues](KNOWN_ISSUES.md) |
-| Submit a change | [Contributing](../CONTRIBUTING.md) · [Git workflow](GIT_GUIDE.md) |
+| Understand startup and component boundaries | [Architecture](ARCHITECTURE.md) |
+| Find the active implementation | [Source map](../SOURCE_MAP.md), [native source guide](../native/README.md) |
+| Build or run offline checks | [Build and test](../BUILD_AND_TEST.md), [dependencies](LOCAL_DEPENDENCIES.md) |
+| Find a developer command | [Tool guide](../tools/README.md) |
+| Change a hook, protocol or ownership guard | [Native contracts](public-release/NATIVE_CONTRACTS.md) |
+| Regenerate tables or resource metadata | [Derived data](public-release/DERIVED_DATA.md), [resource pipeline](public-release/RESOURCES.md) |
+| Understand what has actually been tested | [Validation](../VALIDATION.md) |
+| Report or investigate a bug | [Known issues](KNOWN_ISSUES.md), [contribution guide](../CONTRIBUTING.md) |
+| Prepare a future release | [Release procedure](public-release/RELEASING.md), [provenance](public-release/PROVENANCE.md) |
 
-## Follow a feature into the code
+## Current references and historical evidence
 
-- **Possession** starts in the [adapter](../native/outputs/shogun2-accuracy90-preview/src/adapter.cpp). See [formation detachment and return](../native/outputs/shogun2-accuracy90-preview/src/unit_detach130.h) for wall exits and [command input](../native/outputs/shogun2-accuracy90-preview/src/command_input100.h) for unit orders.
-- **Deck controls** run through [Steam Input](../native/deck/steam_input174.h), [battle handling](../native/deck/battle181.h) and [Remote Play](../native/deck/remote_input155.h). The [deployment test](../tools/deck/verify_deployment170.cpp) covers transitions.
-- **UI and combat prompts** use separate [HUD](../native/outputs/shogun2-ammunition83-preview/hud-src/hud.cpp) and [melee](../native/outputs/shogun2-authentic-hud80-preview/qte-src/playable_runtime.cpp) components. See [resources](public-release/RESOURCES.md) and [generated tables](public-release/DERIVED_DATA.md) for their inputs.
+[Status](STATUS.md), [release identity](current-release.json), and the current
+[release notes](../CHANGELOG.md) describe the shipped behavior. Validation
+receipts record finite checks, not blanket stability claims.
 
-## Releases and history
+[Release engineering](public-release/README.md) separates maintained design
+references from earlier plans and test records. [Development history](development/README.md)
+explains the Test/Diagnostics notebooks, and [release history](releases/README.md)
+indexes earlier product versions. Historical instructions, machine paths,
+pending approvals, and statements such as "current build" apply to their
+recorded session only. They do not authorize actions or override current guides.
 
-Use [build identifiers](current-release.json), [release engineering](public-release/README.md) and [provenance](public-release/PROVENANCE.md) when preparing an update.
-
-The [development notebooks](development/README.md) and [release notes](releases/README.md) retain evidence for earlier builds. Dates, paths and instructions in those records belong to the named build. Preserve their locations so older links and recorded hashes remain useful.
+Keep historical paths stable: source includes, fixtures, receipts and recorded
+hashes refer to them. The curated source ZIP omits the full development notebook
+and older release notes; the history indexes link back to the repository.

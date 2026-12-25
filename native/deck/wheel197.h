@@ -68,17 +68,19 @@ void draw_commander(Gdiplus::Graphics& g,const Assets& assets,float width,float 
   wchar_t name[16]{};
   const bool all=id==commander76::army_sector;
   const unsigned bit=all?0:id==commander76::unit_sector?commander76::unit_bit:1u<<(id-commander76::first_group);
-  const bool ai=all?(status.flags&(commander76::ArmyAI|commander76::ArmyMixed))!=0:(status.ai&bit)!=0;
+  const bool mixed=all&&available&&(status.flags&commander76::ArmyMixed);
+  const bool ai=all?(status.flags&commander76::ArmyAI)!=0:(status.ai&bit)!=0;
   const wchar_t* label=L"Unit";
   if(all)label=L"All";
   else if(id>=commander76::first_group){
    swprintf_s(name,L"Group %d",id-commander76::first_group+1);label=name;
   }
   text(label,RectF(cx-44*s,cy-25*s,88*s,24*s),17*s,Color(255,45,31,21));
-  const RectF badge(cx-25*s,cy+2*s,50*s,23*s);
-  SolidBrush fill(!available?Color(255,85,77,65):ai?Color(255,123,44,33):Color(255,39,76,67));
+  const float half_width=(mixed?32.f:25.f)*s;
+  const RectF badge(cx-half_width,cy+2*s,2*half_width,23*s);
+  SolidBrush fill(!available?Color(255,85,77,65):mixed?Color(255,115,77,24):ai?Color(255,123,44,33):Color(255,39,76,67));
   g.FillRectangle(&fill,badge);
-  text(!available?L"-":ai?L"AI":L"You",badge,15*s,Color(255,255,249,231));
+  text(!available?L"-":mixed?L"Mixed":ai?L"AI":L"You",badge,15*s,Color(255,255,249,231));
  }
  const float medallion=inner-6*s;
  GraphicsPath center;center.AddEllipse(x-medallion,y-medallion,medallion*2,medallion*2);

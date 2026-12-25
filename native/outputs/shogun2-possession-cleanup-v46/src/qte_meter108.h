@@ -1,7 +1,7 @@
 #pragma once
 // Included inside hud80 after Assets/panel/text/mouse_image, for both the real
 // QTE runtime and full HUD previews. No gameplay/timeline state is modified.
-inline void qte_meter(Graphics& g,const Assets& a,float x,float y,const qte::Snapshot& s){
+inline void qte_meter(Graphics& g,const Assets& a,float x,float y,const qte::Snapshot& s,bool submitted=false){
     if(!s.active)return;
     panel(g,a,RectF(x-150,y-32,300,64));
     constexpr float span=hudlayout108::qte_span,height=20.f;
@@ -19,7 +19,7 @@ inline void qte_meter(Graphics& g,const Assets& a,float x,float y,const qte::Sna
     SolidBrush time_track(Color(255,127,111,82)),remaining(Color(255,71,59,40));
     g.FillRectangle(&time_track,left,y+19,span,3.f);
     g.FillRectangle(&remaining,left,y+19,span*std::clamp(qte::response_remaining(s)/float(qte::response_deadline(s)),0.f,1.f),3.f);
-    mouse_image(g,RectF(x-32,y+42,64,88),qte::attacking(s.action),s.result==qte::Result::Pending);
+    mouse_image(g,RectF(x-32,y+42,64,88),qte::attacking(s.action),s.result==qte::Result::Pending&&!submitted);
     if(s.result==qte::Result::Canceled){
         RectF banner(x-135,y-19,270,38);GraphicsPath shape;round_rect(shape,banner,3);
         SolidBrush backing(Color(248,48,37,25));Pen trim(Color(255,193,164,108),1.5f);

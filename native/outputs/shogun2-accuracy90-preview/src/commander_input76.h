@@ -4,6 +4,10 @@
 #include "../../../deck/commander_display76.h"
 #include "../../shogun2-possession-cleanup-v46/src/hud_layout108.h"
 
+// The window/camera thread owns game UI calls and consumes requests.
+// The sampler and overlay worker see only copied, short-lived state.
+namespace deck181 { struct Output; }
+
 static commander76::Battle commander_battle76() {
     __try {
         if (!commander76::installed || !enabled || !state || !state->ready || state->stop)
@@ -13,7 +17,7 @@ static commander76::Battle commander_battle76() {
         const auto environment = field<uintptr_t>(root, 0x110);
         const auto common = environment ? field<uintptr_t>(environment, 8) : 0;
         const auto simulation = common ? field<uintptr_t>(common, 0xb4) : 0;
-        if (!simulation || field<uintptr_t>(environment, 0x28248) ||
+        if (!simulation || (field<uintptr_t>(environment, 0x28248) && !commander76::ready181(environment)) ||
             field<unsigned char>(environment, 0x28254)) return {};
         const auto phase = field<unsigned>(simulation, 0x14);
         return phase >= 5 && phase <= 8 ? commander76::Battle{environment, common, simulation} : commander76::Battle{};
@@ -69,7 +73,13 @@ struct CommanderInput76 {
     commander76::OrderClicks order_clicks;
     uint64_t right_cancelled_at{}, left_confirmed_at{};
     unsigned wheel_generation{};
-    struct Event { UINT message; WPARAM key; LPARAM flags; commander76::UnitOrder order; };
+    // L1 can go up before the AI hands back the formation. Store the
+    // synthetic source and its release with the queued press on this thread.
+    bool deck_q_down{};
+    struct Event {
+        UINT message; WPARAM key; LPARAM flags; commander76::UnitOrder order;
+        bool deck_q{}, released{};
+    };
     Event pending[12]{};
     unsigned count{}, generation{}, feedback_lease{};
     commander76::OrderFeedback feedback;
@@ -106,6 +116,7 @@ static void commander_order101(HWND window,commander76::UnitOrder order){
        !keyboard_fps84()||GetCurrentThreadId()!=state->window_thread||dead_view()||charge_input_locked146())return;
     auto& input=commander_input76;
     const auto info=commander76::exchange.state();
+    if(info.network181 && input.count && input.generation!=state->lease_generation)input.count=0;
     if(!input.count&&(!info.formation||order.sector==3)){
         command_window_wheel101(order);
         return;
@@ -328,14 +339,28 @@ static bool commander_window76(HWND window, UINT message, WPARAM key, LPARAM fla
     if (pointer && input.pending[input.count - 1].message == WM_MOUSEMOVE)
         --input.count;
     if (input.count == 12) return true;
-    input.pending[input.count++] = {message, key, flags};
-    if (info.formation) commander76::exchange.take_for_order();
+    input.pending[input.count++] = {message, key, flags, {},
+        input.deck_q_down && key == 'Q' && down};
+    // Movement updates placement only. A deliberate press may retry an
+    // expired recall. The sender coalesces requests still in flight.
+    if (info.formation && (!info.network181 || (down && !pointer)))
+        commander76::exchange.take_for_order();
     return true;
 }
 static void commander_wake76(HWND window) {
     auto& input = commander_input76;
     if (window != input_window || !state) return;
     const auto battle = commander_battle76();
+    // A player can already be walking when the last peer negotiates the
+    // shared action channel. Adopt that same lease on the window thread.
+    if (battle.environment && network_actor_active() && state->mode == POSSESSED &&
+        !state->release && !commander76::exchange.state().possessed && network_owner181()) {
+        const auto& id = possession_lease.identity;
+        if (id.environment == battle.environment && id.common == battle.common && id.phase == battle.simulation)
+            commander76::exchange.enter({id.environment, id.common, id.phase, id.unit, id.unit_id});
+    }
+    if (commander76::retry181 || (commander76::exchange.state().network181 &&
+        commander76::exchange.pending(commander76::exchange.wanted()))) commander76::flush181();
     if (battle.environment) {
         const auto returned = commander76::exchange.pending_ungroup(battle);
         for (unsigned i = 0; i < returned.count; ++i)
@@ -356,7 +381,13 @@ static void commander_wake76(HWND window) {
     for (unsigned i = 0; i < count; ++i) {
         const auto event = input.pending[i];
         if(event.order.sector>=0)command_window_wheel101(event.order);
-        else command_window100(window, event.message, event.key, event.flags);
+        else if(event.deck_q){
+            if(command_key_held100 & command100::key_bit('Q')) continue;
+            command_window100(window,WM_KEYDOWN,'Q',0);
+            deck_owns_q171=(command_key_held100 & command100::key_bit('Q'))!=0;
+            if(event.released && deck_owns_q171)
+                command_window100(window,WM_KEYUP,'Q',0);
+        }else command_window100(window, event.message, event.key, event.flags);
     }
 }
 

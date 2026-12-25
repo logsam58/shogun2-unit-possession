@@ -47,6 +47,17 @@ static bool death_camera_update156(uintptr_t);
 static bool __fastcall camera_update104(void* camera,void*,float time,float interpolation){
     bool owned=false;
     __try{owned=state&&state->mode==POSSESSED&&camera_owned(reinterpret_cast<uintptr_t>(camera));}__except(EXCEPTION_EXECUTE_HANDLER){}
+    if(!owned&&state&&state->mode==POSSESSED&&!dead_view()&&!camera_cancel_held190()){
+        const auto result=retain197::reconcile(uintptr_t(camera),true);
+        if(result==retain197::Result::wait){
+            // Hold the last numeric view. Calling 325ca0 here would choose the
+            // first remaining holder and publish that soldier as our subject.
+            remember_rts_subject197();
+            InterlockedIncrement(&retain197::waits);
+            return true;
+        }
+        owned=result==retain197::Result::restored;
+    }
     if(!owned)return original_camera_update104(camera,time,interpolation);
     // A proved death consumes only captured numeric poses. Calling the native
     // roster selector here can return false or move to another living soldier.

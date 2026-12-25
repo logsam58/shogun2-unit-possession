@@ -82,6 +82,12 @@ int main(){try{
     require(std::filesystem::remove(folder),"Card fixture root cleanup");
     put_role(phase,0x14,5u);telemetry.mode=POSSESSED;
     require(measured()&&display.native_card217&&display.native_card217->pixels[2]==73,"Possession did not display preloaded custom card");++checks;
+    // A battle change can leave the land camera and telemetry visible
+    // briefly. A fleet transition must not reuse the preceding unit card.
+    put_role(root,0x540,1u);preload_cards();
+    require(card_preload.units.empty()&&!measured(),"Land HUD active during a sea battle");++checks;
+    put_role(root,0x540,0u);preload_cards();
+    require(card_preload.units.size()==1&&measured(),"Land HUD did not resume");++checks;
     put_role(phase,0x14,4u);preload_cards();
     require(card_preload.units.empty(),"Previous roster persisted outside battle");++checks;
     VirtualFree(image,0,MEM_RELEASE);printf("PASS production HUD measurement: 10 roles, %u checks\n",checks);return 0;

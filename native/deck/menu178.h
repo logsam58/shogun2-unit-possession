@@ -9,8 +9,15 @@ struct Menu178 {
     deck174::Normalizer normalizer;
     deck174::Vec2 pad{},scroll_pad{};bool seeded{},scroll_seeded{},left{},right{};
     uint64_t previous_us{};deck190::SteadyClick click;bool cancel_triggers{};
+    // Cancel only the old panel's drag. Keep the normalizer armed so touch
+    // motion still works while Menu or a trigger is held across the change.
+    template<class Host>void cancel_gesture(Host& host,bool shortcut_down=false){
+        host.release_owned(left||shortcut_down,right);
+        left=right=seeded=scroll_seeded=false;previous_us=0;click.reset();
+        cancel_triggers=true;host.reset_cursor();
+    }
     template<class Host>void release(Host& host){
-        host.release_owned(left,right);left=right=seeded=scroll_seeded=false;previous_us=0;normalizer.reset();click.reset();cancel_triggers=false;host.reset_cursor();
+        cancel_gesture(host);normalizer.reset();cancel_triggers=false;
     }
     template<class Host>bool sample(const deck174::Frame& frame,uint64_t now,const deck174::Config& config,Host& host,bool& back){
         back=false;deck174::Edges edge;
@@ -19,8 +26,7 @@ struct Menu178 {
         if(edge.down&deck174::bit(Button::B)){
             // Keep edge history: resetting it here requires all OTHER controls
             // to return to neutral before B can work again.
-            host.release_owned(left,right);left=right=seeded=scroll_seeded=false;
-            previous_us=0;click.reset();cancel_triggers=true;host.reset_cursor();back=true;return true;
+            cancel_gesture(host);back=true;return true;
         }
         float dt=previous_us&&now>=previous_us?float(std::min<uint64_t>(now-previous_us,50000))*.000001f:0;previous_us=now;
         auto stick=deck174::deadzone(frame.left_stick,config.left_deadzone);
@@ -28,7 +34,11 @@ struct Menu178 {
         float dy=(stick.y*.55f+float(held(Button::Up)-held(Button::Down))*.3f)*dt;
         bool want_left=(left?frame.left_trigger>config.trigger_release:frame.left_trigger>=config.trigger_press)||held(Button::A);
         bool want_right=right?frame.right_trigger>config.trigger_release:frame.right_trigger>=config.trigger_press;
-        if(cancel_triggers){if(!want_left&&!want_right)cancel_triggers=false;want_left=want_right=false;}
+        if(cancel_triggers){
+            if(frame.left_trigger<=config.trigger_release&&frame.right_trigger<=config.trigger_release&&
+               !held(Button::A))cancel_triggers=false;
+            want_left=want_right=false;
+        }
         const bool pin=want_left&&(held(Button::L3)||held(Button::L5)||held(Button::L4));
         auto movement=click.sample(frame.right_pad,held(Button::RightPadTouch),want_left||want_right,pin);
         dx+=movement.x*.6f;dy+=movement.y*.6f;

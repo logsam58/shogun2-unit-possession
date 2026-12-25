@@ -68,6 +68,7 @@ extern "C" __declspec(dllexport) uint32_t __cdecl PossessionMeleeCommitment63(co
     if(request->phase!=melee60::Off&&request->pid!=GetCurrentProcessId())return 0;
     melee60::publish(melee_channel,*request);
     if(state&&request->phase!=melee60::Off){
+        attack_press174.clear();
         InterlockedExchange(&state->aiming,0);InterlockedExchange(&state->fire_request,0);
         InterlockedExchange(&state->weapon_phase,0);state->aim_pose=0;
     }

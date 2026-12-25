@@ -20,6 +20,12 @@ static bool sample_native_grade(uintptr_t,Intent,float,float& grade,float& facto
 // fixture executes the original native unit gait selector itself.
 static int selected_gait135=-1;
 static bool native_sprint_requested133(unsigned input){return selected_gait135<0?(input&RUN)!=0:selected_gait135!=0;}
+// The full adapter resolves equipment and aim ownership. Supply the same
+// resolved walk restriction here, alongside the existing native gait fixture.
+static bool fixture_walk_only173;
+static bool walk_only173(){return fixture_walk_only173;}
+static bool network_fixture175;
+static bool network_actor_active(){return network_fixture175;}
 #include "native_fatigue.h"
 static unsigned native_updates;
 static void __fastcall synthetic_native_update(void* object,void*){
@@ -98,6 +104,13 @@ int main(){void* memory=nullptr;bool initialized=false;try{
         require(!fatigue_owner,"Fatigue ownership must remain scoped");
     };
     for(unsigned i=0;i<1000;++i){check(0,3,-8);check(FORWARD,-8,0);check(FORWARD|RUN,-8,6);check(FORWARD|RUN,3,6,true);check(FORWARD,8,8,true);}
+    fixture_walk_only173=true;
+    state->follow=1;
+    check(FORWARD|RUN,3,3,true);
+    require(state->fatigue_action_mode==1,"Walking reload charged sprint fatigue");
+    check(LEFT|RUN,8,8,true);
+    require(state->fatigue_action_mode==1,"Follow forced a sprint during aim");
+    state->follow=0;fixture_walk_only173=false;
     selected_gait135=1;check(FORWARD,-8,6); // Native Rapid order runs without Shift.
     selected_gait135=0;check(FORWARD|RUN,-8,0); // Shift cannot override native walk.
     selected_gait135=-1;
@@ -118,6 +131,11 @@ int main(){void* memory=nullptr;bool initialized=false;try{
     field<int>(possessed,0x400)=15;field<float>(possessed,0x1b8)=-.3f;call(reinterpret_cast<void*>(possessed));
     require(field<int>(possessed,0x404)==15&&field<float>(possessed,0x408)==-.3f,"Rider cannot receive duplicate horse movement costs");
     possession_lease.identity.mount=0;possession_lease.identity.mount_id=0;
+    network_fixture175=true;
+    require(!fatigue_owned(possessed),"Online possession claimed personal fatigue");
+    field<int>(possessed,0x400)=12;call(reinterpret_cast<void*>(possessed));
+    require(field<int>(possessed,0x404)==12&&!fatigue_owner,"Online movement replaced native fatigue");
+    network_fixture175=false;
     grade_valid=false;field<int>(possessed,0x400)=3;call(reinterpret_cast<void*>(possessed));
     require(field<int>(possessed,0x404)==3&&!fatigue_owner&&state->fatigue_errors==1,"Invalid grade must retain native fatigue");
     field<unsigned char>(possessed,0xf0)=0;field<int>(possessed,0x400)=11;call(reinterpret_cast<void*>(possessed));

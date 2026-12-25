@@ -58,7 +58,14 @@ static bool read_native_speed_modifiers(uintptr_t actor,unsigned input,float bas
         factor=surface_factor*fatigue_factor;++state->speed_modifier_queries;return true;
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
-static bool apply_native_speed_step(uintptr_t actor,Intent direction,bool requested,float dt,float factor,float& speed,bool resumed96=false){
+struct PersonalStep185 {
+    StepPressure185 pressure{};
+    uintptr_t actor{},battle{},formation{};
+    unsigned generation{},tick{},update{},gait{};
+};
+static PersonalStep185 personal_step185;
+static bool apply_native_speed_step(uintptr_t actor,Intent direction,bool requested,float dt,float factor,float& speed,
+                                    bool resumed96=false,bool ordinary=false,unsigned gait=0){
     __try {
         float previous=field<float>(actor,0x1ac),acceleration=field<float>(actor,0x160),deceleration=field<float>(actor,0x104);
         float negative_dt=field<float>(base,0x15de874);
@@ -68,11 +75,21 @@ static bool apply_native_speed_step(uintptr_t actor,Intent direction,bool reques
         // AI +110 may still be the formation's walking cap while manual Shift
         // requests this unit's native run speed. Use completed actual speed here
         // so that the AI cap cannot reset manual running to walking every tick.
+        // Only the leased actor runs this path on its simulation step.
+        // Consume once, even on braking, release or an invalid observation.
+        const auto last=personal_step185;
+        personal_step185={};
+        const bool track=ordinary&&requested&&!resumed96&&!possession_lease.identity.mount;
+        const unsigned tick=track?field<unsigned>(possession_lease.identity.common,0x50):0;
         if(resumed96)previous=0;
         else if(requested&&!possession_lease.identity.mount){
             const float vx=field<float>(actor,0x8c),vz=field<float>(actor,0x94);
             if(!std::isfinite(vx)||!std::isfinite(vz))return false;
             previous=directed_speed95(previous,vx,vz,direction.x,direction.z);
+            if(track&&last.actor==actor&&last.battle==environment&&last.formation==unit&&
+               last.generation==possession_lease.generation&&last.gait==gait&&
+               tick-last.tick<=1&&last.update+1==state->controlled_updates)
+                previous=last.pressure.resume(previous,vx,vz,direction.x,direction.z);
         }
         float target=requested?speed:0;
         state->requested_speed=target;state->previous_motion_speed=previous;
@@ -80,6 +97,12 @@ static bool apply_native_speed_step(uintptr_t actor,Intent direction,bool reques
         if(!std::isfinite(speed)||speed<0||speed>100)return false;
         // A stationary actor has no braking direction. Never invent one.
         if(direction.x==0&&direction.z==0)speed=0;
+        if(track){
+            StepPressure185 pressure;
+            pressure.remember(speed,direction.x,direction.z,field<float>(actor,0x70),field<float>(actor,0x74));
+            if(pressure.plan>0)personal_step185={pressure,actor,environment,unit,possession_lease.generation,
+                                               tick,state->controlled_updates,gait};
+        }
         state->effective_speed=speed;state->native_acceleration=acceleration;
         state->native_deceleration=deceleration;++state->speed_step_updates;return true;
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}

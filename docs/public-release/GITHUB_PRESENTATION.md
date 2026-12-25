@@ -1,14 +1,28 @@
-# GitHub navigation
+# GitHub presentation
 
-[Shogun 2 Unit Possession](https://github.com/logsam58/shogun2-unit-possession) uses the README on `main` as its player guide.
+The landing page is on main, the sole maintained branch. The current product
+release is v0.33 / Test173. The owner has made the repository public;
+this release does not change its visibility. This file documents presentation and
+navigation, not authorization to change GitHub settings.
 
-| Audience | Start here |
-| --- | --- |
-| Players | [Installation](../../README.md#installation) · [PC](../../README.md#controls) · [Steam Deck](../../README.md#steam-deck-controls) |
-| Bug reports | [Troubleshooting](../KNOWN_ISSUES.md) · [Which version am I using?](../STATUS.md) |
-| Contributors | [Developer guide](../README.md) · [Source map](../../SOURCE_MAP.md) · [Current build](../../BUILD_STEAM_DECK.md) |
-| Maintainers | [Changelog](../../CHANGELOG.md) · [Validation](../../VALIDATION.md) · [Publishing](RELEASING.md) |
+## Repository name
 
-Keep the `## Controls` and `## Compatibility` headings in that order. The regular pack uses the text between them for its bundled guide. Keep repository links and expandable HTML outside that text.
+Repository: **shogun2-unit-possession**. Display title: **Shogun 2 Unit Possession**.
 
-Workshop is the player download. Describe a source revision separately from a verified Workshop delivery. Historical tags and their validation records refer to the builds they name.
+## About description
+
+Possess a soldier in Total War: Shogun 2. Play in first or third person and command your unit from the battlefield. Single-player land battles and sieges; naval and multiplayer possession are not implemented.
+
+## Topics
+
+total-war, shogun-2, game-mod, first-person, third-person, cpp, windows, reverse-engineering
+
+## Files
+
+- [Landing page and controls](../../README.md)
+- [Developer reading path](../README.md)
+- [v0.33 release notes](../releases/v0.33.md)
+- [Current release procedure](RELEASING.md)
+- [Release engineering and history](README.md)
+
+Charging and castle wall climbing remain intermittent known bugs. Older resource-containing installers/ZIPs have been removed by explicit owner request; source/history remain. Public visibility is a separate owner decision.

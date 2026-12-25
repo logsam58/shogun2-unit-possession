@@ -2,6 +2,124 @@
 
 [Player guide](README.md) · [Version guide](docs/STATUS.md) · [Validation](VALIDATION.md)
 
+## Regular 200 · Multiplayer update · December 24, 2026
+
+### Campaign multiplayer
+
+- Possess soldiers independently in land battles. Try co-op, competitive campaigns and drop-in battles.
+- In co-op, wait for a gifted unit to transfer, then select a soldier in it.
+- Use ranged weapons and respond to melee prompts while playing together.
+
+Multiplayer is experimental. Both players need matching game versions, mods and load order. [Multiplayer setup](README.md#land-multiplayer)
+
+### Quality of life
+
+- See friendly units, visible enemies and the camera marker on the possession minimap. The larger battle meter sits at the top center.
+- Keep pace with your unit while walking and running over uneven ground.
+- Start a climb at the nearby wall entrance you face, even when troops are waiting.
+- Pick an individual soldier from overhead or let the game choose when you have no clear target.
+- Check the updated PC and Steam Deck control hints in battle.
+
+[Report bugs or regressions on Steam](https://steamcommunity.com/workshop/filedetails/discussion/3825625050/564798191048897978/)
+
+## Development history
+
+The entries below describe intermediate builds. Use the current Workshop version for multiplayer.
+
+## Regular 199 · Previous candidate
+
+- Added an upper-left minimap and Shogun’s balance-of-power bar at the top center to the first-person HUD. Both follow the existing HUD controls.
+- Updated the Commander prompt and the PC and Deck order legends.
+- Adjusted walking and running to match small differences in the pace of a moving formation. Follow Me orders are unchanged.
+- Limited combat steps to personal contact so a nearby fight alone does not take over walking.
+
+## Regular 198 · Previous candidate
+
+- Start a climb at the nearby entrance you face. Waiting soldiers follow once there is space. Live verification is pending.
+
+## Regular 197 · Previous candidate
+
+- Keep the same soldier when the camera temporarily loses its target. Check obstacles between the soldier and the camera and return overhead near the last known position on death or exit. Live testing is pending.
+
+## Regular 196 · Previous candidate
+
+- Keep a possessed soldier’s reload from delaying the rest of the firing line. Live battle verification remains open.
+
+## Regular 195 · Previous candidate
+
+- Keep the unit’s volley from repeatedly changing a possessed soldier’s ranged stance. Recover from a turn or idle occupying the end of a shot or reload.
+- Live battle verification remains open.
+
+## Regular 194 · Previous candidate · 2026-12-24
+
+- Raise and fire a rifle while the unit holds fire or waits for your command. The other soldiers keep their orders. Fire on Command opens a volley when your shot leaves the weapon.
+- Kneel or stand independently of the unit’s Kneel Fire stance on supported infantry. Hold Ctrl on PC or toggle B on Deck. A shot in progress and its reload keep their animation.
+- Use matching 194 packs for multiplayer. [Live checks](VALIDATION.md) remain open.
+
+## Regular 193 · Previous candidate · 2026-12-24
+
+- Bring land multiplayer from Testing 192 to the regular line. Use the exact same Regular 193 pack on both clients. Disable Testing before launch. [Joining a battle](README.md#land-multiplayer)
+- Possess soldiers in units you control, including gifted units after transfer. Check **MP linked** in the orders panel. Shogun still schedules shared orders, so input can feel delayed.
+- Watch new single-player land replays through the recorded soldier’s eyes. Switch back overhead at any point.
+- Take the next free turn at a castle wall ahead of waiting soldiers. Anyone already on the wall continues to climb. A second tap cancels the pending approach.
+- Keep naval possession on Testing. Naval battles use normal Shogun controls in Regular 193.
+
+[Open issues](docs/KNOWN_ISSUES.md) include intermittent stuck walking poses, multiplayer timing and large-battle performance. [Live checks](VALIDATION.md) remain open. The verified regular Workshop download remains 156.
+
+## Revision 188 · Previous candidate · 2026-12-23
+
+- Keep walking, running or sneaking when troops around you repeatedly ready their weapons.
+- Time the native stride to movement across the ground, including strafing, diagonals and backing up.
+- Keep the original personal aim, reload, paired combat and impact animations. [Test results](VALIDATION.md)
+
+## Revision 187 · Previous candidate · 2026-12-22
+
+- Walk, sneak or sprint through friendly troops while they fight or fire. Your soldier can leave a stationary combat pose even after its clip has ended.
+- Keep your own aiming and reloading animations while moving. Feet can still slide during these actions on a rig without a moving version.
+- Retains the movement speeds from regular 185, Follow Me, paired fights and attack and defense QTEs. [Movement checks](VALIDATION.md)
+
+## Revision 185 · Local candidate · 2026-12-22
+
+- Your possessed soldier now walks and runs at their own native pace, including within the ranks and while using Follow Me.
+- A local contact can slow the current step. It no longer drains acceleration repeatedly on an otherwise clear path. Terrain, unit effects, fatigue, weapon restrictions and physical collisions remain in effect.
+
+## Revision 184 · Local candidate · 2026-12-22
+
+- **Your pace stays yours.** Follow Me lets the formation run to catch up. Keep walking with WASD or the left stick, hold Shift to sprint on PC, or click L3 to toggle sprint on Deck.
+- **The first new QTE press counts.** A wrong button or both buttons together fail the prompt. A button held before the prompt opens needs to be released and pressed again.
+- **Campaign menus.** The mod checks for a live battle camera before hiding or centering the cursor. Opening or closing a campaign panel cancels a Deck drag and lets the right pad move while you release the trigger.
+
+## Revision 180 — local candidate, 2026-12-14
+
+- Restore automatic attack prompts in ordinary melee. Press RT or left click on green. An opening tap to request a specific opponent is optional.
+- Keep defense prompts, committed charges, routing and both soldier selection modes from Revision 179.
+
+## Revision 179 — local candidate, 2026-12-14
+
+- Restore random possession from the selected unit when the cursor is hidden or has no eligible soldier under it. A direct hit still picks that exact soldier at any zoom.
+
+## Revision 178 — local candidate, 2026-12-14
+
+- Possess only the soldier under the cursor at any zoom on PC and Deck. A miss leaves you in overhead view.
+- Keep Commander available when one or more units are still leaving an AI assignment after possession. Recheck control every update and keep unrelated formations under their existing orders.
+- Allow recall during a roster change. Skip units still under outside control and restore Commander when a temporary restriction clears.
+- Remember a Deck L1 release while the AI is returning a possessed formation so the next order still works.
+
+## Revision 177 — local candidate, 2026-12-14
+
+- Keep a held trigger or deployment selection through a brief delay between Steam Input and the game. Late clicks are discarded. A sustained interruption still cancels the gesture.
+- Keep existing Commander assignments during a later wave's arrival orders. Drop outdated requests and honor manual recalls during the interruption.
+- Preserve a pending shot when a crouch-walk ends while aiming.
+- Reserve a straight sprint hold for charging. A short tap still targets the opponent under the dot when the button went down.
+- Correct the Deck sprint hint and restore the bow release instruction.
+
+## Revisions 172–176 — local gameplay changes
+
+- Center the dot on an enemy and tap attack to select them. Attack and defense both use the timing meter in the regular build. Hold attack for half a second while stationary away from enemies to cheer.
+- Walk while aiming or reloading. Where supported, move while crouched to sneak. The native aim or reload pose is kept when no matching walking animation exists.
+- Let a Matchlock soldier recover from a stuck idle when nearby members of the unit are fighting. An active personal melee exchange still takes priority.
+- Open Commander while reinforcing an allied clan. Delegate your own troops and check the Mixed indicator when command is split.
+
 ## Revision 171 — 2026-12-12
 
 Changes on `main` since Revision 157. The [last verified Workshop download](docs/STATUS.md) remains Revision 156.

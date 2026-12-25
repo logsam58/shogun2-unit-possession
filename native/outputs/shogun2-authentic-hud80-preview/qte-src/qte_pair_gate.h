@@ -98,6 +98,12 @@ class InputEdges {
     uint64_t serial_{};
 public:
     void arm(uint64_t serial,bool left,bool right){serial_=serial;left_=left;right_=right;}
+    // A selecting tap can end before the first image is displayed.
+    // Raw levels may rearm a released button, never score a press.
+    void observe_releases(bool left,bool right){
+        if(!left)left_=false;
+        if(!right)right_=false;
+    }
     struct Edges {uint64_t serial{};bool left{},right{};};
     Edges sample(uint64_t serial,bool left,bool right,bool accept){
         const bool current=serial==serial_;

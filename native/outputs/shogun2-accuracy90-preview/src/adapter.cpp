@@ -35,6 +35,26 @@ static HANDLE mapping;
 static volatile LONG enabled;
 static uintptr_t possessed,environment,unit;
 static PossessionLease possession_lease;
+template<class T>static T& field(uintptr_t p,unsigned off);
+#include "battle_session_mode.h"
+#include "phase_trace191.h"
+#include "replay_io185.h"
+#include "../../../common/coop_auto_handoff.h"
+static coop_trace::Writer coop_adapter_trace;
+static coop_trace::Handoff coop_handoff;
+static bool coop_trace_clock(unsigned&,unsigned&,uintptr_t* environment = nullptr);
+static volatile LONG network_actor_lease;
+static bool network_actor_active(){return InterlockedCompareExchange(&network_actor_lease,0,0)!=0;}
+static bool network_actor_allowed(uintptr_t,uintptr_t);
+static bool network_pin181(uintptr_t,uintptr_t);
+static bool network_owner181();
+static bool network_joined181(uintptr_t);
+static bool network_play181();
+static bool network_in_exchange181();
+static void network_actor_frame(HWND);
+static void network_idle190(HWND,uint64_t);
+static void network_arm190();
+static bool network_entry190();
 static volatile LONG charge_input_generation146;
 static volatile LONG charge_physical_input148;
 static bool charge_input_locked146(){return enabled&&state&&!state->stop&&!state->release&&state->mode==POSSESSED&&state->lease_generation&&unsigned(InterlockedCompareExchange(&charge_input_generation146,0,0))==state->lease_generation&&GetTickCount64()-state->heartbeat<=500;}
@@ -64,7 +84,8 @@ static bool overlay_key106(const overlay106::Frame& frame,unsigned layer){
     if(layer==overlay106::QTE&&frame.active==2&&state&&enabled&&state->ready&&!state->stop&&
        key.lease==state->lease_generation&&key.actor==state->actor_id&&key.unit==state->unit_id)return true;
     if(!state||!enabled||!state->ready||state->stop||state->release||state->mode!=POSSESSED||
-       GetTickCount64()-state->heartbeat>500||!possession_lease.active)return false;
+       GetTickCount64()-state->heartbeat>500)return false;
+    if(!possession_lease.active)return false;
     auto identity=possession_lease.identity;unsigned generation=possession_lease.generation;
     return key.lease==generation&&key.actor==identity.actor_id&&key.unit==identity.unit_id&&
         key.lease==state->lease_generation&&key.actor==state->actor_id&&key.unit==state->unit_id&&
@@ -91,18 +112,23 @@ static unsigned entry_input125(unsigned physical,bool focused){
     // input poll must not erase the just-published movement handoff.
     if(!focused||!state||state->mode!=POSSESSED||state->release||state->stop||
        (physical&(FORWARD|BACKWARD|LEFT|RIGHT)))InterlockedExchange(&entry_movement125,0);
-    // LT/RMB suspends the inherited sprint just like the Deck sprint toggle.
-    // Keep forward travel and deliberate movement independent of that carry.
-    unsigned inherited=unsigned(InterlockedCompareExchange(&entry_movement125,0,0));
-    if(state&&state->aiming)inherited&=~RUN;
-    unsigned result=physical|inherited;
+    // Aim has priority over both physical Shift and carried sprint. Keep the
+    // latch intact so releasing LT/RMB can resume the player's previous pace.
+    unsigned result=physical|unsigned(InterlockedCompareExchange(&entry_movement125,0,0));
+    if(state&&state->aiming)result&=~RUN;
     ReleaseSRWLockExclusive(&entry_lock125);return result;
 }
 static HWND input_window;
 static WNDPROC native_window_proc;
 #include "raw_mouse.h"
+static AttackPress174 attack_press174;
 #include "melee_control.h"
 #include "equipment_input81.h"
+static bool walk_only173(){
+    return state->aiming||state->aim_pose||(!possession_lease.identity.mount&&
+        (state->weapon_phase||equipment_crouched81()||personal_sneak173()||
+         (equipment_personal152&&state->weapon_reload_remaining>0)));
+}
 static void weapon_mouse143(UINT message,bool active);
 static volatile LONG arrow_watch107,deck_arrow_watch107;
 static SRWLOCK arrow_shot_lock107=SRWLOCK_INIT;
@@ -120,13 +146,16 @@ static bool arrow_watch_button107(UINT message);
 static constexpr UINT RESTORE_INTERFACE_MESSAGE=WM_APP+0x539;
 static constexpr UINT RETURN_RTS_MESSAGE90=WM_APP+0x53b;
 static void request_rts_restore90();
+static void remember_rts_subject197();
 static void restore_rts_on_window90(uint32_t generation=0);
 static constexpr UINT ENTER_SOLDIER_MESSAGE=WM_APP+0x53a;
+static constexpr UINT NETWORK_ACTOR_MESSAGE=WM_APP+0x576;
+static volatile LONG network_actor_posted;
 static_assert(COMMAND_CANCEL_MESSAGE100!=RETURN_RTS_MESSAGE90&&COMMAND_CANCEL_MESSAGE100!=ENTER_SOLDIER_MESSAGE&&COMMAND_CANCEL_MESSAGE100!=RESTORE_INTERFACE_MESSAGE,"Private command/window messages must remain distinct");
 static __declspec(thread) LONG camera_callback_depth;
 static __declspec(thread) DWORD deck_entry_dispatch181;
 #include "../../../deck/handoff181.h"
-static volatile LONG motion_callback_depth,entry_pending,entry_attempted;
+static volatile LONG motion_callback_depth,entry_pending,entry_attempted,entry_post190;
 static ClimbRequest199 climb_request199;
 static void command_reset100();
 static void command_native_cancel100();
@@ -148,10 +177,21 @@ static void climb_observe98(uintptr_t actor);
 static bool climb_pending153(uintptr_t actor);
 static bool climb_independent200(uintptr_t actor);
 static void request_possession(){
+    if(replay185::replay_mode())return;
     if(!startup168::can_possess())return;
-    if(!enabled||!state||state->stop||state->release||state->mode==POSSESSED||state->mode==ARMED)return;
-    InterlockedExchange(&entry_attempted,0);
-    InterlockedExchange(&state->acquire,1);InterlockedExchange(&state->mode,ARMED);
+    if(!enabled||!state||state->stop)return;
+    if(state->mode==ARMED||(state->release&&state->mode==IDLE))
+        network_idle190(input_window,GetTickCount64());
+    if(state->release||state->mode==POSSESSED||state->mode==ARMED)return;
+    // The window and the keyboard poll can observe the same press.
+    AcquireSRWLockExclusive(&entry_lock125);
+    if(!state->stop&&!state->release&&state->mode!=POSSESSED&&state->mode!=ARMED){
+        network_arm190();
+        InterlockedExchange(&entry_pending,0);
+        InterlockedExchange(&entry_attempted,0);
+        InterlockedExchange(&state->acquire,1);InterlockedExchange(&state->mode,ARMED);
+    }
+    ReleaseSRWLockExclusive(&entry_lock125);
 }
 static bool speed_key214(HWND window,UINT message,WPARAM key,LPARAM flags){
     if((key!='3'&&key!='4')||
@@ -161,8 +201,8 @@ static bool speed_key214(HWND window,UINT message,WPARAM key,LPARAM flags){
        GetForegroundWindow()==window&&GetCurrentThreadId()==GetWindowThreadProcessId(window,nullptr)){
         uintptr_t root{},table{},env{};
         if(native214::value(base+0x1bc8180,root)&&root&&native214::value(root,table)&&
-           table==base+0x170d284&&native214::value(root+0x110,env)&&env==environment)
-            personal_speed214.apply(base,root,environment,
+           table==base+0x170d284&&native214::value(root+0x110,env)&&env&&env==environment)
+            personal_speed214.apply(base,root,env,
                 key=='3'?native214::SpeedInput::PauseResume:native214::SpeedInput::SlowNormal);
     }
     return true;
@@ -171,8 +211,22 @@ template<class T>static T& field(uintptr_t p,unsigned off);
 #include "commander_input76.h"
 static bool deck175_window(HWND,UINT,WPARAM,LPARAM);
 static void deck175_focus_lost(HWND);
+static bool possession_pointer184(HWND window);
 static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPARAM l){
+    if(phase191::diagnostic::recorder.on() && (message==WM_INPUT ||
+       (message>=WM_KEYFIRST && message<=WM_KEYLAST) ||
+       (message>=WM_LBUTTONDOWN && message<=WM_RBUTTONDBLCLK))){
+        const auto stamp191=phase191::diagnostic::timestamp();
+        if(window==input_window && state && !state->stop && !native_modal214())
+            phase191::diagnostic::recorder.input(window,message,w,l,stamp191);
+    }
+    if(message==NETWORK_ACTOR_MESSAGE){InterlockedExchange(&network_actor_posted,0);network_actor_frame(window);return 0;}
     if(message==WM_NCDESTROY&&window==input_window){auto prior=native_window_proc;deck175_window(window,message,w,l);input_window=nullptr;native_window_proc=nullptr;return prior?CallWindowProcW(prior,window,message,w,l):DefWindowProcW(window,message,w,l); }
+    // A surviving battle worker must yield pointer messages to the campaign
+    // window. Leave native modal cleanup and focus/release handling intact.
+    if(state&&state->mode==POSSESSED&&(message==WM_SETCURSOR||message==WM_INPUT||
+       (message>=WM_MOUSEFIRST&&message<=WM_MOUSELAST))&&!native_modal214()&&!possession_pointer184(window))
+        return CallWindowProcW(native_window_proc,window,message,w,l);
     if(deck175_window(window,message,w,l))return 0;
     if(message==COMMANDER_MESSAGE76){commander_wake76(window);return 0;}
     if(commander_mouse76(window,message,w,l))return 0;
@@ -183,6 +237,7 @@ static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPA
         if(commander76::pc_wheel)commander_cancel76();
         return CallWindowProcW(native_window_proc,window,message,w,l);
     }
+    if(replay185::keyboard_eye(window,message,w,l))return 0;
     if(charge_input_locked146()){
         command_cancel_fire62();
         // Drain command key releases without dispatching an order. Keys held
@@ -221,7 +276,10 @@ static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPA
     }
     if(message==RESTORE_INTERFACE_MESSAGE){command_native_cancel100();interface_restore();if(death_return_pending)end_death_on_window();return 0;}
     if(message==ENTER_SOLDIER_MESSAGE){
-        if(InterlockedExchange(&entry_pending,0)){InterlockedExchange(&entry_attempted,1);enter_selected_soldier();}
+        // An old posted entry cannot consume a later press after cancellation.
+        if(w&&InterlockedCompareExchange(&entry_pending,0,LONG(w))==LONG(w)){
+            InterlockedExchange(&entry_attempted,1);enter_selected_soldier();
+        }
         return 0;
     }
     if(message==WM_KEYDOWN&&w==VK_F9&&!(l&(1L<<30))){request_possession();return 0;}
@@ -230,7 +288,10 @@ static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPA
     }
     if(state&&(message==WM_KILLFOCUS||(message==WM_ACTIVATEAPP&&!w))){
         deck175_focus_lost(window);
-        command_native_cancel100();InterlockedExchange(&state->release,1);interface_restore();
+        command_native_cancel100();
+        if(state->mode!=POSSESSED)InterlockedExchange(&state->release,1);
+        InterlockedExchange(&state->input,0);InterlockedExchange(&state->aiming,0);
+        InterlockedExchange(&state->fire_request,0);interface_restore();
     }
     if(enabled&&state&&!state->stop&&!state->release&&state->mode==POSSESSED){
         if(message==WM_MBUTTONDOWN||message==WM_MBUTTONUP||message==WM_MBUTTONDBLCLK){
@@ -250,14 +311,16 @@ static LRESULT CALLBACK weapon_window_proc(HWND window,UINT message,WPARAM w,LPA
         if(message==WM_SETCURSOR&&!command_placing100){SetCursor(nullptr);++state->cursor_suppressed;return TRUE;}
         if(command_placing100&&(message==WM_RBUTTONDOWN||message==WM_LBUTTONDOWN||message==WM_LBUTTONUP||message==WM_RBUTTONUP))return 0;
         if(message==WM_RBUTTONDOWN||message==WM_RBUTTONUP||message==WM_RBUTTONDBLCLK){
+            if(network_actor_active()&&(!network_play181()||network_in_exchange181()))return 0;
             melee60::Request active;if(dead_view()||melee_request(active))return 0;
             InterlockedExchange(&state->aiming,message==WM_RBUTTONUP?0:1);return 0;
         }
         if(message==WM_LBUTTONDOWN||message==WM_LBUTTONUP||message==WM_LBUTTONDBLCLK){
+            if(network_actor_active()&&(!network_play181()||network_in_exchange181()))return 0;
             melee60::Request active;if(dead_view()||melee_request(active))return 0;
             ++state->weapon_mouse_captured;
             weapon_mouse143(message,(deck181::key_state(VK_RBUTTON)&0x8000)&&
-                equipment_ranged_selected81()&&!command_placing100&&!state->weapon_phase&&
+                equipment_fire_input189()&&!command_placing100&&!state->weapon_phase&&
                 !state->fire_ticket&&state->weapon_reload_remaining<=0);
             return 0;
         }
@@ -291,6 +354,14 @@ using Matrix=void(__thiscall*)(void*,const void*);
 static Matrix original_matrix;
 static const unsigned char signature[16]={0x55,0x8b,0xec,0x83,0xe4,0xf0,0x83,0xec,0x34,0x53,0x56,0x8b,0xf1,0x57,0x8b,0x06};
 template<class T>static T& field(uintptr_t p,unsigned off){return *reinterpret_cast<T*>(p+off);}
+#include "replay_camera193.h"
+// A ship uses a separate selection vector. Never interpret it as a
+// formation, including while the player changes the current selection.
+static bool single_land193(uintptr_t group){
+    return group&&field<uintptr_t>(group,0)==base+0x15c4da0&&
+        field<unsigned>(group,0x14)==1&&field<unsigned>(group,0x10)>=1&&
+        field<unsigned>(group,0x2c)==0;
+}
 #include "native_wall97.h"
 #include "native_subject.h"
 #include "dismount143.h"
@@ -398,6 +469,10 @@ static bool followed(uintptr_t actor,bool acquire,bool commit=true) {
         }
         if(field<uintptr_t>(cam,0x188)!=actor||field<uintptr_t>(manager,0x8fc)!=actor)return reject_follow93(11);
         melee60::Request active_commitment;bool committed=melee_request(active_commitment)||
+            (!acquire && network_actor_active() && network_play181() &&
+             (network_in_exchange181() || field<uintptr_t>(actor,0x688) ||
+              (possession_lease.identity.mount&&field<uintptr_t>(actor,0x210)==possession_lease.identity.mount&&
+               field<uintptr_t>(possession_lease.identity.mount,0x688))))||
             (possession_lease.active&&melee_handoff78.matches(locomotion_actor(),possession_lease.generation,
                 possession_lease.identity.mount?possession_lease.identity.mount_id:possession_lease.identity.actor_id,possession_lease.identity.unit_id));
         if(field<unsigned char>(actor,0xf0)!=1||(field<uintptr_t>(actor,0x18)&&!wall_subject97(actor)))return reject_follow93(12);
@@ -467,6 +542,7 @@ static bool followed(uintptr_t actor,bool acquire,bool commit=true) {
         return true;
     } __except(EXCEPTION_EXECUTE_HANDLER){return reject_follow93(28);}
 }
+#include "camera_retention197.h"
 static bool confirm_follow93(uintptr_t actor){
     if(followed(actor,false))return true;
     // No stale identity or grace-period bypass: the second pass must fully prove
@@ -477,7 +553,17 @@ static bool confirm_follow93(uintptr_t actor){
 // Commit on the validated window boundary; do not wait for a ground-motion callback.
 static bool adopt_possession97(uintptr_t actor){
     if(!state||!state->acquire||possessed||!followed(actor,true))return false;
-    enter_shot_battle161();
+    if(field<unsigned char>(possession_lease.identity.environment,0x28254)){
+        possession_lease.release();return false;
+    }
+    const bool online=native_battle_has_network(possession_lease.identity.environment);
+    if(online&&((!network_joined181(possession_lease.identity.environment)&&
+       (possession_lease.identity.mount||!possession_lease.identity.actor_id))||
+       !network_pin181(possession_lease.identity.environment,possession_lease.identity.unit))){
+        possession_lease.release();return false;
+    }
+    InterlockedExchange(&network_actor_lease,online?1:0);
+    if(!online)enter_shot_battle161();
     possessed=actor;auto locomotion=possession_lease.identity.mount?possession_lease.identity.mount:actor;
     unsigned heading=field<unsigned short>(locomotion,0x64);
     state->yaw=entry125::facing(heading);state->pitch=0;eye_reset152();combat_focus125.reset();InterlockedExchange(&combat_entry_locked126,0);combat_pair_reset126();
@@ -485,20 +571,27 @@ static bool adopt_possession97(uintptr_t actor){
     unsigned carry=entry125::carry(field<unsigned>(locomotion,0x1f0),field<unsigned>(locomotion,0x244),
         field<float>(locomotion,0x8c),field<float>(locomotion,0x94));
     AcquireSRWLockExclusive(&entry_lock125);
-    if(unsigned(state->input)&(FORWARD|BACKWARD|LEFT|RIGHT))carry=0;
+    if(online||(unsigned(state->input)&(FORWARD|BACKWARD|LEFT|RIGHT)))carry=0;
     InterlockedExchange(&entry_movement125,LONG(carry));InterlockedOr(&state->input,LONG(carry));
     InterlockedExchange(&state->acquire,0);InterlockedExchange(&state->mode,POSSESSED);
     ReleaseSRWLockExclusive(&entry_lock125);
-    if(commander76::installed){
+    remember_rts_subject197();
+    if(commander76::installed&&(!online||commander76::ready181(possession_lease.identity.environment))){
         const auto& id=possession_lease.identity;
         commander76::exchange.enter({id.environment,id.common,id.phase,id.unit,id.unit_id});
     }
-    climb_adopt98(actor);return true;
+    if(!online)climb_adopt98(actor);return true;
 }
+static bool camera_cancel_held190();
 #include "camera_choice97.h"
 // Native camera action handler: ECX=input object, two stack arguments, RET8.
 // Observe only its real environment backlink; forward both arguments and EAX.
 static bool camera_owned(uintptr_t);
+static bool keep_camera197(uintptr_t camera){
+    if(camera_owned(camera))return true;
+    return state&&state->mode==POSSESSED&&camera==possession_lease.identity.camera&&
+           !camera_cancel_held190()&&retain197::waiting();
+}
 static volatile LONG camera_input_blocks103;
 static uintptr_t __fastcall camera_input(void* object,void*,uintptr_t first,uintptr_t second){
     __try {
@@ -507,7 +600,7 @@ static uintptr_t __fastcall camera_input(void* object,void*,uintptr_t first,uint
         if(env&&field<uintptr_t>(reinterpret_cast<uintptr_t>(object),0x1c)==env)
             {state->camera_input_thread=GetCurrentThreadId();
                 auto manager=field<uintptr_t>(env,0x281fc),camera=manager?field<uintptr_t>(manager,0x8e0):0;
-                if(camera&&state->mode==POSSESSED&&!dead_view()&&camera_owned(camera)){InterlockedIncrement(&camera_input_blocks103);return 0;}
+                if(camera&&state->mode==POSSESSED&&!dead_view()&&keep_camera197(camera)){InterlockedIncrement(&camera_input_blocks103);return 0;}
             }
     }__except(EXCEPTION_EXECUTE_HANDLER){}
     ++camera_callback_depth;
@@ -516,12 +609,15 @@ static uintptr_t __fastcall camera_input(void* object,void*,uintptr_t first,uint
     __finally {--camera_callback_depth;}
     return result;
 }
+static bool camera_cancel_held190(){
+    return (deck181::key_state(VK_INSERT)&0x8000)||(deck181::key_state(VK_F10)&0x8000)||
+           (deck181::key_state(VK_ESCAPE)&0x8000);
+}
 static bool camera_owned(uintptr_t camera) {
     __try {
         if(!enabled || state->stop || state->release || GetTickCount64()-state->heartbeat>500
             || (!state->acquire&&!possessed))return false;
-        if((deck181::key_state(VK_INSERT)&0x8000)||(deck181::key_state(VK_F10)&0x8000)
-            ||(deck181::key_state(VK_ESCAPE)&0x8000))return false;
+        if(camera_cancel_held190())return false;
         if(dead_view())return death_context(camera);
         if(field<uintptr_t>(camera,0)!=base+0x15d22e8)return false;
         if(possessed&&possession_lease.active&&camera==possession_lease.identity.camera&&
@@ -537,7 +633,13 @@ static bool camera_owned(uintptr_t camera) {
 #include "native_orders.h"
 #include "native_movement.h"
 #include "native_speed_modifiers.h"
+#include "../../../deck/infantry_gait187.h"
 #include "native_terrain.h"
+#define S2_NETWORK_FATIGUE181
+namespace network_fatigue181 {
+static bool update(void*);
+static void action(uintptr_t,int*);
+}
 #include "native_fatigue.h"
 static bool melee_motion_identity(uintptr_t actor,const melee60::Request& request,bool& player,bool& opponent,uintptr_t& rider){
     player=opponent=false;rider=actor;
@@ -595,6 +697,8 @@ static bool finish_melee_handoff78(uintptr_t actor){
     if(native_melee_active78(actor,false)||!root_motion_subject(actor,false))return true;
     float position[2]={field<float>(actor,0x48),field<float>(actor,0x50)};
     for(unsigned i=0;i<3;++i){float value=field<float>(actor,0x48+i*4);if(!std::isfinite(value)||std::abs(value)>100000)return true;melee_handoff_root78[i]=value;}
+    replay185::combat_step185(actor,replay185::proof_before185(actor),replay185::Kind::duel_finish185,
+        position[0],position[1],field<unsigned short>(actor,0x64),0,0);
     // Clear only residual translation/acceleration; the actor's position,
     // spatial memberships, native animation and casualty state are untouched.
     for(unsigned offset:{0x70u,0x74u,0x78u,0x7cu,0x8cu,0x90u,0x94u,0xd8u,0xdcu,0xe0u})field<float>(actor,offset)=0;
@@ -663,6 +767,8 @@ static bool apply_melee_motion(uintptr_t actor){
             float target[2]={x+(tx-x)*factor,z+(tz-z)*factor};
             auto bearing=field<unsigned short>(actor,0x64);float desired=field<unsigned short>(actor,0x6a8)*6.28318530718f/65536.f;
             unsigned heading=static_cast<unsigned short>(bearing+face_view(bearing,desired,dt,turn_rate));
+            replay185::combat_step185(actor,replay185::proof_before185(actor),replay185::Kind::duel_align185,
+                target[0],target[1],uint16_t(heading),player?request.opponent:request.player,player?request.opponent_unit:request.player_unit);
             for(unsigned offset:{0x70u,0x74u,0x78u,0x7cu,0xd8u,0xdcu,0xe0u})field<float>(actor,offset)=0;
             reinterpret_cast<NativeIntent>(base+0x3936f0)(reinterpret_cast<void*>(actor),target,heading);
             return true; // Original integration/collisions/terrain still execute.
@@ -697,6 +803,7 @@ static bool hold_melee_motion(uintptr_t actor){
         if(!std::isfinite(drift)||drift>8)return false;
         // Pin the admitted horizontal roots as well as suppressing integration.
         // Formation updates can otherwise move a participant outside this hook.
+        const auto before185=replay185::proof_before185(actor);
         field<float>(actor,0x48)=x;field<float>(actor,0x50)=z;
         float dt=field<float>(base,0x15b2448);auto config=field<uintptr_t>(actor,0x20c);
         float rate=config?field<float>(config,0x6c):0;
@@ -712,20 +819,39 @@ static bool hold_melee_motion(uintptr_t actor){
         // animation states, collision ownership or the actor's position.
         for(unsigned offset:{0x70u,0x74u,0x78u,0x7cu,0x8cu,0x90u,0x94u,0xd8u,0xdcu,0xe0u})field<float>(actor,offset)=0;
         field<unsigned short>(actor,0xe4)=0;
+        replay185::combat_step185(actor,before185,replay185::Kind::duel_hold185,
+            x,z,field<unsigned short>(actor,0x64),player?r.opponent:r.player,player?r.opponent_unit:r.player_unit);
         InterlockedIncrement(&melee_hold_updates);return true;
     }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static bool save_rts_view90(uintptr_t env,uintptr_t manager);
 static void entry_failed(unsigned error){
+    if(phase191::diagnostic::recorder.on())
+        phase191::diagnostic::recorder.mark(phase191::diagnostic::EntryRejected,{error});
     request_rts_restore90();
     state->acquisition_error=error;InterlockedExchange(&state->acquire,0);
     if(!possessed)InterlockedExchange(&state->mode,IDLE);
 }
+static void post_possession_entry182(DWORD foreground_thread){
+    if(state->acquire&&state->mode==ARMED&&!entry_attempted&&input_window&&
+        camera_entry_owner(foreground_thread,state->camera_callback_thread,state->camera_input_thread)&&
+        !entry_pending){
+        LONG ticket=InterlockedIncrement(&entry_post190);
+        if(!ticket)ticket=InterlockedIncrement(&entry_post190);
+        if(InterlockedCompareExchange(&entry_pending,ticket,0))return;
+        if(PostMessageW(input_window,ENTER_SOLDIER_MESSAGE,WPARAM(ticket),0))++state->acquisition_posts;
+        else if(InterlockedCompareExchange(&entry_pending,0,ticket)==ticket)entry_failed(14);
+    }
+}
 #include "camera_pick150.h"
 static unsigned random_soldier_index(unsigned count){
-    LARGE_INTEGER tick{};
-    QueryPerformanceCounter(&tick);
-    std::minstd_rand generator(static_cast<unsigned>(tick.QuadPart));
+    // Advance the generator on each random entry. Reseeding on every tap
+    // can give closely spaced requests almost identical first samples.
+    static thread_local std::mt19937 generator([](){
+        LARGE_INTEGER tick{};
+        QueryPerformanceCounter(&tick);
+        return static_cast<unsigned>(tick.QuadPart);
+    }());
     return std::uniform_int_distribution<unsigned>(0,count-1)(generator);
 }
 static void enter_selected_soldier(){
@@ -740,20 +866,28 @@ static void enter_selected_soldier(){
     if(pid!=GetCurrentProcessId()||!camera_entry_thread(GetCurrentThreadId(),window_thread,
         deck181::entry_owner(window_thread,state->camera_callback_thread,state->camera_input_thread,deck_entry_dispatch181),camera_callback_depth)){entry_failed(1);return;}
     __try {
+        if(!network_entry190()){entry_failed(181);return;}
         uintptr_t root=field<uintptr_t>(base,0x1bc8180);
         uintptr_t env=root?field<uintptr_t>(root,0x110):0;
         uintptr_t common=env?field<uintptr_t>(env,8):0;
         uintptr_t phase=common?field<uintptr_t>(common,0xb4):0;
         unsigned phase_id=phase?field<unsigned>(phase,0x14):0;
         if(phase_id<5||phase_id>8){entry_failed(2);return;}
+        // A network provider always owns authorization for its seats. An
+        // observed replay can never grant a possession lease on either path.
+        if(field<unsigned char>(env,0x28254)){
+            entry_failed(native_battle_has_network(env)?17:2);
+            return;
+        }
         uintptr_t selected=field<uintptr_t>(env,0x2826c);
         uintptr_t owner=selected?field<uintptr_t>(selected,0x4a8):0;
         uintptr_t group=owner?owner+0xb0:0;
-        if(!group||field<uintptr_t>(group,0)!=base+0x15c4da0||
-            field<unsigned>(group,0x14)!=1||field<unsigned>(group,0x10)<1){entry_failed(3);return;}
+        if(!single_land193(group)){entry_failed(3);return;}
         uintptr_t members=field<uintptr_t>(group,0x18);
         uintptr_t selected_unit=members?field<uintptr_t>(members,0):0;
         if(!selected_unit){entry_failed(4);return;}
+        const bool online=native_battle_has_network(env);
+        if(online&&!network_actor_allowed(env,selected_unit)){entry_failed(17);return;}
         uintptr_t manager=field<uintptr_t>(env,0x281fc);
         if(!manager||field<uintptr_t>(manager,0)!=base+0x15d26fc){entry_failed(6);return;}
         uintptr_t view=field<uintptr_t>(manager,0x8f8);
@@ -771,33 +905,32 @@ static void enter_selected_soldier(){
         unsigned count=field<unsigned>(view,0x18);
         uintptr_t array=field<uintptr_t>(view,0x1c);
         if(!array||!count||count>1000){entry_failed(10);return;}
-        const auto hover=camera_hover_actors150(env,phase,camera);
-        Choice97 exact{};
+        const auto hit=camera_cursor_actor178(env,phase,camera);
+        // Keep every eligible member for a random pick. A direct hit on
+        // this unit always wins, regardless of zoom or neighboring bodies.
         std::array<unsigned,1000> eligible{};
-        std::array<unsigned,18> nearby{}; // One human, or one human and one mount, per hit.
-        unsigned eligible_count=0,nearby_count=0;
+        unsigned eligible_count=0;
+        Choice97 choice{};
         for(unsigned i=0;i<count;++i){
             uintptr_t holder=field<uintptr_t>(array,i*4),actor=holder?field<uintptr_t>(holder,8):0;
             // Validate the selected view by actor backlinks without indexing a
             // global view array whose capacity has not yet been recovered.
-            // A real view also contains noncombat special models. Those do not
-            // disqualify its eligible regular soldiers. Every actor must still
-            // belong to this one selected unit, and only a valid live regular
-            // infantry actor may satisfy the candidate check below or the
-            // post-construction followed() identity check.
+            // Check the whole view even after a match. Mixed or stale views
+            // must never admit a soldier outside the selected formation.
             if(actor&&field<uintptr_t>(actor,0x214)!=selected_unit){entry_failed(15);return;}
             NativeSubject motion{};
             if(!actor||!possession_camera_subject(actor,selected_unit,view,env,false,motion))continue;
+            // native_subject fills its output only for a verified mount.
+            if(online&&!network_joined181(env)&&(!field<unsigned>(actor,0x1c8)||
+               motion.actor||!root_motion_subject(actor,false)))continue;
             eligible[eligible_count++]=i;
-            if(hover.exact&&(hover.exact==actor||hover.exact==motion.actor))
-                exact={env,phase,manager,view,selected_unit,holder,actor,field<unsigned>(actor,0x1c8),field<unsigned>(actor,0x218)};
-            if(nearby_count<nearby.size()&&hover.includes(actor,motion.actor))nearby[nearby_count++]=i;
+            if(!camera_hit_matches178(hit,actor,motion.actor))continue;
+            if(choice.actor&&choice.actor!=actor){entry_failed(17);return;}
+            choice={env,phase,manager,view,selected_unit,holder,actor,field<unsigned>(actor,0x1c8),field<unsigned>(actor,0x218)};
         }
         if(!eligible_count){entry_failed(11);return;}
-        auto choice=exact;
         if(!choice.actor){
-            const unsigned index=nearby_count?nearby[random_soldier_index(nearby_count)]:
-                eligible[random_soldier_index(eligible_count)];
+            const auto index=eligible[random_soldier_index(eligible_count)];
             const auto holder=field<uintptr_t>(array,index*4);
             const auto actor=field<uintptr_t>(holder,8);
             choice={env,phase,manager,view,selected_unit,holder,actor,field<unsigned>(actor,0x1c8),field<unsigned>(actor,0x218)};
@@ -819,7 +952,24 @@ static void enter_selected_soldier(){
             original_toggle(reinterpret_cast<void*>(manager),0);
     }__except(EXCEPTION_EXECUTE_HANDLER){entry_failed(13);}
 }
+#include "../../../common/coop_bridge181.h"
+#define S2_NETWORK_MEMBERS181
+struct Proximity147;
+namespace network_members181 {
+static volatile LONG active;
+static bool possible(uintptr_t);
+static bool observes(uintptr_t);
+static uintptr_t lookup(uintptr_t,uintptr_t&,uintptr_t&,uintptr_t* = nullptr);
+static void sync(uintptr_t);
+static bool cede(const coop181::World&,const coop181::Actor&,unsigned,Proximity147&);
+static void announce(const coop181::World&);
+}
 #include "friendly_fire109.h"
+namespace network181 {static bool world(coop181::World*);}
+namespace network_pose181 {
+static bool current(const coop181::World&,const coop181::Actor&,unsigned);
+static bool formation_member(uintptr_t);
+}
 #include "general_influence67.h"
 #include "native_bow.h"
 static bool arrow_watch_button107(UINT message){
@@ -837,9 +987,19 @@ static bool arrow_watch_button107(UINT message){
 }
 static void pose_manual_origin(float* origin);
 static bool posed_arrow_origin(float* origin);
+#define S2_NETWORK_POSE181
+namespace network_pose181 {static bool cheer_event(uintptr_t,uintptr_t);static bool reload_tick(uintptr_t);}
 #include "weapon_animation.h"
 #include "formation_arrival129.h"
+
+#include "replay_record148.h"
+namespace network_charge181 {static void before_unit(uintptr_t);}
+namespace network_approach181 {static void before_unit(uintptr_t);static bool personal(uintptr_t);}
 #include "unit_detach130.h"
+#include "replay_exact147.h"
+#include "replay_store185.h"
+#include "replay_combat185.h"
+#include "replay_formation148.h"
 #include "equipment_native81.h"
 #include "mount154.h"
 // Revision40 attachment predicate was not reached for the display arrow.
@@ -854,16 +1014,25 @@ static void equipment_render_reset81(){
 #include "first_person_interface.h"
 #include "rts_camera_native90.h"
 #include "native_commands100.h"
+#include "network_ranged181.h"
+#include "network_native_route.h"
+#include "network_simulation181.h"
+#include "network_actor_control.h"
+#include "network_motion181.h"
+#include "network_fatigue181.h"
+#include "network_pose181.h"
 #include "native_charge139.h"
+#include "network_charge181.h"
+#include "network_members181.h"
 static void __fastcall camera_cancel(void* camera,void*) {
     uintptr_t caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
     InterlockedIncrement(reinterpret_cast<volatile LONG*>(&state->camera_cancels));
     state->cancel_caller=caller>=base&&caller<base+0x1d88000?unsigned(caller-base):0;
-    if(camera_owned(reinterpret_cast<uintptr_t>(camera))){InterlockedIncrement(reinterpret_cast<volatile LONG*>(&state->camera_suppressed));return;}
+    if(keep_camera197(reinterpret_cast<uintptr_t>(camera))){InterlockedIncrement(reinterpret_cast<volatile LONG*>(&state->camera_suppressed));return;}
     original_cancel(camera);
 }
 static bool retain_context(uintptr_t manager) {
-    __try {return camera_owned(field<uintptr_t>(manager,0x8e0));}__except(EXCEPTION_EXECUTE_HANDLER){return false;}
+    __try {return keep_camera197(field<uintptr_t>(manager,0x8e0));}__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 // Native projectile-camera activation takes no stack arguments.
 static void __fastcall projectile_camera(void* manager,void*) {
@@ -983,14 +1152,59 @@ static void adjust_eye(uintptr_t camera) {
     }__except(EXCEPTION_EXECUTE_HANDLER){InterlockedExchange(&state->error,22);}
 }
 #include "arrow_camera_native107.h"
-static void __fastcall camera_matrix(void* camera,void*,const void* matrix) {
-    state->camera_callback_thread=GetCurrentThreadId();
-    ++camera_callback_depth;
-    // The renderer still evaluates cameras while paused; retire stale ownership
-    // here rather than waiting for another native motion update.
-    __try {
-        if(InterlockedExchange(&state->release,0)){relinquish();InterlockedExchange(&state->acquire,0);}
-        if(possessed&&!confirm_follow93(possessed)){note_follow_release93();++state->identity_releases;relinquish();}
+// The center dot uses the final camera, including shoulder offset, orbit and
+// clipping. Never run scene queries on the controller polling thread.
+static Opponent174 melee_identity174(uintptr_t hit){
+    __try{
+        if(!hit||hit==possessed||hit==possession_lease.identity.mount||!possessed||!environment)return {};
+        const bool human=actor152::human(base,field<uintptr_t>(hit,0));
+        const auto horse=human?field<uintptr_t>(hit,0x210):hit;
+        uintptr_t rider=hit;
+        if(horse){
+            if(field<uintptr_t>(horse,0)!=base+0x15e8524||field<unsigned>(horse,0x6cc)!=1)return {};
+            const auto links=field<uintptr_t>(horse,0x6d0);
+            rider=links?field<uintptr_t>(links,0):0;
+            if(!rider||(human&&rider!=hit)||!actor152::human(base,field<uintptr_t>(rider,0))||
+               field<uintptr_t>(rider,0x210)!=horse)return {};
+        }
+        const auto body=horse?horse:rider;
+        const auto formation=field<uintptr_t>(body,0x214),side=field<uintptr_t>(body,0x44);
+        const auto own=field<uintptr_t>(possessed,0x44);
+        if(!formation||formation==unit||field<uintptr_t>(formation,0x14)!=environment||
+           !own||!side||side==own||field<uintptr_t>(rider,0x44)!=side||
+           field<uintptr_t>(rider,0x214)!=formation||field<uintptr_t>(body,0x28)!=environment||
+           field<uintptr_t>(rider,0x28)!=environment||field<unsigned char>(body,0xf0)!=1||
+           field<unsigned char>(rider,0xf0)!=1||field<uintptr_t>(rider,0x21c)||field<uintptr_t>(body,0x21c))return {};
+        const auto friendly=field<unsigned>(own,0x10),other=field<unsigned>(side,0x10),id=field<unsigned>(formation,4);
+        if(!id||friendly>31||other>31||friendly==other)return {};
+        return {{body,field<unsigned>(body,0x1c8),formation,id,side,horse?1u:0u},rider,environment,field<unsigned>(rider,0x1c8)};
+    }__except(EXCEPTION_EXECUTE_HANDLER){return {};}
+}
+static void capture_melee174(uintptr_t camera){
+    if(!state||!possessed||!possession_lease.active)return;
+    const auto lease=possession_lease.generation;
+    const auto player=possession_lease.identity.actor_id,formation=possession_lease.identity.unit_id;
+    Opponent174 target{};
+    __try{
+        if(state->mode==POSSESSED&&!state->stop&&!state->release&&!state->aiming&&!state->aim_pose&&
+           !state->weapon_phase&&!charge_input_locked146()&&!command_placing100&&
+           !commander76::pc_wheel&&possession_lease.identity.phase&&camera_owned(camera)){
+            ViewRay ray{};
+            if(camera_ray(reinterpret_cast<float*>(camera+8),reinterpret_cast<float*>(camera+0x14),ray)){
+                CameraSegment150 segment;
+                memcpy(segment.start,ray.origin,sizeof segment.start);
+                // Includes the 12 m third-person boom. The native encounter
+                // remains the sole authority on whether the soldier is in reach.
+                crosshair_target(ray,segment.end,24.f);
+                target=melee_identity174(camera_segment_actor174(possession_lease.identity.phase,segment,
+                    possessed,possession_lease.identity.mount));
+            }
+        }
+    }__except(EXCEPTION_EXECUTE_HANDLER){target={};}
+    // A miss replaces the previous sight. It never changes an earlier tap.
+    attack_press174.publish(lease,player,formation,GetTickCount64(),target);
+}
+static void clean_transition181(){
         if(InterlockedExchange(&dismount_cleanup143,0)){
             auto selected_ability143=ability_selected141;
             charge_reset139();equipment_reset81();ability_lease141=state->lease_generation;ability_selected141=selected_ability143;mounted_draw={};weapon_actor=weapon_context=0;
@@ -999,9 +1213,57 @@ static void __fastcall camera_matrix(void* camera,void*,const void* matrix) {
             InterlockedExchange(&mounted_heading85,-1);InterlockedExchange(&entry_movement125,0);
             combat_focus125.reset();combat_pair_reset126();command_reset100();
         }
-        mount_prepare154(reinterpret_cast<uintptr_t>(camera));view_prepare152();original_matrix(camera,matrix);if(possessed&&!dead_view())climb_observe98(possessed);remember_native_eye78(reinterpret_cast<uintptr_t>(camera));adjust_eye(reinterpret_cast<uintptr_t>(camera));view_camera152(reinterpret_cast<uintptr_t>(camera));interface_update(reinterpret_cast<uintptr_t>(camera));
+}
+#include "replay_view185.h"
+#include "network_view189.h"
+static void __fastcall camera_matrix(void* camera,void*,const void* matrix) {
+    state->camera_callback_thread=GetCurrentThreadId();
+    ++camera_callback_depth;
+    // The renderer still evaluates cameras while paused; retire stale ownership
+    // here rather than waiting for another native motion update.
+    __try {
+        if(network_actor_active()){
+            if(network_play181() && GetCurrentThreadId()==state->window_thread &&
+               uintptr_t(camera)==possession_lease.identity.camera && network_owner181() &&
+               followed(possessed,false)){
+                if(possessed&&!dead_view())remember_rts_subject197();
+                clean_transition181();
+                if(!network_in_exchange181())mount_prepare154(uintptr_t(camera));
+            }
+            view_prepare152();original_matrix(camera,matrix);
+            remember_native_eye78(reinterpret_cast<uintptr_t>(camera));adjust_eye(reinterpret_cast<uintptr_t>(camera));
+            network_view189::preview(uintptr_t(camera),GetTickCount64());
+            view_camera152(reinterpret_cast<uintptr_t>(camera));interface_update(reinterpret_cast<uintptr_t>(camera));
+            capture_aim_frame(reinterpret_cast<uintptr_t>(camera));
+            if(network_play181()){
+                capture_melee174(reinterpret_cast<uintptr_t>(camera));
+                if(GetCurrentThreadId()==state->window_thread && uintptr_t(camera)==possession_lease.identity.camera &&
+                   network_owner181() && possessed && !dead_view()){
+                    if(!network_in_exchange181() && !dismount_native_motion143() &&
+                       !network_approach181::personal(possessed))refresh_accuracy90(possessed);
+                    equipment_arrow_camera123(apply_arrow_view107(uintptr_t(camera)));
+                }
+            }
+            return;
+        }
+        if(InterlockedExchange(&state->release,0)){relinquish();InterlockedExchange(&state->acquire,0);}
+        if(possessed&&!confirm_follow93(possessed)){
+            if(retain197::waiting()){
+                // Never publish a substitute's matrix, run orders or pass a fire
+                // request to it while the original camera holder is absent.
+                if(uintptr_t(camera)!=possession_lease.identity.camera)original_matrix(camera,matrix);
+                return;
+            }
+            note_follow_release93();++state->identity_releases;relinquish();
+        }
+        if(possessed&&!dead_view())remember_rts_subject197();
+        clean_transition181();
+        mount_prepare154(reinterpret_cast<uintptr_t>(camera));view_prepare152();original_matrix(camera,matrix);if(possessed&&!dead_view())climb_observe98(possessed);remember_native_eye78(reinterpret_cast<uintptr_t>(camera));adjust_eye(reinterpret_cast<uintptr_t>(camera));
+        replay185::observe_land(reinterpret_cast<uintptr_t>(camera));
+        view_camera152(reinterpret_cast<uintptr_t>(camera));interface_update(reinterpret_cast<uintptr_t>(camera));
         if(!dead_view()){
             capture_aim_frame(reinterpret_cast<uintptr_t>(camera));
+            capture_melee174(reinterpret_cast<uintptr_t>(camera));
             if(commander76::exchange.state().formation&&state->follow){
                 InterlockedExchange(&state->follow,0);
                 command_follow100.reset();
@@ -1029,7 +1291,7 @@ static bool death_camera_update156(uintptr_t camera){
         return death_context(camera);
     }__finally{--camera_callback_depth;}
 }
-static void relinquish(){cheer_request.clear();cheer_clip={};InterlockedExchange(&arrow_watch107,0);InterlockedExchange(&deck_arrow_watch107,0);commander76::exchange.leave_possession();if(state->mode==POSSESSED)commander_cancel76();InterlockedExchange(&mount_camera_locked154,0);InterlockedExchange(&mount_request154,0);InterlockedExchange(&routing_empty_lease154,0);view_reset152();InterlockedExchange(&dismount_cleanup143,0);charge_reset139();InterlockedExchange(&entry_movement125,0);combat_focus125.reset();combat_pair_reset126();InterlockedExchange(&combat_entry_locked126,0);InterlockedExchange(&animation_look_active104,0);command_reset100();climb_reset97();request_rts_restore90();next_accuracy90=0;publish_accuracy90(nullptr,0,0);InterlockedExchange(&mounted_heading85,-1);equipment_reset81();reset_death_view();InterlockedExchange(&manual_arrow_released,0);state->arrow_visual_hidden=0;possession_lease.release();InterlockedExchange(&state->input,0);InterlockedExchange(&state->aiming,0);state->aim_pose=0;InterlockedExchange(&state->weapon_phase,WEAPON_IDLE);possessed=0;environment=0;unit=0;InterlockedExchange(&state->follow,0);InterlockedExchange(&state->pending_order,0);follow_target=false;InterlockedExchange(&state->fire_request,0);InterlockedExchange(&state->mode,IDLE);cancel_queued_shot161();}
+static void relinquish(){attack_press174.clear();cheer_request.clear();cheer_clip={};InterlockedExchange(&arrow_watch107,0);InterlockedExchange(&deck_arrow_watch107,0);commander76::exchange.leave_possession();if(state->mode==POSSESSED)commander_cancel76();InterlockedExchange(&mount_camera_locked154,0);InterlockedExchange(&mount_request154,0);InterlockedExchange(&routing_empty_lease154,0);view_reset152();InterlockedExchange(&dismount_cleanup143,0);charge_reset139();InterlockedExchange(&entry_movement125,0);combat_focus125.reset();combat_pair_reset126();InterlockedExchange(&combat_entry_locked126,0);InterlockedExchange(&animation_look_active104,0);command_reset100();climb_reset97();request_rts_restore90();next_accuracy90=0;publish_accuracy90(nullptr,0,0);InterlockedExchange(&mounted_heading85,-1);equipment_reset81();reset_death_view();InterlockedExchange(&manual_arrow_released,0);state->arrow_visual_hidden=0;possession_lease.release();InterlockedExchange(&state->input,0);InterlockedExchange(&state->aiming,0);state->aim_pose=0;InterlockedExchange(&state->weapon_phase,WEAPON_IDLE);possessed=0;environment=0;unit=0;InterlockedExchange(&state->follow,0);InterlockedExchange(&state->pending_order,0);follow_target=false;InterlockedExchange(&state->fire_request,0);InterlockedExchange(&state->mode,IDLE);cancel_queued_shot161();InterlockedExchange(&network_actor_lease,0);}
 static void end_death_on_window(){
     if(!InterlockedExchange(&death_return_pending,0))return;
     __try{uintptr_t manager=possession_lease.identity.manager;uintptr_t env=environment;
@@ -1042,25 +1304,73 @@ static void end_death_on_window(){
 }
 #include "../../../deck/locomotion203.h"
 static bool cheer_sprint_input(unsigned input,bool mounted){
-    input=personal_travel_input91(input,state->follow!=0,state->aiming||state->aim_pose,mounted);
+    input=personal_travel_input91(input,walk_only173(),mounted);
     const bool moving=mounted_forward95(input)||(!mounted&&(mounted_backward95(input)||
         bool(input&LEFT)!=bool(input&RIGHT)));
     return moving&&native_sprint_requested133(input);
 }
-static void cancel_cheer_for_sprint(uintptr_t actor){
+static void primary_melee172(CheerHold172& cheer,bool pressed,bool held,bool available,bool moving,uint64_t now,bool sprint=false){
+    // Both PC and Steam Input produce one edge. Only a native encounter
+    // may consume it. An attack never issues orders to the whole formation.
+    const unsigned lease=state->lease_generation;
+    if(!available||!lease){
+        attack_press174.clear();
+        cheer_request.clear();
+        cheer={};
+        return;
+    }
+    if(pressed)attack_press174.press(lease,state->actor_id,state->unit_id,now,sprint);
+    else attack_press174.resolve_sprint(held,now);
+    // Require uninterrupted stillness. Never restart a hold on stopping.
+    if(moving)cheer_request.clear();
+    if(cheer.sample(pressed,held,!moving&&(pressed||cheer.lease)&&!combat_enemy_near73(),lease,now))
+        cheer_request.set(lease,now);
+}
+// Only the matching in-process QTE module uses these six words. Token 0
+// reads the pending target. Commit compares both the target and the tap.
+extern "C" __declspec(dllexport) uint32_t __cdecl PossessionTarget174(
+    uint32_t lease,uint32_t actor,uint32_t formation,uint32_t token,uint32_t* words){
+    if(!words||!state||!lease||state->lease_generation!=lease||state->actor_id!=actor||
+       state->unit_id!=formation||!possession_lease.active||possession_lease.generation!=lease)return 0;
+    Opponent174 target{};
+    const auto pending=attack_press174.peek(lease,actor,formation,GetTickCount64(),target);
+    if(!pending||(token&&token!=pending))return 0;
+    if(state->mode!=POSSESSED||state->release||state->stop||dead_view()||
+       command_placing100||commander76::pc_wheel||state->aiming||state->aim_pose||
+       state->fire_ticket||state->weapon_phase||charge_input_locked146()||
+       (charge_physical_input148&ChargePrimary199)||native_modal214()){
+        attack_press174.clear(pending);return 0;
+    }
+    const auto live=melee_identity174(target.words[0]);
+    if(!live.words[0]||live.environment!=target.environment||live.rider!=target.rider||
+       live.rider_serial!=target.rider_serial||memcmp(live.words,target.words,sizeof target.words)){
+        attack_press174.clear(pending);return 0;
+    }
+    if(!token){memcpy(words,target.words,sizeof target.words);return pending;}
+    if(memcmp(words,target.words,sizeof target.words)||!attack_press174.consume(pending))return 0;
     cheer_request.clear();
-    if(!cheer_active(actor)||!member_owned130(actor))return;
+    return pending;
+}
+static void cancel_cheer_for_movement173(uintptr_t actor){
+    cheer_request.clear();
+    if(!cheer_active(actor)||!member_owned130(actor)||!original_animation_stop82||
+       field<uintptr_t>(possessed,0x18)||field<uintptr_t>(possessed,0x688))return;
     // Native 3ca920 clears the active clip and leaves the movement state
-    // available to the normal sprint or charge update on this same tick.
+    // available to the movement or charge update on this same tick.
     original_animation_stop82(reinterpret_cast<void*>(possessed));
     cheer_clip={};
 }
 static bool start_or_hold_cheer(uintptr_t actor){
     const auto lease=possession_lease.generation;
     const bool requested=cheer_request.take(lease,GetTickCount64());
-    if(cheer_active(actor))return true;
+    if(cheer_active(actor)){
+        if(state->aiming||manual_translation173(unsigned(state->input),possession_lease.identity.mount!=0))
+            cancel_cheer_for_movement173(actor);
+        return cheer_active(actor);
+    }
     cheer_clip={};
-    if(!requested||!original_play||!locomotion_ordinary203(actor)||equipment_crouched81()||
+    if(!requested||(state->input&(FORWARD|BACKWARD|LEFT|RIGHT))||combat_enemy_near73()||
+       !original_play||!locomotion_ordinary203(actor)||equipment_crouched81()||
        !followed(possessed,false)||!member_owned130(possessed)||field<unsigned char>(possessed,0xf0)!=1)return false;
 
     // Named entries in the native clip table. Weapon and modded rigs may
@@ -1101,7 +1411,7 @@ static bool prepare(uintptr_t actor) {
         const bool sprinting=actor==locomotion_actor()&&(charge_input_locked146()||
             cheer_sprint_input(unsigned(state->input),possession_lease.identity.mount!=0));
         if(sprinting){
-            cancel_cheer_for_sprint(actor);
+            cancel_cheer_for_movement173(actor);
             prepare_combat_footwork(actor,FORWARD|RUN);
         }
         // A charge remains on rails, but original encounter registration can
@@ -1110,7 +1420,10 @@ static bool prepare(uintptr_t actor) {
         if(apply_melee_motion(actor)){if(actor==locomotion_actor()){if(!charge_input_locked146())charge_reset139();InterlockedExchange(&entry_movement125,0);}return false;}
         if(charge_motion146(actor)){InterlockedExchange(&entry_movement125,0);return false;}
         if(actor!=locomotion_actor())return false;
-        if(!confirm_follow93(possessed)){note_follow_release93();++state->identity_releases;relinquish();return false;}
+        if(!confirm_follow93(possessed)){
+            if(!retain197::waiting()){note_follow_release93();++state->identity_releases;relinquish();}
+            return false;
+        }
         if(dead_view())return false;
         // The camera and lease are already active. Preserve stock playback's
         // movement for a fight entered mid-exchange just as for an owned QTE.
@@ -1137,7 +1450,7 @@ static bool prepare(uintptr_t actor) {
         float dt=field<float>(base,0x15b2448);
         // A zero simulation delta pauses control without losing the possession.
         if(std::isfinite(dt)&&dt>=0&&dt<0.001f)return false;
-        if(!std::isfinite(dt)||dt<0||dt>0.2f){relinquish();return false;}
+        if(!std::isfinite(dt)||dt<0||dt>0.2f)return false; // Skip the bad step; it says nothing about soldier identity.
         float yaw=state->yaw;
         if(!std::isfinite(yaw)){relinquish();return false;}
         if(!sprinting&&start_or_hold_cheer(actor)){
@@ -1152,13 +1465,15 @@ static bool prepare(uintptr_t actor) {
             if(issue_native_intent(actor,{},bearing))return true;
             ++state->native_intent_errors;InterlockedIncrement(&state->sequence);relinquish();return false;
         }
-        bool crouch_locked=equipment_prepare_motion81();
+        // A committed kneeling shot/reload keeps its native action until it
+        // finishes. Its lower body can still step with the player's intent.
+        const bool crouch_locked=equipment_prepare_motion81()&&!manual_translation173(unsigned(state->input));
         if(crouch_locked)InterlockedExchange(&entry_movement125,0);
         const bool mounted=possession_lease.identity.mount!=0;
         unsigned movement_input=personal_travel_input91(
             equipment81::movement_input(unsigned(state->input),crouch_locked),
-            state->follow!=0,state->aiming||state->aim_pose,mounted);
-        if(!mounted&&prepare_combat_footwork(actor,movement_input))return false;
+            walk_only173(),mounted);
+        if(!mounted&&prepare_combat_footwork(actor,movement_input,dt))return false;
         if(mounted){
             if(horse_root_owns_motion95(actor,movement_input))return false;
             // Brake before reversing. If the native step cannot take over,
@@ -1180,27 +1495,38 @@ static bool prepare(uintptr_t actor) {
         if(!read_native_speed_modifiers(actor,movement_input,speed,modifier)){
             ++state->speed_modifier_errors;state->error=98;relinquish();return false;
         }
+        const bool running=(movement_input&RUN)&&speed>state->native_walk_speed;
         speed*=modifier;
         if(!apply_native_terrain(actor,direction,dt,speed)){
             ++state->terrain_errors;state->error=97;relinquish();return false;
         }
-        match_formation_run91(actor,movement_input,direction,speed);
         float rapid_ceiling136=cap_rapid_pace136(movement_input,speed);
+        if(requested&&!walk_only173()&&!crouch_locked&&rapid_ceiling136<0&&
+           !(mounted&&mounted_backward95(movement_input))&&!field<uintptr_t>(actor,0x688)){
+            speed=marching_speed199(environment,unit,actor,direction,running,
+                                    modifier*state->terrain_speed_factor,speed);
+        }
         // The native integrator still runs after the melee cleanup and can
         // publish residual motion. Do not seed the first player step with it.
         const bool resumed96=melee_handoff78.take_resume(actor,possession_lease.generation,
             field<unsigned>(actor,0x1c8),field<unsigned>(unit,4));
         const bool backing96=mounted&&mounted_backward95(movement_input);
         if(backing96)speed=std::min(speed,horse_reverse_pace96);
-        if(!apply_native_speed_step(actor,direction,requested,dt,modifier*state->terrain_speed_factor,speed,resumed96)){
+        const bool ordinary_step185=!mounted&&!crouch_locked&&rapid_ceiling136<0&&!walk_only173();
+        if(!apply_native_speed_step(actor,direction,requested,dt,modifier*state->terrain_speed_factor,
+                                    speed,resumed96,ordinary_step185,movement_input&RUN)){
             ++state->speed_modifier_errors;state->error=99;relinquish();return false;
         }
         if(backing96){speed=std::min(speed,horse_reverse_pace96);state->effective_speed=speed;}
+        // Do not carry a decelerating sprint through a foot aim or reload.
+        if(!mounted&&requested&&walk_only173()&&speed>state->requested_speed){
+            speed=state->requested_speed;state->effective_speed=speed;
+        }
         if(rapid_ceiling136>=0){speed=std::min(speed,rapid_ceiling136);state->effective_speed=speed;}
         if(crouch_locked){
-            // A kneeling firing posture has no walking locomotion. Stop owned
+            // A stationary kneeling posture holds position. Stop owned
             // horizontal intent and residual velocity; retain vertical physics.
-            for(unsigned offset:{0x70u,0x78u,0x8cu,0x94u,0xd8u,0xe0u})field<float>(actor,offset)=0;
+            stop_horizontal_motion185(actor);
             speed=0;state->effective_speed=state->requested_speed=0;
         }
         Intent intent={direction.x*speed*dt,direction.z*speed*dt,0};
@@ -1227,7 +1553,34 @@ static void finish(uintptr_t actor) {
         InterlockedIncrement(&state->sequence);
     } __except(EXCEPTION_EXECUTE_HANDLER){if(state->sequence&1)InterlockedIncrement(&state->sequence);relinquish();InterlockedExchange(&state->error,21);}
 }
+// An integration sample is not a rendered frame or proof of causality.
+static void motion_record191(uintptr_t body,phase191::diagnostic::Type type) noexcept {
+    if(!network181::owns_motion(body))return;
+    __try {
+        const auto stamp=phase191::diagnostic::timestamp();
+        unsigned seat{};
+        coop181::World world{};
+        if(!network181::participant(body,world,seat) || seat>=2)return;
+        const auto& row=world.players[seat];
+        if(type==witness191::Intent)
+            witness191::recorder.mark(witness191::MotionContext,{seat,world.tick,row.lease.actor,
+                row.lease.unit,unsigned(row.lease.mounted()),row.controls,row.flags,row.pose_tick},stamp);
+        witness191::recorder.mark(type,{seat,world.tick,row.lease.actor,row.lease.unit,
+            field<unsigned>(body,0x48),field<unsigned>(body,0x50),field<unsigned>(body,0x8c),
+            field<unsigned>(body,0x94),field<unsigned short>(body,0x64),unsigned(row.lease.mounted())},stamp);
+    }__except(EXCEPTION_EXECUTE_HANDLER){witness191::recorder.mark(witness191::Fault,{7});}
+}
 static void __fastcall detour(void* actor,void*) {
+    if(network_actor_active() || network181::online) {
+        const auto who=uintptr_t(actor);
+        const bool active=network181::has_players!=0;
+        if(active)network_motion181::prepare(who);
+        if(active && witness191::recorder.on())motion_record191(who,witness191::Intent);
+        original(actor);
+        if(active && witness191::recorder.on())motion_record191(who,witness191::Integrated);
+        if(active)network_pose181::after(who);
+        return;
+    }
     // Record the thread that actually invokes the original native integrator,
     // for telemetry only. This worker thread does not establish camera affinity.
     DWORD current=GetCurrentThreadId();
@@ -1235,13 +1588,20 @@ static void __fastcall detour(void* actor,void*) {
         reinterpret_cast<volatile LONG*>(&state->native_motion_thread),LONG(current),0);
     InterlockedIncrement(&motion_callback_depth);
     __try {
+        if(replay185::apply_combat_step185(reinterpret_cast<uintptr_t>(actor)))return;
         if(!charge_input_locked146()&&hold_melee_motion(reinterpret_cast<uintptr_t>(actor))){
             InterlockedIncrement(reinterpret_cast<volatile LONG*>(&state->other_updates));return;
         }
-        bool controlled=prepare(reinterpret_cast<uintptr_t>(actor));
+        const auto subject=reinterpret_cast<uintptr_t>(actor);
+        if(replay147::actor_scope.actor==subject)
+            replay_gait148(actor,replay147::actor_scope.occurrence,exactreplay147::Boundary::before_motion);
+        replay147::play_motion(subject);
+        const bool controlled=prepare(subject);
         original(actor);
+        replay147::finish_play_motion(subject);
+        replay185::land_after_motion185(subject);
         if(controlled){
-            const auto subject=reinterpret_cast<uintptr_t>(actor);
+            replay147::finish_live_motion(subject);
             const bool cheering=cheer_active(subject);
             if(!cheering)locomotion_mark203(subject);
             finish(subject);
@@ -1254,6 +1614,81 @@ static void __fastcall detour(void* actor,void*) {
         }
     }__finally {InterlockedDecrement(&motion_callback_depth);}
 }
+static bool coop_trace_clock(unsigned& tick, unsigned& network, uintptr_t* environment) {
+    __try {
+        const auto root = field<uintptr_t>(base, 0x1bc8180);
+        const auto battle = root ? field<uintptr_t>(root, 0x110) : 0;
+        if(!battle || !field<uintptr_t>(battle, 8)) return false;
+        tick = field<unsigned>(battle, 0x282bc);
+        network = field<uintptr_t>(battle, 0x28248) ? 1u : 0u;
+        if(environment) *environment=battle;
+        return true;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+static void coop_trace_input(unsigned actions,bool charge_locked) {
+    static coop_trace::Event prior{}, prior_gameplay{};
+    static unsigned next_position{};
+    if(!coop_adapter_trace.on()) {
+        prior.kind = prior_gameplay.kind = 0;
+        next_position = 0;
+        return;
+    }
+    coop_trace::Event out{};
+    if(!coop_trace_clock(out.tick, out.network)) return;
+    out.kind = coop_trace::Input;
+    out.value[0] = state->mode;
+    out.value[1] = state->actor_id;
+    out.value[2] = state->unit_id;
+    out.value[3] = state->acquisition_posts;
+    out.value[4] = state->camera_acquisitions;
+    out.value[5] = state->acquisition_error;
+    out.value[6] = actions;
+    out.value[7] = state->lease_generation;
+    out.value[8] = state->order_error;
+    out.value[9] = state->shot_error;
+    out.value[10] = state->shots_spawned;
+    out.value[11] = state->aim_pose;
+    const bool changes_lease = !prior.kind || prior.value[7] != out.value[7] || prior.tick > out.tick;
+    const bool changes_travel = (prior.value[6] ^ actions) & 8;
+    if(state->mode == POSSESSED && (changes_lease || changes_travel || out.tick >= next_position)) {
+        __try {
+            const auto actor = possessed;
+            if(actor && field<unsigned>(actor,0x1c8) == out.value[1]) {
+                const float x = field<float>(actor,0x48), z = field<float>(actor,0x50);
+                if(std::isfinite(x) && std::isfinite(z)) {
+                    coop_trace::Event position{};
+                    position.tick=out.tick; position.network=out.network; position.kind=coop_trace::Position;
+                    position.value[0]=out.value[1]; position.value[1]=out.value[7]; position.value[2]=actions;
+                    std::memcpy(position.value+3,&x,sizeof x);
+                    std::memcpy(position.value+4,&z,sizeof z);
+                    coop_adapter_trace.write(position);
+                    next_position = out.tick + 5;
+                }
+            }
+        } __except(EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    coop_trace::Event gameplay{};
+    gameplay.kind=coop_trace::Gameplay; gameplay.tick=out.tick; gameplay.network=out.network;
+    gameplay.value[0]=out.value[1]; gameplay.value[1]=out.value[7];
+    gameplay.value[2]=state->orders_sent; gameplay.value[3]=state->last_order;
+    gameplay.value[4]=state->shots_queued; gameplay.value[5]=state->shots_blocked;
+    gameplay.value[6]=state->draws_started; gameplay.value[7]=state->reloads_started;
+    gameplay.value[8]=state->follow!=0;
+    gameplay.value[9]=((state->input&RUN)?1u:0u) |
+        (cheer_clip.lease && cheer_clip.lease==out.value[7] ? 2u:0u) | (charge_locked ? 4u:0u);
+    gameplay.value[10]=state->weapon_phase; gameplay.value[11]=out.value[0];
+    if(changes_lease || !prior_gameplay.kind ||
+       std::memcmp(prior_gameplay.value,gameplay.value,sizeof gameplay.value)) {
+        prior_gameplay=gameplay;
+        coop_adapter_trace.write(gameplay);
+    }
+    if(prior.kind && prior.network == out.network && out.tick >= prior.tick &&
+       !std::memcmp(prior.value, out.value, sizeof(out.value)) && out.tick - prior.tick < 20) return;
+    prior = out;
+    coop_adapter_trace.write(out);
+}
+
 static bool down(int vk){
     return (deck181::key_state(vk)&0x8000)!=0&&
         ((vk!=VK_LBUTTON&&vk!=VK_RBUTTON)||!commander_blocks_mouse76(vk));
@@ -1329,6 +1764,14 @@ static void mouse_look101(float dx,float dy,unsigned input,float elapsed){
 }
 
 #include "../../../deck/adapter175.h"
+// The same live camera and foreground window must own hiding, raw input and
+// centering on PC and Deck. Losing the view alone never ends a possession.
+static bool possession_pointer184(HWND window){
+    return enabled&&state&&!state->release&&!state->stop&&state->mode==POSSESSED&&
+        window&&window==input_window&&GetForegroundWindow()==window&&!native_modal214()&&
+        deck175::possession_cursor181();
+}
+#include "land_overhead193.h"
 static void deck_look_frame202(){
     if(!device192::enabled())return;
     bool allowed=enabled&&state&&state->mode==POSSESSED&&!state->release&&!state->stop&&!dead_view()&&!deck175::controller181::menu_open&&input_window&&GetForegroundWindow()==input_window;
@@ -1371,6 +1814,12 @@ static DWORD WINAPI worker(void*) {
         require(memcmp(matrix_target,matrix_sig,8)==0,"Camera matrix signature differs");
         memcpy(state->original_code,target,16);
         require(MH_Initialize()==MH_OK,"MinHook initialization failed");
+        coop_adapter_trace.open(L"Adapter");
+        try { coop_handoff.start(coop_adapter_trace, engine_sha170, hash_file(dll_path)); } catch(...) {}
+        coop_native_route::install();
+        const auto adapter_sha191=hash_file(dll_path);
+        network181::install(engine_sha170,adapter_sha191);
+        witness191::recorder.configure(engine_sha170,adapter_sha191);
         require(MH_CreateHook(target,reinterpret_cast<void*>(&detour),reinterpret_cast<void**>(&original))==MH_OK,"Motion hook creation failed");
         require(MH_CreateHook(cancel_target,reinterpret_cast<void*>(&camera_cancel),reinterpret_cast<void**>(&original_cancel))==MH_OK,"Camera cancel hook failed");
         require(MH_CreateHook(toggle_target,reinterpret_cast<void*>(&camera_toggle),reinterpret_cast<void**>(&original_toggle))==MH_OK,"Camera toggle hook failed");
@@ -1379,9 +1828,10 @@ static DWORD WINAPI worker(void*) {
         const unsigned char input_sig[]={0x83,0xec,0x1c,0x56,0x8b,0xf1,0x57,0x8b,0x46,0x1c};
         require(!memcmp(camera_input_target,input_sig,sizeof input_sig),"Camera input signature differs");
         require(MH_CreateHook(camera_input_target,reinterpret_cast<void*>(&camera_input),reinterpret_cast<void**>(&original_camera_input))==MH_OK,"Camera input hook failed");
-        create_keyboard_hook84();
+        create_keyboard_hook84();land_camera193::install();
         if(commander_display76.open())
             commander76::install(base,[](){return input_window;},COMMANDER_MESSAGE76);
+        replay147::create();
         require(MH_CreateHook(reinterpret_cast<void*>(base+0x2ac0b0),reinterpret_cast<void*>(&bow_dispatch),reinterpret_cast<void**>(&original_bow_dispatch))==MH_OK,"Bow dispatch hook failed");
         projectile_camera_target=reinterpret_cast<void*>(base+0x31f660);
         const unsigned char projectile_camera_sig[8]={0x56,0x8b,0xf1,0x57,0x8d,0xbe,0xec,0x08};
@@ -1423,6 +1873,7 @@ static DWORD WINAPI worker(void*) {
             TIMER_MODIFY_STATE|SYNCHRONIZE));
         // Release builds remain available until explicit disable or game exit.
         ChargeHold199 charge_hold;
+        CheerHold172 cheer_hold;
         while(!state->stop) {
             DWORD foreground_pid=0;DWORD foreground_thread=GetWindowThreadProcessId(GetForegroundWindow(),&foreground_pid);bool focus=foreground_pid==GetCurrentProcessId();
             state->heartbeat=GetTickCount64();unsigned input=0;
@@ -1434,71 +1885,110 @@ static DWORD WINAPI worker(void*) {
             if(campaign_pointer181)InterlockedExchange(&state->release,1);
             const bool gameplay214=focus&&!campaign_pointer181&&!native_modal214();
             bool charge_locked146=charge_input_locked146();
+            unsigned coop_actions = 0;
             if(!focus||!down(VK_MBUTTON))InterlockedExchange(&arrow_watch107,0);
             if(!focus)InterlockedExchange(&deck_arrow_watch107,0);
             if(!focus||!down(VK_MBUTTON)||!third_person152)orbit_button154(false);
             equipment_sample_input81(gameplay214&&!charge_locked146);ability_sample141(gameplay214&&!charge_locked146);
-            if(!gameplay214)bow_sample142(down(VK_LBUTTON),false);
+            // Track the physical level even while Commander owns the click.
+            // Releasing the wheel is not another press of a held button.
+            const bool raw_primary=(deck181::key_state(VK_LBUTTON)&0x8000)!=0;
+            const bool click=raw_primary&&!commander_blocks_mouse76(VK_LBUTTON);
+            const bool primary_pressed=click&&!left_mouse;
+            left_mouse=raw_primary;
+            if(!gameplay214)bow_sample142(click,false);
             if(gameplay214){
                 capture_weapon_mouse(GetForegroundWindow());
-                bool click=down(VK_LBUTTON);
                 melee60::Request active_melee;bool melee_locked=melee_request(active_melee);
-                bool firing142=!charge_locked146&&state->mode==POSSESSED&&!dead_view()&&!melee_locked&&!command_placing100&&down(VK_RBUTTON)&&equipment_ranged_selected81();
+                const bool online = network_actor_active();
+                const bool aim_held = !charge_locked146 && state->mode == POSSESSED && !dead_view() &&
+                                      !melee_locked && (!online||!network_in_exchange181()) && !command_placing100 && down(VK_RBUTTON);
+                const bool shared = online && network_play181() && !network_in_exchange181();
+                const bool firing142 = (!online||shared) && aim_held && equipment_fire_input189();
                 bow_sample142(click,firing142&&!state->weapon_phase&&!state->fire_ticket&&state->weapon_reload_remaining<=0);
-                if(click&&!left_mouse&&firing142&&bow_family142==0)InterlockedExchange(&state->fire_request,1);
-                const bool primary_pressed=click&&!left_mouse;
-                left_mouse=click;
-                InterlockedExchange(&state->aiming,!charge_locked146&&state->mode==POSSESSED&&!dead_view()&&!melee_locked&&!command_placing100&&down(VK_RBUTTON)?1:0);
+                if(primary_pressed&&firing142&&bow_family142==0)InterlockedExchange(&state->fire_request,1);
+                if(state->mode == POSSESSED && !state->release) {
+                    if(aim_held) coop_actions |= 1;
+                    if(click) coop_actions |= 2;
+                    if(state->aim_pose == AIM_READY) coop_actions |= 4;
+                }
+                InterlockedExchange(&state->aiming, aim_held && (!online || (!state->release && !state->stop)) ? 1 : 0);
                 state->window_thread=foreground_thread;
                 if(down('W'))input|=FORWARD;if(down('S'))input|=BACKWARD;if(down('A'))input|=LEFT;if(down('D'))input|=RIGHT;
                 if(down(VK_SHIFT))input|=RUN;
-                if(state->follow){
-                    deck181::Sample pace;
-                    if(deck181::read_sample(GetCurrentProcessId(),pace)&&deck181::controller_held(pace,deck183::WalkPace)&&
-                       pace.lease==state->lease_generation&&pace.actor==state->actor_id&&pace.unit==state->unit_id)input|=WALK_OVERRIDE;
-                }
-                const bool sprinting=cheer_sprint_input(input,possession_lease.identity.mount!=0);
-                if(primary_pressed&&!down(VK_RBUTTON)&&!charge_locked146&&!melee_locked&&
-                   !dead_view()&&!command_placing100&&state->mode==POSSESSED&&!state->release){
-                    if(!sprinting)cheer_request.set(state->lease_generation,GetTickCount64());
-                }
+                const bool deck_wheel=pointer_sample181.lease&&pointer_sample181.lease==state->lease_generation&&
+                    pointer_sample181.context==unsigned(deck174::Context::Possession)&&
+                    deck181::controller_held(pointer_sample181,deck183::WheelHeld);
+                const bool free_primary=(!online||shared)&&state->mode==POSSESSED&&!state->release&&!state->stop&&
+                    !charge_locked146&&!melee_locked&&!dead_view()&&!command_placing100&&
+                    !commander76::pc_wheel&&!deck_wheel&&!deck188::help_open188()&&
+                    !down(VK_RBUTTON)&&!state->aiming&&
+                    !state->aim_pose&&!state->fire_ticket&&!state->weapon_phase;
+                float step{};
+                const bool playing=free_primary&&native214::value(base+0x15b2448,step)&&step>=.001f&&step<=.2f;
+                primary_melee172(cheer_hold,primary_pressed,click,playing,
+                    (input&(FORWARD|BACKWARD|LEFT|RIGHT))!=0,GetTickCount64(),
+                    charge_forward_sprint199(input)&&(!equipment_ranged81||
+                        (equipment_slot81==equipment81::Melee&&equipment_unit_melee134)));
                 bool a=down(VK_F9),b=down(VK_F10);
                 if(a&&!f9)request_possession();
-                if(b&&!f10)InterlockedExchange(&state->release,1);
+                if(b&&!f10){InterlockedExchange(&state->release,1);}
                 if(down(VK_ESCAPE)&&!commander76::pc_wheel)InterlockedExchange(&state->release,1);
                 f9=a;f10=b;
-                if(state->acquire&&state->mode==ARMED&&!entry_attempted&&input_window&&
-                    camera_entry_owner(foreground_thread,state->camera_callback_thread,state->camera_input_thread)&&
-                    !InterlockedCompareExchange(&entry_pending,1,0)){
-                    if(PostMessageW(input_window,ENTER_SOLDIER_MESSAGE,0,0))++state->acquisition_posts;
-                    else {InterlockedExchange(&entry_pending,0);entry_failed(14);}
-                }
-            }else {if(!focus&&was_focus)InterlockedExchange(&state->release,1);f9=f10=false;}
-            if(!gameplay214){left_mouse=down(VK_LBUTTON);cheer_request.clear();InterlockedExchange(&state->aiming,0);}
+                post_possession_entry182(foreground_thread);
+            }else {if(!focus&&was_focus&&state->mode!=POSSESSED)InterlockedExchange(&state->release,1);f9=f10=false;}
+            if(!gameplay214){cheer_hold={};attack_press174.clear();cheer_request.clear();InterlockedExchange(&state->aiming,0);}
             if((state->mode!=POSSESSED||state->stop||state->release||!focus)&&interface_active)restore_interface_on_window();
             const auto charge_input=charge_intent199(input,down(VK_LBUTTON),down(VK_RBUTTON),
-                gameplay214&&state->mode==POSSESSED&&!state->release&&!dead_view());
-            InterlockedExchange(&charge_physical_input148,LONG(charge_hold.sample(charge_input,state->lease_generation,GetTickCount64())));
-            was_focus=focus;input=entry_input125(input,gameplay214&&!dead_view()&&!charge_locked146);if(charge_locked146)input=0;
+                gameplay214&&(!network_actor_active()||(network_play181()&&!network_in_exchange181()))&&state->mode==POSSESSED&&!state->release&&!dead_view());
+            const auto held_charge=charge_hold.sample(charge_input,state->lease_generation,GetTickCount64());
+            if(held_charge&ChargePrimary199)attack_press174.clear();
+            InterlockedExchange(&charge_physical_input148,LONG(held_charge));
+            input=entry_input125(input,gameplay214&&!dead_view()&&!charge_locked146);
+            if(charge_locked146)input=0;
+            was_focus=focus;
             InterlockedExchange(&state->input,dead_view()?0:LONG(input));
+            static uint64_t coop_next_scene{};
+            const auto capture_now=GetTickCount64();
+            if(capture_now>=coop_next_scene) {
+                uintptr_t battle{}; unsigned tick{},network{};
+                coop_trace_clock(tick,network,&battle);
+                coop_handoff.scene(battle,tick,network);
+                coop_next_scene=capture_now+100;
+            }
+            if(input & (FORWARD | BACKWARD | LEFT | RIGHT)) coop_actions |= 8;
+            if(state->release) coop_actions |= 16;
+            coop_trace_input(coop_actions,charge_locked146);
+            if(witness191::recorder.on())
+                witness191::recorder.poll(gameplay214,
+                    {unsigned(state->input),unsigned(state->mode),unsigned(state->aiming),coop_actions,
+                     unsigned(state->release),unsigned(raw_primary),unsigned(f9),unsigned(f10),
+                     unsigned(device192::enabled()),unsigned(charge_locked146)});
             uint64_t now=GetTickCount64();float elapsed=std::min(float(now-last_mouse)*0.001f,0.05f);last_mouse=now;
             bool command_resume100=InterlockedExchange(&command_recenter100,0)!=0;
             if(command_resume100){mouse_captured=false;InterlockedExchange(&raw_mouse_x,0);InterlockedExchange(&raw_mouse_y,0);}
-            if(gameplay214&&state->mode==POSSESSED&&!state->release&&!state->stop&&
-               (!device192::enabled()||deck175::possession_cursor181())){
-                HWND window=GetForegroundWindow();RECT client{};POINT center{},cursor{};
+            HWND window=input_window;
+            if(gameplay214&&possession_pointer184(window)){
+                RECT client{};POINT center{},cursor{};
                 if(GetClientRect(window,&client)&&client.right>200&&client.bottom>200){
                     center={client.right/2,client.bottom/2};
                     if(ClientToScreen(window,&center)&&GetCursorPos(&cursor)){
                         int dx=command_resume100?0:raw_mouse_active?int(InterlockedExchange(&raw_mouse_x,0)):(mouse_captured?cursor.x-center.x:0);
                         int dy=command_resume100?0:raw_mouse_active?int(InterlockedExchange(&raw_mouse_y,0)):(mouse_captured?cursor.y-center.y:0);
                         // In-game input capture is active only for this possessed game window.
-                        if(SetCursorPos(center.x,center.y))mouse_captured=true;
+                        mouse_captured=GetForegroundWindow()==window&&window==input_window&&
+                            !state->release&&!state->stop&&SetCursorPos(center.x,center.y)!=FALSE;
                         const auto deck_look201=deck175::controller181::look201.take();
                         if(!device192::enabled()||dx||dy||deck_look201.x||deck_look201.y||(input&(TURN_LEFT|TURN_RIGHT)))mouse_look101(float(dx)+deck_look201.x,float(dy)+deck_look201.y,input,elapsed);
                     }
                 }
-            }else mouse_captured=false;
+            }else{
+                mouse_captured=false;
+                InterlockedExchange(&raw_mouse_x,0);InterlockedExchange(&raw_mouse_y,0);
+                deck175::controller181::look201.take();
+            }
+            if((network_actor_active()||network181::needs_window())&&input_window&&!InterlockedCompareExchange(&network_actor_posted,1,0))
+                if(!PostMessageW(input_window,NETWORK_ACTOR_MESSAGE,0,0))InterlockedExchange(&network_actor_posted,0);
             if(state->release)commander76::exchange.leave_possession();
             commander_publish76(focus);
             update_eyelids(focus);
@@ -1523,6 +2013,8 @@ static DWORD WINAPI worker(void*) {
             if(!wheel_open||!wheel_pulse121.h||!SetWaitableTimer(wheel_pulse121.h,&due,0,nullptr,nullptr,FALSE)||
                WaitForSingleObject(wheel_pulse121.h,16)!=WAIT_OBJECT_0)Sleep(8);
         }
+        if(witness191::recorder.on())witness191::recorder.end();
+        coop_handoff.close();
         commander76::exchange.leave();commander_cancel76();
         InterlockedExchange(&state->release,1);restore_interface_on_window();
         InterlockedExchange(&enabled,0);InterlockedExchange(&state->input,0);
@@ -1535,15 +2027,17 @@ static DWORD WINAPI worker(void*) {
         for(unsigned i=0;i<20&&state->fire_ticket;++i)Sleep(50);
         bool guarded=state->fire_ticket!=0;
         MH_STATUS result=MH_OK;
+        if(!replay147::disable())result=MH_UNKNOWN;
         if(!commander76::disable())result=MH_UNKNOWN;
         if(!mileszero123::disable())result=MH_UNKNOWN;
+        if(!coop_native_route::stop())result=MH_UNKNOWN;
         {auto keyboard_stop196=MH_DisableHook(keyboard_poll_target84);if(keyboard_stop196!=MH_OK&&keyboard_stop196!=MH_ERROR_DISABLED)result=MH_UNKNOWN;}
-        for(unsigned rva:{0x2fc450u,0x2f79a0u,0x10ee5b0u,0x325ca0u,0x321d70u,0x3e5170u,0x2b68c0u,0x1587d0u,0x459b40u,0x1b3d30u})if(MH_DisableHook(reinterpret_cast<void*>(base+rva))!=MH_OK)result=MH_UNKNOWN;
+        for(unsigned rva:{0x3290a0u,0x3efc70u,0x2fc450u,0x2f79a0u,0x10ee5b0u,0x325ca0u,0x321d70u,0x3e5170u,0x2b68c0u,0x1587d0u,0x459b40u,0x1b3d30u})if(MH_DisableHook(reinterpret_cast<void*>(base+rva))!=MH_OK)result=MH_UNKNOWN;
         for(void* p:{reinterpret_cast<void*>(base+0xf9c360),reinterpret_cast<void*>(base+0xf9bf20),reinterpret_cast<void*>(base+0x122f740),cursor_target})if(MH_DisableHook(p)!=MH_OK)result=MH_UNKNOWN;
         for(void* p:{reinterpret_cast<void*>(base+0x2fcb10),reinterpret_cast<void*>(base+0x341560),reinterpret_cast<void*>(base+0x2d6210),reinterpret_cast<void*>(base+0x340d30),reinterpret_cast<void*>(base+0x3945c0),reinterpret_cast<void*>(base+0x3cf280),reinterpret_cast<void*>(base+0x3ccd00),reinterpret_cast<void*>(base+0x473f80),reinterpret_cast<void*>(base+0x3d8b00),target,cancel_target,toggle_target,matrix_target,camera_input_target,projectile_camera_target,reinterpret_cast<void*>(base+0x3ca920),reinterpret_cast<void*>(base+0x3e8b50),reinterpret_cast<void*>(base+0x3f0370),reinterpret_cast<void*>(base+0x3f03d0),reinterpret_cast<void*>(base+0x3e3f50),reinterpret_cast<void*>(base+0x3d3630),reinterpret_cast<void*>(base+0x3d4320),reinterpret_cast<void*>(base+0x3e1a20),reinterpret_cast<void*>(base+0x4272e0),reinterpret_cast<void*>(base+0x4c56d0)})if(MH_DisableHook(p)!=MH_OK)result=MH_UNKNOWN;
         if(!guarded){if(MH_DisableHook(reinterpret_cast<void*>(base+0x2ac0b0))!=MH_OK)result=MH_UNKNOWN;}
         for(void* p:{reinterpret_cast<void*>(base+0x3f06e0),reinterpret_cast<void*>(base+0x3c73e0)})if(MH_DisableHook(p)!=MH_OK)result=MH_UNKNOWN;
-        for(void* p:{reinterpret_cast<void*>(base+0x3d3ce0),reinterpret_cast<void*>(base+0x3d33f0),reinterpret_cast<void*>(base+0x3d3d40),reinterpret_cast<void*>(base+0x3d3de0),reinterpret_cast<void*>(base+0x3d3e90),reinterpret_cast<void*>(base+0x3d3e60),reinterpret_cast<void*>(base+0x3d3fc0),reinterpret_cast<void*>(base+0x3cfa60),reinterpret_cast<void*>(base+0x3d41d0),reinterpret_cast<void*>(base+0x3cbe40)})if(MH_DisableHook(p)!=MH_OK)result=MH_UNKNOWN;
+        for(void* p:{reinterpret_cast<void*>(base+0x3d3ce0),reinterpret_cast<void*>(base+0x3d33f0),reinterpret_cast<void*>(base+0x3d3d40),reinterpret_cast<void*>(base+0x3d3de0),reinterpret_cast<void*>(base+0x3d3e90),reinterpret_cast<void*>(base+0x3d3e60),reinterpret_cast<void*>(base+0x3d3fc0),reinterpret_cast<void*>(base+0x315c10),reinterpret_cast<void*>(base+0x472e60),reinterpret_cast<void*>(base+0x3cfa60),reinterpret_cast<void*>(base+0x3d41d0),reinterpret_cast<void*>(base+0x3cbe40)})if(MH_DisableHook(p)!=MH_OK)result=MH_UNKNOWN;
         // Pending native rejoin retains its read-only combat compatibility.
         if(disable_control_hooks130()!=MH_OK)result=MH_UNKNOWN;
         {auto stop203=MH_DisableHook(reinterpret_cast<void*>(base+0x366a10));if(stop203!=MH_OK&&stop203!=MH_ERROR_DISABLED)result=MH_UNKNOWN;}
@@ -1558,7 +2052,7 @@ static DWORD WINAPI worker(void*) {
         log<<"{\"event\":\"disabled\",\"reason\":\"explicit_stop\",\"tick_ms\":"<<GetTickCount64()<<",\"bytes_restored\":"<<(restored?"true":"false")<<",\"camera_bytes_restored\":"<<(camera_restored?"true":"false")<<",\"hook_status\":"<<int(result)<<"}\n";log.flush();
         charge_reset139();charge146::publish(charge_shared146,{});
         // Keep DLL, mapping, and trampoline resident until process exit: no unload race.
-    }catch(const std::exception& ex){startup167::remember(ex.what());nativeoverlay106::stop();if(state){state->error=1;state->ready=0;}if(log){log<<"{\"event\":\"initialization_failed\",\"reason\":\""<<ex.what()<<"\"}\n";log.flush();}}
+    }catch(const std::exception& ex){coop_handoff.close();startup167::remember(ex.what());nativeoverlay106::stop();if(state){state->error=1;state->ready=0;}if(log){log<<"{\"event\":\"initialization_failed\",\"reason\":\""<<ex.what()<<"\"}\n";log.flush();}}
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID) {

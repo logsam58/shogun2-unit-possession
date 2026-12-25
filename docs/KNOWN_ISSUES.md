@@ -4,7 +4,25 @@
 
 [Setup](#workshop-setup-and-updates) · [Steam Deck](#steam-deck) · [Crashes](#crashes-and-slowdowns) · [Graphics](#visual-problems) · [Orders](#combat-and-unit-orders) · [Compatibility](#compatibility)
 
-Use a single-player land battle or siege. Possession is unavailable in naval battles and multiplayer.
+**Regular 200** is the regular Workshop build. [Compare versions](STATUS.md) before reporting a problem.
+
+## Multiplayer
+
+Both players need the same Regular 200 pack. Disable Testing on both devices. Match the engine, game version, data, other gameplay mods and load order. Restart both games. Keep a separate save while trying campaign multiplayer.
+
+| What you see | What to check |
+| --- | --- |
+| **MP waiting** | The clients have yet to confirm the shared build or return a personal command. Finish deployment, select a unit you control and check both setups if it persists. |
+| **MP build mismatch** | Stop the trial. Compare the exact pack files and game engines. Even a stock engine paired with the reviewed Bugfix engine can prevent agreement. |
+| **MP linked** | The clients agreed on gameplay code and exchanged a command. The check cannot validate other mods or guarantee that both battles stay synchronized. |
+| A guest cannot enter a gifted unit | Wait for the game to finish handing over the unit. Select only that formation. Confirm which player can issue it an ordinary order. |
+| Camera responds before the soldier | The game schedules multiplayer commands. Compare both perspectives and report which player hosted, whether the soldier was mounted, and whether movement or only the visible steps lagged. |
+
+For a desync, note the last action, army ownership changes, campaign mode and what each screen showed. Compare the post-battle result before continuing the campaign.
+
+## Land replays
+
+Record a fresh single-player land battle and use matching builds for playback. The camera needs a recorded view and a soldier it can still identify. A missing track or a divergence during the game's re-simulation can leave you overhead. Older recordings cannot supply missing camera samples. Multiplayer and naval battles have no recorded eye view in Regular 200.
 
 ## Crashes and slowdowns
 
@@ -16,8 +34,9 @@ If you hit either problem, include the unit, map and what was happening nearby. 
 
 ## Visual problems
 
-v0.24 gameplay was accepted, with first-person weapon/arm poses and clipping left for later work. Melee combat presentation was reported good; ordinary walking and running keep their original movement states.
+v0.24 gameplay was accepted, with first-person weapon/arm poses and clipping left for later work. Melee combat presentation was reported good; later movement reports remain open.
 
+- **Stuck walking pose.** Testing 192 had a report of a soldier moving without normal steps. Check whether the pose persists after personal aim or reload ends. Some weapons deliberately keep their original stationary pose during those two actions. Tell us the soldier type, direction, Follow Me setting, camera and whether nearby troops were firing or fighting.
 - **Mounted bows:** the weapon can look wrong while aiming. This is still an open issue.
 - **Six-shooter after reloading:** while holding aim, the pistol can briefly dip and rise again between shots after the first reload.
 - **Arms and weapons clipping:** first-person visibility has improved, but some weapons and animations still let you see through parts of the model. Looking sharply up/down can expose it.
@@ -37,15 +56,15 @@ v0.24 gameplay was accepted, with first-person weapon/arm poses and clipping lef
 - **Shots or volleys not releasing:** include the exact unit, weapon and ammo. Bow, gun and other weapon support is broader than the combinations tested so far. Say whether it was your soldier, the rest of the unit, or both.
 - **Unexpected return to the RTS view:** some battle situations still need investigation. Say whether your soldier was alive, wavering, climbing, falling or landing when it happened.
 - **Formations:** orders use Shogun 2's own formations and pathfinding. Terrain, casualties and morale can change how a unit responds. Report soldiers staying stuck or failing to reform.
-- **Castle wall climbing is intermittent:** it sometimes works and sometimes does not. This remains an open bug in the current build. Include the castle and wall location when reporting it.
+- **Climbing stalls at the bottom.** Face a usable entrance on foot and tap **F / A** once. The next tap cancels an approach before attachment. A soldier already on the wall needs room to move. Report the castle, entrance, prompt and whether the soldier ahead was waiting or climbing.
 - **Friendly-fire voice:** it covers direct hits from your own tracked shots. Splash damage, secondary effects and every weapon combination haven't been tested.
 - **Aiming:** the descending dashes help with drop; they aren't a rangefinder. Shot spread follows unit accuracy, but isn't an exact copy of RTS shot scattering.
 
 ## Compatibility
 
-The mod is meant for single-player land battles and sieges. Weapons from Shogun 2, Rise of the Samurai and Fall of the Samurai are recognised, but not every unit and ammo combination has been tested.
+Regular 200 covers land battles and sieges. Campaign multiplayer is experimental. Weapons from Shogun 2, Rise of the Samurai and Fall of the Samurai are recognised, but not every unit and ammo combination has been tested.
 
-Multiplayer is not implemented; Versus and campaign drop-in support are under consideration. Naval possession and ship commands do not work and are planned for later. Overhaul compatibility needs separate testing. The original and reviewed
+Naval battles use the base game. The regular mod offers no naval possession, ship commands or cannon stations. Overhaul compatibility needs separate testing. The original and reviewed
 Bugfix engine are supported; neither Bugfix nor Shogun2 Loader is required.
 Compatible engine edits may pass the shared checks, while conflicting code or
 hooks still refuse. Include the exact engine/startup error in a report. Artillery keeps the game's existing first-person mode.
@@ -71,8 +90,7 @@ camera-helper Steam launch option before enabling Workshop.
 
 **Turning it off:** Close the game and disable the mod in the launcher or
 unsubscribe. Necessary local caches may remain; the runtime does not prune old
-versions or rollback backups. No recorder or debugger is installed with it,
-and routine gameplay/input/QTE disk logs are disabled.
+versions or rollback backups. Possession replay data travels inside a saved single-player land replay. Routine gameplay, input and QTE disk logs are disabled.
 
 ## Steam Deck
 

@@ -1,19 +1,13 @@
-# Publishing source and releases
+> Current maintained source: v0.34 combines PC and Steam Deck. Use [../../BUILD_STEAM_DECK.md](../../BUILD_STEAM_DECK.md) and [README](../../README.md). Earlier checkpoint and release instructions below are historical.
 
-[Version guide](../STATUS.md) · [Current build](../../BUILD_STEAM_DECK.md) · [Test results](../../VALIDATION.md)
+# Releasing
 
-## Source updates
-
-The [public repository](https://github.com/logsam58/shogun2-unit-possession) maintains the combined PC and Steam Deck source on `main`. Keep a source update separate from a tagged release or Steam Workshop upload.
-
-1. Review the changes and [run the relevant checks](../../BUILD_STEAM_DECK.md#run-offline-checks). Record what passed offline and what was actually observed in game.
-2. Update [source status](../current-release.json), the [changelog](../../CHANGELOG.md) and [validation](../../VALIDATION.md). Preserve the last verified Workshop delivery until a new download has been compared with its build.
-3. Inspect the Git index and run `py -3.12 -B tools/audit_repository.py` before publishing. Exclude build outputs, extracted game resources and private local data.
-4. Verify the resulting commit on GitHub. Keep repository identity, visibility, tags and earlier releases intact.
-
-## Historical v0.33 release procedure
-
-This procedure records the earlier Test173 package format. Installer downloads have been retired.
+The canonical repository is logsam58/shogun2-unit-possession; main is the only
+maintained branch. v0.33 packages the exact Test173 build with matching source.
+GitHub publication and Steam Workshop upload are separate tasks. Preserve the
+repository's actual visibility and historical tags/releases. No installer
+downloads are permitted; obsolete installer assets have been removed with
+private backups.
 
 For native changes, build/test the isolated Workshop target and pack with
 [BUILD_AND_TEST.md](../../BUILD_AND_TEST.md). Record build checks, Steam delivery
